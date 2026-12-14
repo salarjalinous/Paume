@@ -1,0 +1,21 @@
+name: Agents
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  agents:
+    name: Agent team definitions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/check-agents.mjs
+      - run: node --test scripts/check-agents.test.mjs

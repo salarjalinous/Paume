@@ -1,0 +1,42 @@
+name: Deploy Edge Functions
+
+# Manual run. Deploys supabase/functions with the Supabase CLI.
+# Needs repository secrets SUPABASE_ACCESS_TOKEN (a personal access token from
+# supabase.com/dashboard/account/tokens) and SUPABASE_PROJECT_REF. Function
+# secrets (APPLE_TEAM_ID, TRUSTED_TESTER_IDS, RESEND_API_KEY, MODERATION_EMAILS,
+# ALERT_FROM) are set once in the Supabase dashboard.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: functions-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check secrets
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF; do
+            if [ -z "${!v}" ]; then echo "::error::Add the $v repository secret first (see docs/setup.md)."; exit 1; fi
+          done
+      - name: Deploy
+        run: |
+          for fn in checkin-session verify-checkin delete-account register-attest report-alert; do
+            npx -y supabase@3.6.0 functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes \
+              --import-map supabase/functions/deno.json
+          done

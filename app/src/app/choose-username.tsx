@@ -1,0 +1,84 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { BrandFonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { saveUsername, usernameAvailable } from '@/lib/auth/profile';
+import { useSession } from '@/lib/auth/session';
+import { normalizeUsername, usernameProblem } from '@/lib/auth/username';
+import { formatStamp } from '@/lib/checkin/stamp';
+
+/** First-run username. It signs every stamp, so the preview shows exactly that. */
+export default function ChooseUsernameScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const session = useSession();
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const clean = normalizeUsername(name);
+  const problem = name ? usernameProblem(name) : null;
+
+  async function save() {
+    if (!session || usernameProblem(name)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!(await usernameAvailable(clean)) || (await saveUsername(session.user.id, clean)) === 'taken') {
+        setError('That name is taken. Try another.');
+        return;
+      }
+      if (next === 'camera') router.replace('/camera');
+      else router.dismissAll();
+    } catch {
+      setError('Could not save. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={[styles.fill, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}>
+      <ThemedText type="title">Your name on the stamp</ThemedText>
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus
+        maxLength={20}
+        placeholder="username"
+        placeholderTextColor={theme.textSecondary}
+        style={[styles.input, { color: theme.text, borderColor: theme.drawing }]}
+        onSubmitEditing={save}
+      />
+      <ThemedText type="small" themeColor={problem || error ? undefined : 'textSecondary'} style={problem || error ? { color: theme.accent } : undefined}>
+        {error ?? problem ?? 'Letters, numbers, and underscores. Shown on your check-ins.'}
+      </ThemedText>
+      {clean && !problem ? (
+        <ThemedText themeColor="textSecondary" style={styles.preview}>
+          {formatStamp(clean, '2027-01-14', 'Central Park Tennis Center')}
+        </ThemedText>
+      ) : null}
+      <Pressable
+        onPress={save}
+        disabled={busy || !!usernameProblem(name)}
+        accessibilityRole="button"
+        style={[styles.button, { backgroundColor: theme.text, opacity: busy || usernameProblem(name) ? 0.35 : 1 }]}>
+        <Text style={[styles.buttonText, { color: theme.background }]}>{busy ? 'Saving' : 'Continue'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.three },
+  input: { fontFamily: BrandFonts.display, fontSize: 28, lineHeight: 36, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.two },
+  preview: { fontFamily: BrandFonts.displayItalic, fontSize: 17 },
+  button: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, borderRadius: 6, marginTop: Spacing.two },
+  buttonText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 15 },
+});

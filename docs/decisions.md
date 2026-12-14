@@ -1,0 +1,65 @@
+# Decision log
+
+Every architectural choice: decision, alternatives, why, reversibility. Newest first. Entries marked "inherited" were decided for Fuit and carried into the fork unchanged in substance.
+
+## 2026-12-14 Fork Fuit by copying, with new projects and keys
+
+Decision: copy the Fuit repository (agent team, CI, docs layout, Expo app, Supabase schema patterns, Edge Functions, seed pipeline) into Paume and adapt it. Paume gets its own Supabase, Expo, Mapbox, and PostHog projects. Fuit's keys were removed from `eas.json`; public keys now live in EAS environment variables. Dropped: image embedder, Met seed, Theatrum exhibits, daily briefs, events feed, provenance, field notes, camera capture, offline photo queue. Alternatives: a shared backend with a `product` column (rejected by the project rules: fork, do not share a live backend); a monorepo with shared packages (more coupling than a solo founder needs now). Reversibility: high; shared code can be extracted later.
+
+## 2026-12-14 A court is a site, not a single court surface (founder decision)
+
+Decision: one `courts` row per site (a park's bank of courts, a club, an indoor center) with `court_count` and `surfaces[]`. Alternatives: one row per court (precise but no open source has it; check-ins cannot tell court 3 from court 4). Reversibility: medium; a `court_units` child table can be added later.
+
+## 2026-12-14 Check-ins need no photo (founder decision)
+
+Decision: a check-in is a geofenced, attested, server-scored tap. Optional court photos come later and never gate a check-in. Alternatives: Fuit's photo capture (slow on court, privacy cost of bystanders). Reversibility: high.
+
+## 2026-12-14 Check-in scoring weights and thresholds
+
+Decision: geofence 0.5, device 0.2, session 0.15, behavior 0.15; verified at 0.8, pending at 0.5; hard fails and caps in `docs/specs/checkin.md`. Without App Attest the best is pending, except allowlisted testers. Alternatives: Fuit's weights with an image signal (not applicable). Reversibility: high; constants in one file, tuned by the field test.
+
+## 2026-12-14 Points: per court per day, new-court bonus, none at non-scoring courts (founder decision)
+
+Decision: 10 points for the first scoring check-in at a court each day, at most 2 courts scoring a day, +25 for a court new to you. `court_scores_points` gives zero at private, closed, out-of-season, unreviewed, removed, or opted-out courts (Rule 4). One live check-in per player, court, and day. Alternatives: points per check-in (farmable). Reversibility: high.
+
+## 2026-12-14 Season gate with month-day bounds
+
+Decision: `season_open_md` and `season_close_md` as month-day numbers, both or neither, wrapping allowed; NYC Parks stored as 407 to 1118. Verified check-ins at closed or out-of-season courts count for the record, earn nothing, and go to the review queue. Alternatives: dated seasons per year (more accurate, needs a yearly job anyway). Reversibility: high.
+
+## 2026-12-14 NYC Parks first, OpenStreetMap fills gaps, rows kept separate
+
+Decision: Parks rows are authoritative; OSM sites within 150 m of a Parks site or tagged private are dropped; OSM rows keep `source_license = 'ODbL-1.0'` with no field-level merging, and the app credits OSM wherever its courts show. Alternatives: merging fields across sources (makes the whole table an ODbL derivative). Reversibility: high. ip-counsel to confirm ODbL obligations before launch.
+
+## 2026-12-14 Friends activity excludes clubs, schools, and muted courts
+
+Decision: `friends_activity` shows only public, permit, and pay-and-play courts, never members clubs or schools (membership is member data), never courts a player muted, never hidden or removed check-ins; released at New York midnight two days later and at least 24 hours after; court and day only. Alternatives: Fuit's one-day delay by venue (too revealing for courts near home). Reversibility: high.
+
+## 2026-12-14 Check-in analytics carry no court
+
+Decision: `checkin_result` sends status, reason, points, and new-court only. `court_opened` (browsing) may carry the court id. Alternatives: Fuit's venue id on capture events. Reversibility: high.
+
+## 2026-12-14 Bundle identifier `app.paume.mobile` (proposed, founder decision)
+
+Alternatives: `com.paume.app`. Reversibility: none after store release.
+
+## Inherited from Fuit
+
+| Date | Decision | Notes for Paume |
+| --- | --- | --- |
+| 2026-12-13 | Expo SDK 58, dev builds, Expo Router | Unchanged |
+| 2026-12-13 | Mapbox through `@rnmapbox/maps`, telemetry off | Unchanged |
+| 2026-12-13 | Map query location coarsened to about 110 m | Unchanged |
+| 2026-12-13 | Seed pipeline runs in GitHub Actions | Sandbox cannot reach Parks or Overpass |
+| 2026-12-13 | Database migrations deploy through a manual workflow | Unchanged |
+| 2026-12-13 | PostHog through `src/lib/analytics` with a location scrubber and a Social kill switch | Events rewritten for courts |
+| 2026-12-13 | Agent team as in-repo Claude Code agents plus one standards skill | Art department replaced by courts and community |
+| 2026-12-13 | Brand fonts bundled with `@expo-google-fonts` | Upright only for court names and the stamp |
+| 2026-12-13 | Five native tabs | Capture tab became Check in |
+| 2026-12-13 | Social ships at launch, friends only | Rules tightened above |
+| 2026-12-14 | Sign in with Apple first, sessions in encrypted device storage | Unchanged |
+| 2026-12-14 | Google sign-in through Supabase OAuth in the browser sheet | Redirect `paume://auth/callback` |
+| 2026-12-14 | Social v1 safety core: closed tables, function-only access, one-way age band | Reported targets are users and check-ins |
+| 2026-12-14 | Social age check with Apple's Declared Age Range, birth year fallback | Unchanged |
+| 2026-12-14 | App Attest with an in-house verifier and the session nonce as the challenge | clientData is nonce plus sha256 of the signals |
+| 2026-12-14 | Moderation: suspension flag, in-app inbox, Resend email alerts | Unchanged |
+| 2026-12-14 | OTA updates from GitHub Actions on merge | Needs the new Expo project id |

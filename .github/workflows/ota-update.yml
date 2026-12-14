@@ -1,0 +1,61 @@
+name: OTA update
+
+# Publishes an EAS Update to the preview channel whenever app code lands on
+# main, so installed preview builds pick it up on reopen (no rebuild).
+# Does nothing until the EXPO_TOKEN repository secret exists.
+# Native changes (new native modules, app.json plugins) still need a new build:
+# runtimeVersion follows the app version, so bump it when native code changes.
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Publish to preview channel
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Skip without EXPO_TOKEN
+        if: env.EXPO_TOKEN == ''
+        working-directory: .
+        run: echo "EXPO_TOKEN secret not set; skipping OTA update."
+      - uses: actions/checkout@v7
+        if: env.EXPO_TOKEN != ''
+      - uses: actions/setup-node@v7
+        if: env.EXPO_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - if: env.EXPO_TOKEN != ''
+        run: npm ci
+      - if: env.EXPO_TOKEN != ''
+        run: npm test -- --ci
+      - name: Public app config from eas.json
+        if: env.EXPO_TOKEN != ''
+        # eas update does not read build profile env, and the preview EAS environment has no
+        # variables, so updates shipped without the Supabase URL and sign-in broke. The values
+        # are the public EXPO_PUBLIC_* keys already in eas.json; fail rather than ship without them.
+        run: |
+          jq -r '.build.base.env | to_entries[] | select(.key | startswith("EXPO_PUBLIC_")) | "\(.key)=\(.value)"' eas.json >> "$GITHUB_ENV"
+          grep -q '^EXPO_PUBLIC_SUPABASE_URL=https://' "$GITHUB_ENV" || { echo "EXPO_PUBLIC_SUPABASE_URL missing"; exit 1; }
+      - name: eas update
+        if: env.EXPO_TOKEN != ''
+        env:
+          # Passed through env, never interpolated into the script.
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'Manual OTA' }}
+        run: npx --yes eas-cli@latest update --channel preview --environment preview --message "$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)" --non-interactive

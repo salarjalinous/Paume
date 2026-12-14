@@ -1,0 +1,46 @@
+name: Deploy database
+
+# Manual run. Applies supabase/migrations to the hosted Supabase project with
+# the Supabase CLI, which records applied versions in
+# supabase_migrations.schema_migrations so each migration runs once.
+# Leave "apply" unchecked for a dry run that only lists pending migrations.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply pending migrations (unchecked = dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-deploy
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Session pooler connection string (IPv4), from Supabase > Connect.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check secret
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Add the SUPABASE_DB_URL repository secret first (see docs/setup.md)."
+            exit 1
+          fi
+      - name: Dry run
+        run: npx -y supabase@3.6.0 db push --dry-run --remote="$SUPABASE_DB_URL"
+      - name: Apply
+        if: ${{ inputs.apply }}
+        run: npx -y supabase@3.6.0 db push --yes --remote="$SUPABASE_DB_URL"

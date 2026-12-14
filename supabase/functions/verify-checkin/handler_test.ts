@@ -1,0 +1,195 @@
+import { assertEquals } from '@std/assert';
+
+import { type Deps, fixAgeSeconds, handleVerify, parseSignals, sha256Hex, type Signals } from './handler.ts';
+
+const A = '00000000-0000-4000-8000-0000000000aa';
+const B = '00000000-0000-4000-8000-0000000000bb';
+const S = '00000000-0000-4000-8000-0000000000cc';
+const NOW = new Date('2027-01-10T15:00:00Z');
+const USER = 'u1';
+
+interface World {
+  calls: Array<[string, Record<string, unknown>]>;
+  session: string;
+  attest: 'valid' | 'invalid' | 'unavailable';
+  attestSeen: string[];
+  candidates: unknown[];
+  trusted?: boolean;
+  dbStatus?: string;
+  repeat?: boolean;
+  lastCheckin?: { at: string; lat: number; lng: number };
+}
+
+function fakeDeps(over: Partial<World> = {}): { deps: Deps; world: World } {
+  const world: World = {
+    calls: [],
+    session: 'ok',
+    attest: 'valid',
+    attestSeen: [],
+    candidates: [
+      { court_id: A, court_name: 'Central Park Tennis Center', distance_m: 20, radius_m: 120, scores_points: true },
+      { court_id: B, court_name: 'North Meadow', distance_m: 90, radius_m: 80, scores_points: true },
+    ],
+    ...over,
+  };
+  const deps: Deps = {
+    now: () => NOW,
+    userFromRequest: (req) => Promise.resolve(req.headers.get('authorization') ? { id: USER } : null),
+    rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+      world.calls.push([fn, args]);
+      const out: Record<string, unknown> = {
+        session_nonce: 'n'.repeat(64),
+        consume_checkin_session: [{ state: world.session, opened_at: new Date(NOW.getTime() - 60_000).toISOString() }],
+        checkin_behavior: [{
+          checkins_last_hour: 0,
+          checkins_last_10_min: 0,
+          last_checked_in_at: world.lastCheckin?.at ?? null,
+          last_lat: world.lastCheckin?.lat ?? null,
+          last_lng: world.lastCheckin?.lng ?? null,
+          account_created_at: '2026-12-01T00:00:00Z',
+        }],
+        checkin_candidates: world.candidates,
+        record_checkin: [{
+          checkin_id: 'k1',
+          played_on: '2027-01-10',
+          points: 35,
+          repeat: world.repeat ?? false,
+          status: world.dbStatus ?? 'verified',
+          new_court: true,
+        }],
+      };
+      return Promise.resolve(out[fn] as T);
+    },
+    isTrustedTester: () => !!world.trusted,
+    verifyAttest: (input) => {
+      world.attestSeen.push(input.clientData);
+      return Promise.resolve(world.attest);
+    },
+  };
+  return { deps, world };
+}
+
+const signals = (over: Partial<Signals> = {}): Signals => ({
+  session_id: S,
+  court_id: A,
+  checked_in_at: new Date(NOW.getTime() - 5_000).toISOString(),
+  fix: { lat: 40.7896, lng: -73.9621, accuracy_m: 8, at: new Date(NOW.getTime() - 8_000).toISOString(), mocked: false },
+  ...over,
+});
+
+function request(s: Signals | string, attest: unknown = { key_id: 'k', assertion: 'a' }, auth = true): Request {
+  const raw = typeof s === 'string' ? s : JSON.stringify(s);
+  return new Request('http://x', {
+    method: 'POST',
+    headers: auth ? { authorization: 'Bearer t' } : {},
+    body: JSON.stringify({ signals: raw, app_attest: attest == null ? undefined : JSON.stringify(attest) }),
+  });
+}
+
+Deno.test('a clean, attested check-in at the tapped court is verified and recorded', async () => {
+  const { deps, world } = fakeDeps();
+  const res = await handleVerify(request(signals()), deps);
+  const body = await res.json();
+  assertEquals(res.status, 200);
+  assertEquals(body.status, 'verified');
+  assertEquals(body.court, { id: A, name: 'Central Park Tennis Center' });
+  assertEquals(body.points, 35);
+  const rec = world.calls.find(([fn]) => fn === 'record_checkin')![1];
+  assertEquals(rec.p_court_id, A);
+  assertEquals(rec.p_session_id, S);
+  // Signals stored on the check-in never carry coordinates.
+  assertEquals(JSON.stringify(rec.p_signals).includes('40.78'), false);
+});
+
+Deno.test('the assertion signs the nonce and the raw signals string', async () => {
+  const { deps, world } = fakeDeps();
+  const raw = JSON.stringify(signals());
+  await handleVerify(request(raw), deps);
+  assertEquals(world.attestSeen, ['n'.repeat(64) + await sha256Hex(new TextEncoder().encode(raw))]);
+});
+
+Deno.test('the tapped court wins over a nearer one when both are in range', async () => {
+  const { deps } = fakeDeps();
+  const body = await (await handleVerify(request(signals({ court_id: B })), deps)).json();
+  assertEquals(body.court.id, B);
+});
+
+Deno.test('mocked location and reused sessions are rejected with no court', async () => {
+  for (
+    const [world, s, reason] of [
+      [{}, signals({ fix: { ...signals().fix, mocked: true } }), 'mock_location'],
+      [{ session: 'used' }, signals(), 'session_used'],
+    ] as const
+  ) {
+    const { deps, world: w } = fakeDeps(world);
+    const body = await (await handleVerify(request(s), deps)).json();
+    assertEquals([body.status, body.reasons, body.court], ['rejected', [reason], null]);
+    assertEquals(w.calls.find(([fn]) => fn === 'record_checkin')![1].p_court_id, null);
+  }
+});
+
+Deno.test('no court in range is rejected as not_at_court', async () => {
+  const { deps } = fakeDeps({ candidates: [] });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals(body.reasons, ['not_at_court']);
+});
+
+Deno.test('a malformed assertion is a hard fail; a missing one caps at pending', async () => {
+  const bad = fakeDeps();
+  const req = new Request('http://x', {
+    method: 'POST',
+    headers: { authorization: 'Bearer t' },
+    body: JSON.stringify({ signals: JSON.stringify(signals()), app_attest: '{nope' }),
+  });
+  assertEquals((await (await handleVerify(req, bad.deps)).json()).reasons, ['attest_invalid']);
+  const none = fakeDeps({ dbStatus: 'pending' });
+  const body = await (await handleVerify(request(signals(), null), none.deps)).json();
+  assertEquals(body.status, 'pending');
+  assertEquals(body.reasons.includes('unattested'), true);
+});
+
+Deno.test('offline check-ins (no session) are pending at best and store no session', async () => {
+  const { deps, world } = fakeDeps({ dbStatus: 'pending' });
+  const body = await (await handleVerify(request(signals({ session_id: null })), deps)).json();
+  assertEquals(body.status, 'pending');
+  assertEquals(world.calls.some(([fn]) => fn === 'consume_checkin_session'), false);
+  assertEquals(world.calls.find(([fn]) => fn === 'record_checkin')![1].p_session_id, null);
+});
+
+Deno.test('impossible travel since the last check-in is rejected', async () => {
+  const { deps } = fakeDeps({
+    lastCheckin: { at: new Date(NOW.getTime() - 600_000).toISOString(), lat: 34.05, lng: -118.24 },
+  });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals(body.reasons, ['impossible_travel']);
+});
+
+Deno.test('the database cap overrides a verified score', async () => {
+  const { deps } = fakeDeps({ dbStatus: 'rejected' });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals([body.status, body.reasons, body.court], ['rejected', ['rate_limited'], null]);
+});
+
+Deno.test('a same-day repeat reports the first check-in', async () => {
+  const { deps } = fakeDeps({ repeat: true });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals(body.repeat, true);
+});
+
+Deno.test('input validation', async () => {
+  const { deps } = fakeDeps();
+  assertEquals((await handleVerify(request(signals(), null, false), deps)).status, 401);
+  assertEquals((await handleVerify(new Request('http://x'), deps)).status, 405);
+  assertEquals((await handleVerify(request('{"fix":{}}'), deps)).status, 400);
+  const old = signals({ checked_in_at: new Date(NOW.getTime() - 25 * 3600_000).toISOString() });
+  assertEquals((await handleVerify(request(old), deps)).status, 422);
+  const huge = new Request('http://x', {
+    method: 'POST',
+    headers: { authorization: 'Bearer t' },
+    body: 'x'.repeat(20_000),
+  });
+  assertEquals((await handleVerify(huge, deps)).status, 413);
+  assertEquals(typeof parseSignals(JSON.stringify(signals({ court_id: 'nope' }))), 'string');
+  assertEquals(fixAgeSeconds('2027-01-10T14:59:50Z', NOW), 10);
+  assertEquals(fixAgeSeconds(undefined, NOW), null);
+});

@@ -1,0 +1,124 @@
+import { assertEquals } from '@std/assert';
+
+import {
+  behaviorScore,
+  geoScore,
+  pickCourt,
+  scoreCheckin,
+  type ScoreInput,
+  sessionScore,
+  speedKmh,
+  THRESHOLDS,
+} from './score.ts';
+
+const base = (over: Partial<ScoreInput> = {}): ScoreInput => ({
+  candidates: [{ courtId: 'a', distanceM: 20, radiusM: 100 }],
+  hintCourtId: 'a',
+  accuracyM: 10,
+  mocked: false,
+  session: 'ok',
+  inSession: true,
+  attest: 'valid',
+  checkinsLastHour: 0,
+  checkinsLast10Min: 0,
+  accountAgeH: 500,
+  speedKmhSinceLast: null,
+  trustedTester: false,
+  fixAgeS: 5,
+  ...over,
+});
+
+Deno.test('a clean check-in inside the geofence is verified', () => {
+  const r = scoreCheckin(base());
+  assertEquals(r.status, 'verified');
+  assertEquals(r.score, 1);
+  assertEquals(r.courtId, 'a');
+  assertEquals(r.reasons, ['inside_geofence']);
+});
+
+Deno.test('hard fails reject whatever the score', () => {
+  const cases: Array<[string, Partial<ScoreInput>, string]> = [
+    ['mock location', { mocked: true }, 'mock_location'],
+    ['missing session', { session: 'missing' }, 'session_missing'],
+    ['used session', { session: 'used' }, 'session_used'],
+    ['expired session', { session: 'expired' }, 'session_expired'],
+    ['outside session', { inSession: false }, 'checkin_out_of_session'],
+    ['bad attestation', { attest: 'invalid' }, 'attest_invalid'],
+    ['rate limit', { checkinsLastHour: 12 }, 'rate_limited'],
+    ['impossible travel', { speedKmhSinceLast: 301 }, 'impossible_travel'],
+    ['no court in range', { candidates: [] }, 'not_at_court'],
+  ];
+  for (const [name, over, reason] of cases) {
+    const r = scoreCheckin(base(over));
+    assertEquals([r.status, r.reasons], ['rejected', [reason]], name);
+    assertEquals(r.courtId, null, name);
+  }
+});
+
+Deno.test('300 km/h is allowed, faster is not', () => {
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 300 })).status, 'verified');
+});
+
+Deno.test('without a valid attestation a check-in is pending at best, unless an allowlisted tester', () => {
+  const u = scoreCheckin(base({ attest: 'unavailable' }));
+  assertEquals(u.status, 'pending');
+  assertEquals(u.reasons.includes('unattested'), true);
+  assertEquals(scoreCheckin(base({ attest: 'unavailable', trustedTester: true })).status, 'verified');
+});
+
+Deno.test('caps: offline, low accuracy, stale or future fix', () => {
+  const offline = scoreCheckin(base({ session: 'offline' }));
+  assertEquals(offline.status, 'pending');
+  assertEquals(offline.reasons.includes('offline_queue'), true);
+  assertEquals(
+    scoreCheckin(base({ accuracyM: 150, candidates: [{ courtId: 'a', distanceM: 10, radiusM: 100 }] })).reasons
+      .includes('low_accuracy'),
+    true,
+  );
+  assertEquals(scoreCheckin(base({ fixAgeS: 121 })).reasons.includes('stale_fix'), true);
+  assertEquals(scoreCheckin(base({ fixAgeS: -11 })).reasons.includes('stale_fix'), true);
+  assertEquals(scoreCheckin(base({ fixAgeS: null })).status, 'pending');
+});
+
+Deno.test('threshold boundaries', () => {
+  // geo 0.6 (just outside), device 1, session 1, behavior 1 = 0.3 + 0.2 + 0.15 + 0.15 = 0.8
+  const edge = scoreCheckin(base({ candidates: [{ courtId: 'a', distanceM: 108, radiusM: 100 }], accuracyM: 10 }));
+  assertEquals(edge.score, THRESHOLDS.verified);
+  assertEquals(edge.status, 'verified');
+  // Far outside with a good fix: geo 0, score 0.5, pending.
+  const far = scoreCheckin(base({ candidates: [{ courtId: 'a', distanceM: 300, radiusM: 100 }] }));
+  assertEquals(far.score, 0.5);
+  assertEquals(far.status, 'pending');
+  // New account bursting far outside: rejected.
+  const bad = scoreCheckin(base({
+    candidates: [{ courtId: 'a', distanceM: 300, radiusM: 100 }],
+    accountAgeH: 1,
+    checkinsLast10Min: 4,
+  }));
+  assertEquals(bad.status, 'rejected');
+});
+
+Deno.test('the tapped court wins when it is in range, otherwise the nearest', () => {
+  const two = [{ courtId: 'b', distanceM: 60, radiusM: 100 }, { courtId: 'a', distanceM: 20, radiusM: 100 }];
+  assertEquals(pickCourt(two, 'b')?.courtId, 'b');
+  assertEquals(pickCourt(two, 'zzz')?.courtId, 'a');
+  assertEquals(pickCourt(two, null)?.courtId, 'a');
+  assertEquals(pickCourt([], 'a'), null);
+  assertEquals(
+    scoreCheckin(base({ candidates: two, hintCourtId: 'b' })).reasons.includes('several_courts_nearby'),
+    true,
+  );
+});
+
+Deno.test('component scores', () => {
+  assertEquals(geoScore(50, 100, 10), 1);
+  assertEquals(geoScore(110, 100, 10), 0.5);
+  assertEquals(geoScore(500, 100, 10), 0);
+  assertEquals(sessionScore('ok', 5), 1);
+  assertEquals(sessionScore('ok', 60), 0.6);
+  assertEquals(sessionScore('offline', 5), 0.4);
+  assertEquals(behaviorScore(1, 0), 0.5);
+  assertEquals(behaviorScore(1, 4), 0);
+  assertEquals(speedKmh(1000, 3600), 1);
+  assertEquals(speedKmh(100, 0), Infinity);
+});
