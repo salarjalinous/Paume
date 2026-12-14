@@ -1,0 +1,204 @@
+import * as Location from 'expo-location';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ResultView, type ResultState } from '@/components/checkin/result-view';
+import { ThemedText } from '@/components/themed-text';
+import { BrandFonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
+import { useProfile } from '@/lib/auth/profile';
+import { checkinAttester, prepareAttestKey } from '@/lib/checkin/attest-native';
+import { CheckinError, startCheckinSession, submitCheckin } from '@/lib/checkin/client';
+import { LOCATION_PRIMER } from '@/lib/checkin/copy';
+import { FIX_MAX_AGE_MS, freshFix } from '@/lib/checkin/fix';
+import type { CheckinSignals } from '@/lib/checkin/types';
+import { findCourt } from '@/lib/courts/cache';
+
+type Session = { id: string; nonce: string; openedAt: number };
+
+/**
+ * The check-in flow (docs/specs/checkin.md). No photo: the player taps
+ * "I played here" on court, the app sends a fresh precise fix and a one-time
+ * session, and the server picks the court and scores the check-in.
+ * Foreground location only, watched while this screen is open.
+ */
+export default function CheckinScreen() {
+  const { courtId } = useLocalSearchParams<{ courtId?: string }>();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [locPerm, requestLoc] = Location.useForegroundPermissions();
+  const fix = useRef<Location.LocationObject | null>(null);
+  const session = useRef<Session | null>(null);
+  const [state, setState] = useState<ResultState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { profile } = useProfile();
+
+  // Check-ins need precise location: with iOS approximate location the geofence proves nothing.
+  const precise = locPerm?.ios ? locPerm.ios.accuracy === 'full' : locPerm?.android ? locPerm.android.accuracy === 'fine' : true;
+  const granted = !!locPerm?.granted && precise;
+  const signedIn = !!profile?.username;
+  const hinted = courtId ? findCourt(courtId) : null;
+
+  // Check-ins belong to an account: sign in, then pick the name for the stamp.
+  useEffect(() => {
+    if (profile === null) router.replace({ pathname: '/sign-in', params: { next: 'checkin' } });
+    else if (profile && !profile.username) router.replace({ pathname: '/choose-username', params: { next: 'checkin' } });
+  }, [profile]);
+
+  const openSession = useCallback(async () => {
+    session.current = await startCheckinSession()
+      .then((s) => ({ id: s.session_id, nonce: s.nonce, openedAt: Date.now() }))
+      .catch((e: unknown) => {
+        if (e instanceof CheckinError && !e.offline) setError(e.message);
+        return null;
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!granted || !signedIn) return;
+    let alive = true;
+    openSession();
+    // iOS App Attest: register this device's key ahead of the tap (no-op elsewhere or once registered).
+    prepareAttestKey().catch(() => {});
+    let sub: { remove(): void } | null = null;
+    // Every update, even standing still, so a fresh fix is on hand at the tap.
+    Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 0 }, (l) => {
+      fix.current = l;
+    }).then((s) => (alive ? (sub = s) : s.remove()));
+    return () => {
+      alive = false;
+      sub?.remove();
+    };
+  }, [granted, signedIn, openSession]);
+
+  async function checkIn() {
+    if (state?.kind === 'verifying') return;
+    // Only a fix from the last 30 s counts: iOS often hands back a cached fix from earlier first.
+    const position =
+      freshFix(fix.current) ?? freshFix(await Location.getLastKnownPositionAsync({ maxAge: FIX_MAX_AGE_MS }));
+    if (!position) {
+      setError('Still finding your location. Give it a moment.');
+      return;
+    }
+    setError(null);
+    setState({ kind: 'verifying' });
+    // Sessions last 5 minutes; open a fresh one if this one is about to lapse.
+    if (!session.current || Date.now() - session.current.openedAt > 4 * 60_000) await openSession();
+    const signals: CheckinSignals = {
+      session_id: session.current?.id ?? null,
+      court_id: courtId ?? null,
+      checked_in_at: new Date().toISOString(),
+      fix: {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+        accuracy_m: position.coords.accuracy ?? 1000,
+        at: new Date(position.timestamp).toISOString(),
+        // Android: a mock location provider. iOS: CLLocation.sourceInformation.isSimulatedBySoftware.
+        mocked: position.mocked ?? false,
+      },
+    };
+    try {
+      const result = await submitCheckin(signals, checkinAttester(session.current?.nonce ?? null));
+      // The session is spent either way.
+      session.current = null;
+      track('checkin_result', {
+        status: result.status,
+        reason: result.reasons[0] ?? null,
+        points: result.points,
+        new_court: result.new_court,
+      });
+      setState({ kind: 'done', result });
+    } catch (e) {
+      const offline = e instanceof CheckinError && e.offline;
+      setState({ kind: 'error', message: e instanceof Error ? e.message : String(e), offline });
+    }
+  }
+
+  if (!locPerm || !signedIn) return <View style={[styles.fill, { backgroundColor: theme.background }]} />;
+
+  if (state) {
+    return (
+      <ResultView
+        state={state}
+        username={profile?.username ?? null}
+        onDone={() => router.back()}
+        onRetry={() => {
+          setState(null);
+          openSession();
+        }}
+      />
+    );
+  }
+
+  if (!granted) {
+    const needPrecise = locPerm.granted && !precise;
+    const canAsk = !needPrecise && locPerm.canAskAgain;
+    return (
+      <View style={[styles.primer, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}>
+        <ThemedText type="title">{needPrecise ? 'Precise location' : 'Location'}</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          {needPrecise ? LOCATION_PRIMER.precise : LOCATION_PRIMER.location}
+        </ThemedText>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.primary, { backgroundColor: theme.text }]}
+          onPress={() => (canAsk ? requestLoc() : Linking.openSettings())}>
+          <Text style={[styles.primaryText, { color: theme.background }]}>
+            {canAsk ? 'Allow location' : 'Open Settings to allow'}
+          </Text>
+        </Pressable>
+        <Pressable onPress={() => router.back()} accessibilityRole="button">
+          <ThemedText type="link" themeColor="textSecondary">
+            Not now
+          </ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={[styles.primer, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}
+      testID="checkin-ready">
+      <ThemedText type="title">Check in</ThemedText>
+      <ThemedText themeColor="textSecondary">
+        {hinted
+          ? `At ${hinted.name}? Tap once you are on court.`
+          : 'Tap once you are on court. Paume finds the court from your location.'}
+      </ThemedText>
+      <Pressable
+        accessibilityRole="button"
+        style={[styles.primary, { backgroundColor: theme.text }]}
+        onPress={checkIn}
+        testID="checkin-submit">
+        <Text style={[styles.primaryText, { color: theme.background }]}>I played here</Text>
+      </Pressable>
+      {error ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {error}
+        </ThemedText>
+      ) : null}
+      <Pressable onPress={() => router.back()} accessibilityRole="button">
+        <ThemedText type="link" themeColor="textSecondary">
+          Cancel
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  primer: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  primary: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two + 4,
+    borderRadius: 6,
+    marginTop: Spacing.two,
+  },
+  primaryText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 15 },
+});

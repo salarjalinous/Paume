@@ -1,0 +1,12 @@
+{
+  "elements": [
+    { "type": "way", "id": 101, "center": { "lat": 40.72100, "lon": -73.95100 }, "tags": { "leisure": "pitch", "sport": "tennis", "surface": "acrylic", "name": "McCarren Park Tennis Courts", "access": "yes", "lit": "yes" } },
+    { "type": "way", "id": 102, "center": { "lat": 40.72110, "lon": -73.95130 }, "tags": { "leisure": "pitch", "sport": "tennis", "surface": "asphalt" } },
+    { "type": "way", "id": 103, "center": { "lat": 40.72120, "lon": -73.95160 }, "tags": { "leisure": "pitch", "sport": "tennis;basketball", "surface": "asphalt" } },
+    { "type": "way", "id": 201, "center": { "lat": 40.60000, "lon": -74.10000 }, "tags": { "leisure": "pitch", "sport": "tennis", "access": "private", "surface": "hard" } },
+    { "type": "way", "id": 301, "center": { "lat": 40.75000, "lon": -73.85000 }, "tags": { "leisure": "pitch", "sport": "tennis", "surface": "clay" } },
+    { "type": "way", "id": 401, "center": { "lat": 40.76000, "lon": -73.95000 }, "tags": { "leisure": "sports_centre", "sport": "tennis", "name": "Indoor Club", "access": "customers", "indoor": "yes", "courts": "8", "surface": "hard" } },
+    { "type": "way", "id": 501, "center": { "lat": 40.70000, "lon": -73.90000 }, "tags": { "leisure": "pitch", "sport": "basketball" } },
+    { "type": "node", "id": 601, "lat": 40.65000, "lon": -73.97000, "tags": { "leisure": "pitch", "sport": "tennis", "operator": "Brooklyn Tech High School" } }
+  ]
+}

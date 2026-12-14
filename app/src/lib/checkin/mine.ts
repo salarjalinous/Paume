@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react';
+
+import { useSession } from '@/lib/auth/session';
+import { surfaceFamily, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
+import { getSupabase } from '@/lib/supabase';
+
+import type { CheckinStatus } from './types';
+
+/** One of the signed-in player's own check-ins, with the court's public name. */
+export type MyCheckin = {
+  id: string;
+  courtId: string | null;
+  courtName: string;
+  surfaces: CourtSurface[];
+  borough: string | null;
+  playedOn: string;
+  checkedInAt: Date;
+  status: CheckinStatus;
+  hidden: boolean;
+};
+
+type Row = {
+  id: string;
+  court_id: string | null;
+  played_on: string;
+  checked_in_at: string;
+  status: CheckinStatus;
+  hide_from_activity: boolean;
+  courts: { name: string; surfaces: CourtSurface[] | null; borough: string | null } | null;
+};
+
+export function rowToCheckin(r: Row): MyCheckin {
+  return {
+    id: r.id,
+    courtId: r.court_id,
+    // The court can leave the public catalog (opted out, removed); the check-in stays on the record.
+    courtName: r.courts?.name ?? 'A court no longer listed',
+    surfaces: r.courts?.surfaces ?? [],
+    borough: r.courts?.borough ?? null,
+    playedOn: r.played_on,
+    checkedInAt: new Date(r.checked_in_at),
+    status: r.status,
+    hidden: r.hide_from_activity,
+  };
+}
+
+/** Own check-ins only (RLS), verified and pending, newest first. */
+export async function loadMyCheckins(): Promise<MyCheckin[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('checkins')
+    .select('id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough)')
+    .in('status', ['verified', 'pending'])
+    .order('checked_in_at', { ascending: false })
+    .limit(500);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as Row[]).map(rowToCheckin);
+}
+
+export async function loadMyPoints(): Promise<number> {
+  const supabase = getSupabase();
+  if (!supabase) return 0;
+  const { data, error } = await supabase.from('points_ledger').select('points');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { points: number }[]).reduce((sum, r) => sum + r.points, 0);
+}
+
+/** Stadium: the player's collection of courts, boroughs, and surfaces, from verified check-ins only. */
+export type Stadium = {
+  courts: number;
+  boroughs: string[];
+  surfaces: SurfaceFamily[];
+  /** Most played courts first, for "Your courts". */
+  favorites: { courtId: string; courtName: string; times: number; surfaces: CourtSurface[] }[];
+};
+
+const FAMILY_ORDER: SurfaceFamily[] = ['hard', 'clay', 'grass', 'carpet'];
+
+export function buildStadium(checkins: readonly MyCheckin[]): Stadium {
+  const verified = checkins.filter((c) => c.status === 'verified' && c.courtId);
+  const byCourt = new Map<string, Stadium['favorites'][number]>();
+  const boroughs = new Set<string>();
+  const families = new Set<SurfaceFamily>();
+  for (const c of verified) {
+    const f = byCourt.get(c.courtId!) ?? { courtId: c.courtId!, courtName: c.courtName, times: 0, surfaces: c.surfaces };
+    f.times++;
+    byCourt.set(c.courtId!, f);
+    if (c.borough) boroughs.add(c.borough);
+    for (const s of c.surfaces) {
+      const fam = surfaceFamily(s);
+      if (fam) families.add(fam);
+    }
+  }
+  return {
+    courts: byCourt.size,
+    boroughs: [...boroughs].sort(),
+    surfaces: FAMILY_ORDER.filter((f) => families.has(f)),
+    favorites: [...byCourt.values()].sort((a, b) => b.times - a.times || a.courtName.localeCompare(b.courtName)),
+  };
+}
+
+export type MyRecord =
+  | { mode: 'loading' }
+  | { mode: 'signed-out' }
+  | { mode: 'mine'; checkins: MyCheckin[]; points: number; error: string | null };
+
+type Loaded = { userId: string; checkins: MyCheckin[]; points: number; error: string | null };
+
+/** The signed-in player's check-ins and points. Signed out, there is nothing to show. */
+export function useMyRecord(): MyRecord {
+  const session = useSession();
+  const userId = session?.user.id;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    Promise.all([loadMyCheckins(), loadMyPoints()])
+      .then(([checkins, points]) => alive && setLoaded({ userId, checkins, points, error: null }))
+      .catch((e: unknown) => {
+        if (alive) setLoaded({ userId, checkins: [], points: 0, error: e instanceof Error ? e.message : String(e) });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  if (session === undefined) return { mode: 'loading' };
+  if (!userId) return { mode: 'signed-out' };
+  // Never show one account's record to another after a switch.
+  if (!loaded || loaded.userId !== userId) return { mode: 'loading' };
+  return { mode: 'mine', checkins: loaded.checkins, points: loaded.points, error: loaded.error };
+}

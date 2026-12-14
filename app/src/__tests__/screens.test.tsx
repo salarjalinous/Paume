@@ -1,0 +1,304 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+
+import CheckinTab from '@/app/(tabs)/checkin';
+import ExploreScreen from '@/app/(tabs)/explore';
+import HomeScreen from '@/app/(tabs)/index';
+import ProfileScreen from '@/app/(tabs)/profile';
+import SocialScreen from '@/app/(tabs)/social';
+import CheckinScreen from '@/app/checkin';
+import CheckinsScreen from '@/app/checkins';
+import CourtScreen from '@/app/court/[id]';
+import AgeScreen from '@/app/friends/age';
+import FindFriendsScreen from '@/app/friends/find';
+import ConnectionsScreen from '@/app/friends/index';
+import TermsScreen from '@/app/friends/terms';
+import { TAB_ORDER } from '@/components/app-tabs';
+import type { MyCheckin, MyRecord } from '@/lib/checkin/mine';
+
+const perm: { value: unknown } = { value: null };
+jest.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'undetermined' }),
+  requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'denied' }),
+  getCurrentPositionAsync: jest.fn(),
+  getLastKnownPositionAsync: jest.fn().mockResolvedValue(null),
+  watchPositionAsync: jest.fn().mockResolvedValue({ remove: () => {} }),
+  useForegroundPermissions: () => [perm.value, jest.fn()],
+  Accuracy: { Balanced: 3, BestForNavigation: 6 },
+}));
+jest.mock('@/components/courts-map', () => ({ hasMapboxToken: false, CourtsMap: () => null }));
+jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
+jest.mock('@/lib/checkin/client', () => ({
+  ...jest.requireActual('@/lib/checkin/client'),
+  startCheckinSession: () => new Promise(() => {}),
+}));
+jest.mock('@/lib/checkin/attest-native', () => ({ prepareAttestKey: async () => {}, checkinAttester: () => undefined }));
+
+const auth: { session: unknown; profile: unknown } = { session: null, profile: null };
+jest.mock('@/lib/auth/session', () => ({ useSession: () => auth.session }));
+jest.mock('@/lib/auth/profile', () => ({ useProfile: () => ({ profile: auth.profile, reload: () => {} }) }));
+
+const mine: { checkins: MyCheckin[]; points: number } = { checkins: [], points: 0 };
+jest.mock('@/lib/checkin/mine', () => ({
+  ...jest.requireActual('@/lib/checkin/mine'),
+  useMyRecord: (): MyRecord =>
+    auth.session ? { mode: 'mine', checkins: mine.checkins, points: mine.points, error: null } : { mode: 'signed-out' },
+}));
+
+const social: { gate: string | undefined; rows: unknown[]; connections: unknown[] } = {
+  gate: 'ready',
+  rows: [],
+  connections: [],
+};
+jest.mock('@/lib/social/api', () => {
+  const actual = jest.requireActual('@/lib/social/api');
+  return {
+    ...actual,
+    useSocialGate: () => ({ gate: auth.session ? social.gate : undefined, reload: async () => {} }),
+    useSocialData: (ready: boolean) => ({
+      activity: ready ? social.rows.map(actual.rowToActivity) : undefined,
+      connections: social.connections,
+      reload: async () => {},
+    }),
+    loadConnections: () => Promise.resolve(social.connections),
+  };
+});
+
+const checkin = (id: string, courtId: string, courtName: string, playedOn: string, extra: Partial<MyCheckin> = {}): MyCheckin => ({
+  id,
+  courtId,
+  courtName,
+  surfaces: ['hard'],
+  borough: 'Brooklyn',
+  playedOn,
+  checkedInAt: new Date(`${playedOn}T15:00:00`),
+  status: 'verified',
+  hidden: false,
+  ...extra,
+});
+
+beforeEach(() => {
+  perm.value = null;
+  social.gate = 'ready';
+  social.rows = [
+    {
+      checkin_id: 'a1',
+      username: 'ben',
+      played_on: '2026-12-10',
+      court_id: 'sample-mccarren',
+      court_name: 'McCarren Park tennis courts',
+      borough: 'Brooklyn',
+      surfaces: ['hard'],
+    },
+  ];
+  social.connections = [{ username: 'cat', kind: 'request', since: '2026-12-13T10:00:00Z' }];
+  mine.checkins = [
+    checkin('k1', 'sample-mccarren', 'McCarren Park tennis courts', '2026-12-12'),
+    checkin('k2', 'sample-mccarren', 'McCarren Park tennis courts', '2026-12-05'),
+    checkin('k3', 'sample-central-park-tennis-center', 'Central Park Tennis Center', '2026-11-20', {
+      surfaces: ['green_clay', 'hard'],
+      borough: 'Manhattan',
+    }),
+    checkin('k4', 'sample-fort-greene', 'Fort Greene Park tennis courts', '2026-12-13', { status: 'pending' }),
+  ];
+  mine.points = 95;
+  auth.session = { user: { id: 'u1' } };
+  auth.profile = { id: 'u1', username: 'salar', memberSince: '2026-12-13T20:00:00Z' };
+});
+
+const routes = {
+  index: HomeScreen,
+  explore: ExploreScreen,
+  checkin: CheckinTab,
+  social: SocialScreen,
+  profile: ProfileScreen,
+  'court/[id]': CourtScreen,
+  'checkin-flow': CheckinScreen,
+  checkins: CheckinsScreen,
+  'friends/index': ConnectionsScreen,
+  'friends/find': FindFriendsScreen,
+  'friends/age': AgeScreen,
+  'friends/terms': TermsScreen,
+};
+
+async function open(path: string) {
+  await renderRouter(routes, { initialUrl: path });
+  await act(async () => {});
+}
+
+it('tab order matches the spec', () => {
+  expect(TAB_ORDER).toEqual(['index', 'explore', 'checkin', 'social', 'profile']);
+});
+
+it('Home shows the streak, courts near you, and recent check-ins without asking for location', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Location = require('expo-location');
+  Location.requestForegroundPermissionsAsync.mockClear();
+  await open('/');
+  expect(screen.getByTestId('home-streak')).toBeTruthy();
+  expect(screen.getByTestId('home-use-location')).toBeTruthy();
+  expect(await screen.findByTestId('home-near')).toHaveTextContent(/Central Park Tennis Center/);
+  expect(screen.getByTestId('home-recent')).toHaveTextContent(/McCarren Park tennis courts/);
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+});
+
+it('Explore lists courts with the data credit', async () => {
+  await open('/explore');
+  expect((await screen.findAllByTestId(/^explore-court-/)).length).toBeGreaterThan(0);
+  expect(screen.getByText(/OpenStreetMap contributors \(ODbL\)/)).toBeTruthy();
+});
+
+it('Explore rows open the court page', async () => {
+  await open('/explore');
+  await fireEvent.press(await screen.findByTestId('explore-court-sample-riverside-96'));
+  expect(await screen.findByTestId('court-screen')).toBeTruthy();
+  expect(screen.getByTestId('court-status')).toHaveTextContent(/Permit needed|Out of season/);
+});
+
+it('a court page offers a check-in and promises counts with ratings, never facts', async () => {
+  await open('/court/sample-mccarren');
+  expect(screen.getByText('McCarren Park tennis courts')).toBeTruthy();
+  expect(screen.getByTestId('court-checkin')).toBeTruthy();
+  expect(screen.getByTestId('court-ratings')).toHaveTextContent(/how\s+many players rated it and when/);
+});
+
+it('a court outside the public catalog is refused', async () => {
+  await open('/court/does-not-exist');
+  expect(screen.getByText(/not in the public catalog/)).toBeTruthy();
+});
+
+it('the Check in tab explains location first and offers the check-in, no photo needed', async () => {
+  await open('/checkin');
+  expect(screen.getByTestId('checkin-use-location')).toBeTruthy();
+  expect(screen.getByTestId('open-checkin')).toBeTruthy();
+  expect(screen.getByText(/No photo needed/)).toBeTruthy();
+});
+
+it('the check-in flow asks for location with a reason before anything else', async () => {
+  perm.value = { granted: false, canAskAgain: true, ios: { accuracy: 'none' } };
+  await open('/checkin-flow');
+  expect(screen.getByText('Allow location')).toBeTruthy();
+  expect(screen.getByText(/Only the court and the day are kept after 30 days/)).toBeTruthy();
+});
+
+it('the check-in flow refuses approximate location and points to Settings', async () => {
+  perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'reduced' } };
+  await open('/checkin-flow');
+  expect(screen.getByText('Precise location')).toBeTruthy();
+  expect(screen.getByText('Open Settings to allow')).toBeTruthy();
+});
+
+it('with precise location, the check-in flow shows one button', async () => {
+  perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'full' } };
+  await open('/checkin-flow');
+  expect(screen.getByTestId('checkin-ready')).toBeTruthy();
+  expect(screen.getByTestId('checkin-submit')).toHaveTextContent('I played here');
+});
+
+it('Social shows friends by court and day, never a time, with report and block', async () => {
+  await open('/social');
+  expect(screen.getByText(/Only people you approve/)).toBeTruthy();
+  expect(screen.getByTestId('feed-a1')).toHaveTextContent(/lusi hic at McCarren Park tennis courts/);
+  expect(screen.queryByText(/\d{1,2}:\d{2}/)).toBeNull();
+  expect(screen.getByLabelText('Report or block ben')).toBeTruthy();
+  expect(screen.getByTestId('social-connections')).toHaveTextContent(/1 waiting/);
+});
+
+it('Social is closed to under-18s with an explainer and no feed', async () => {
+  social.gate = 'under_18';
+  await open('/social');
+  expect(screen.getByTestId('social-under-18')).toHaveTextContent(/18 and over/);
+  expect(screen.queryByTestId('social-feed')).toBeNull();
+});
+
+it('Social tells a suspended account what still works and how to ask for review', async () => {
+  social.gate = 'suspended';
+  await open('/social');
+  expect(screen.getByTestId('social-suspended')).toHaveTextContent(/paused on your account/);
+  expect(screen.getByTestId('social-suspended')).toHaveTextContent(/hello@paume.app/);
+  expect(screen.queryByTestId('social-feed')).toBeNull();
+});
+
+it('Social asks for age, then terms, before anything else', async () => {
+  social.gate = 'needs_age';
+  await open('/social');
+  expect(screen.getByTestId('social-confirm-age')).toBeTruthy();
+  expect(screen.queryByTestId('social-feed')).toBeNull();
+  social.gate = 'needs_terms';
+  await open('/social');
+  expect(screen.getByTestId('social-read-terms')).toBeTruthy();
+});
+
+it('the age gate asks a birth year where Declared Age Range is unavailable, never a plain yes', async () => {
+  await open('/friends/age');
+  expect(screen.getByTestId('age-year')).toBeTruthy();
+  expect(screen.getByTestId('age-continue')).toBeTruthy();
+  expect(screen.queryByText(/I am 18 or older/)).toBeNull();
+  expect(screen.getByText(/never the year/)).toBeTruthy();
+});
+
+it('community terms include the no-tracking and court-rules rules', async () => {
+  await open('/friends/terms');
+  expect(screen.getByText(/Never use Paume to follow, track or find someone/)).toBeTruthy();
+  expect(screen.getByText(/no checking in at private or closed courts/)).toBeTruthy();
+  expect(screen.getByTestId('terms-agree')).toBeTruthy();
+});
+
+it('follow requests can be approved, and every row can be reported or blocked', async () => {
+  await open('/friends');
+  expect(await screen.findByTestId('approve-cat')).toBeTruthy();
+  expect(screen.getByLabelText('Report or block cat')).toBeTruthy();
+});
+
+it('find friends is exact username only', async () => {
+  await open('/friends/find');
+  expect(screen.getByTestId('find-input')).toBeTruthy();
+  expect(screen.getByText(/no suggestions or people search/)).toBeTruthy();
+});
+
+it('Profile shows the username, lusi hic since, counts from verified check-ins, and points', async () => {
+  await open('/profile');
+  expect(screen.getByTestId('profile-header')).toHaveTextContent(/salar/);
+  expect(screen.getByTestId('profile-header')).toHaveTextContent(/lusi hic since December 2026/);
+  expect(screen.getByTestId('profile-stats')).toHaveTextContent(/3 check-ins · 95 points/);
+});
+
+it('Profile Stadium counts courts, boroughs, and surfaces from verified check-ins', async () => {
+  await open('/profile');
+  expect(screen.getByTestId('profile-stadium')).toHaveTextContent(/2 courts in 2 boroughs/);
+  expect(screen.getByTestId('profile-stadium')).toHaveTextContent(/Hard, Clay\. Grass and carpet still to play\./);
+  expect(screen.getByTestId('profile-courts')).toHaveTextContent(/McCarren Park tennis courts/);
+  expect(screen.getByTestId('profile-courts')).toHaveTextContent(/2 times/);
+  // Pending check-ins stay out of Stadium.
+  expect(screen.getByTestId('profile-courts')).not.toHaveTextContent(/Fort Greene/);
+});
+
+it('the check-in list labels pending check-ins and offers hide from friends', async () => {
+  await open('/checkins');
+  expect(screen.getByText(/Waiting to confirm/)).toBeTruthy();
+  expect(screen.getByTestId('checkin-hide-k1')).toHaveTextContent('Hide from friends');
+});
+
+it('signed out, Profile, Home, and Social offer sign-in and show no feed', async () => {
+  auth.session = null;
+  auth.profile = null;
+  await open('/profile');
+  expect(screen.getByTestId('profile-sign-in')).toBeTruthy();
+  await open('/');
+  expect(screen.getByTestId('home-recent-signed-out')).toBeTruthy();
+  expect(screen.queryByTestId('home-streak')).toBeNull();
+  await open('/social');
+  expect(screen.getByTestId('social-sign-in')).toBeTruthy();
+  expect(screen.queryByTestId('social-feed')).toBeNull();
+});
+
+it('signed in with no check-ins, Home and Profile show empty states', async () => {
+  mine.checkins = [];
+  mine.points = 0;
+  await open('/profile');
+  expect(screen.getByTestId('profile-empty')).toBeTruthy();
+  expect(screen.queryByTestId('profile-stadium')).toBeNull();
+  await open('/');
+  expect(screen.getByTestId('home-recent-empty')).toBeTruthy();
+  expect(screen.getByText('Your first check-in starts a streak.')).toBeTruthy();
+});

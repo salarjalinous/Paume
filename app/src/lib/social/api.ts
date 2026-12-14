@@ -1,0 +1,291 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActionSheetIOS, Alert, Platform } from 'react-native';
+
+import { useSession } from '@/lib/auth/session';
+import type { CourtSurface } from '@/lib/courts/types';
+import type { ActivityItem } from '@/lib/social/activity';
+import { getSupabase } from '@/lib/supabase';
+
+/**
+ * Social v1 client (spec section 7). Every call goes through a database function
+ * that acts only as the signed-in user; the tables are closed to clients.
+ */
+
+/** Version of the community terms the user accepts before using Social. */
+export const TERMS_VERSION = '2026-12-14';
+
+export type AgeBand = 'under_13' | '13_17' | '18_plus';
+export type SocialGate = 'suspended' | 'needs_username' | 'needs_age' | 'under_18' | 'needs_terms' | 'ready';
+
+export function socialGate(p: {
+  username: string | null;
+  age_band: AgeBand | null;
+  terms_accepted_at: string | null;
+  suspended_at?: string | null;
+}): SocialGate {
+  if (p.suspended_at) return 'suspended';
+  if (!p.username) return 'needs_username';
+  if (!p.age_band) return 'needs_age';
+  if (p.age_band !== '18_plus') return 'under_18';
+  if (!p.terms_accepted_at) return 'needs_terms';
+  return 'ready';
+}
+
+export const REPORT_REASONS = [
+  { value: 'harassment', label: 'Harassment or bullying' },
+  { value: 'stalking', label: 'Following me or sharing where I am' },
+  { value: 'hate', label: 'Hate or abuse' },
+  { value: 'sexual', label: 'Sexual content' },
+  { value: 'impersonation', label: 'Pretending to be someone' },
+  { value: 'spam', label: 'Spam' },
+  { value: 'other', label: 'Something else' },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
+
+export type ActivityRow = {
+  checkin_id: string;
+  username: string;
+  played_on: string;
+  court_id: string;
+  court_name: string;
+  borough: string | null;
+  surfaces: CourtSurface[] | null;
+};
+
+/** Day only: the start of the court's calendar day, so no time of day exists to show. */
+export function rowToActivity(r: ActivityRow): ActivityItem {
+  const [y, m, d] = r.played_on.split('-').map(Number);
+  return {
+    id: r.checkin_id,
+    kind: 'checkin',
+    username: r.username,
+    happenedAt: new Date(y, m - 1, d),
+    courtId: r.court_id,
+    courtName: r.court_name,
+    borough: r.borough,
+    surfaces: r.surfaces ?? [],
+    viewerFollows: true,
+    blocked: false,
+  };
+}
+
+export type Connection = {
+  username: string;
+  kind: 'request' | 'follower' | 'following' | 'requested' | 'blocked';
+  since: string;
+};
+
+export function groupConnections(rows: readonly Connection[]) {
+  const by = (k: Connection['kind']) =>
+    rows
+      .filter((r) => r.kind === k)
+      .map((r) => r.username)
+      .sort();
+  return {
+    requests: by('request'),
+    following: by('following'),
+    requested: by('requested'),
+    followers: by('follower'),
+    blocked: by('blocked'),
+  };
+}
+
+// Data access -------------------------------------------------------------
+
+function db() {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Social needs an account.');
+  return supabase;
+}
+
+async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await db().rpc(fn, args);
+  if (error) throw new Error(friendlyError(error.message));
+  return data as T;
+}
+
+export function friendlyError(message: string): string {
+  if (/no such user/.test(message)) return 'No one by that username.';
+  if (/too many (find_user|request_follow|friends_activity|username_check) attempts/.test(message))
+    return 'That is a lot for now. Try again later.';
+  if (/too many report attempts/.test(message))
+    return 'You have sent a lot of reports today. Email hello@paume.app if it is urgent.';
+  if (/too many follow/.test(message)) return 'That is a lot of requests for one day. Try again tomorrow.';
+  if (/too many reports/.test(message))
+    return 'You have sent a lot of reports today. Email hello@paume.app if it is urgent.';
+  if (/18\+ and accepted terms/.test(message)) return 'Social needs a confirmed age and the community terms.';
+  return 'That did not go through. Check your connection and try again.';
+}
+
+/** The signed-in user's social gate, refreshed whenever the screen regains focus. */
+export function useSocialGate(): { gate: SocialGate | undefined; reload: () => Promise<void> } {
+  const session = useSession();
+  const [gate, setGate] = useState<SocialGate | undefined>(undefined);
+  const reload = useCallback(async () => {
+    const supabase = getSupabase();
+    if (!session || !supabase) return;
+    const { data } = await supabase
+      .from('profiles')
+      .select('username, age_band, terms_accepted_at, suspended_at')
+      .eq('id', session.user.id)
+      .maybeSingle();
+    if (data) setGate(socialGate(data as Parameters<typeof socialGate>[0]));
+  }, [session]);
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+  return { gate: session ? gate : undefined, reload };
+}
+
+/** Friends' activity and connections, loaded when the gate is ready. */
+export function useSocialData(ready: boolean) {
+  const [activity, setActivity] = useState<ActivityItem[] | undefined>(undefined);
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const reload = useCallback(async () => {
+    if (!ready) return;
+    try {
+      const [rows, conns] = await Promise.all([
+        rpc<ActivityRow[]>('friends_activity', { p_limit: 50 }),
+        rpc<Connection[]>('my_connections'),
+      ]);
+      setActivity((rows ?? []).map(rowToActivity));
+      setConnections(conns ?? []);
+    } catch {
+      setActivity([]);
+    }
+  }, [ready]);
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+  return { activity, connections, reload };
+}
+
+export async function loadConnections(): Promise<Connection[]> {
+  return (await rpc<Connection[]>('my_connections')) ?? [];
+}
+export async function findUser(username: string): Promise<{ username: string; relation: string } | null> {
+  const rows = await rpc<{ username: string; relation: string }[]>('find_user', { p_username: username });
+  return rows?.[0] ?? null;
+}
+export const requestFollow = (username: string) => rpc<string>('request_follow', { p_username: username });
+export const respondFollow = (username: string, accept: boolean) =>
+  rpc<void>('respond_follow', { p_username: username, p_accept: accept });
+export const endFollow = (username: string) => rpc<void>('end_follow', { p_username: username });
+export const blockUser = (username: string) => rpc<void>('block_user', { p_username: username });
+export const unblockUser = (username: string) => rpc<void>('unblock_user', { p_username: username });
+export async function reportCheckin(checkinId: string, reason: ReportReason) {
+  const id = await rpc<string>('report_content', { p_kind: 'checkin', p_target: checkinId, p_reason: reason });
+  alertModerators();
+  return id;
+}
+export async function reportUser(username: string, reason: ReportReason) {
+  await rpc<void>('report_user', { p_username: username, p_reason: reason });
+  alertModerators();
+}
+
+/**
+ * Asks the report-alert function to email moderators about any unsent reports. Fire and
+ * forget: the report is already saved, and a failed send is retried on the next report.
+ */
+export function alertModerators() {
+  getSupabase()
+    ?.functions.invoke('report-alert', { method: 'POST' })
+    .catch(() => {});
+}
+/** Hides or shows one of your own check-ins in friends' activity (the only client write on check-ins). */
+export async function setCheckinHidden(checkinId: string, hidden: boolean): Promise<void> {
+  const { error } = await db().from('checkins').update({ hide_from_activity: hidden }).eq('id', checkinId);
+  if (error) throw new Error(friendlyError(error.message));
+}
+
+/** Home courts: a muted court never appears in friends' activity, whenever you played there. */
+export async function muteCourt(courtId: string): Promise<void> {
+  const session = (await db().auth.getSession()).data.session;
+  if (!session) throw new Error('Sign in first.');
+  const { error } = await db().from('activity_court_mutes').insert({ user_id: session.user.id, court_id: courtId });
+  if (error && !/duplicate/.test(error.message)) throw new Error(friendlyError(error.message));
+}
+
+export async function unmuteCourt(courtId: string): Promise<void> {
+  const { error } = await db().from('activity_court_mutes').delete().eq('court_id', courtId);
+  if (error) throw new Error(friendlyError(error.message));
+}
+
+export const acceptTerms = () => rpc<void>('accept_terms', { p_version: TERMS_VERSION });
+export const setAgeBand = (band: AgeBand) => rpc<void>('set_age_band', { p_band: band });
+
+// Sheets ----------------------------------------------------------------------
+
+function sheet(title: string, options: string[], destructive: number | undefined, onPick: (i: number) => void) {
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        options: [...options, 'Cancel'],
+        cancelButtonIndex: options.length,
+        destructiveButtonIndex: destructive,
+      },
+      (i) => i < options.length && onPick(i),
+    );
+  } else {
+    Alert.alert(title, undefined, [
+      ...options.map((text, i) => ({
+        text,
+        style: i === destructive ? ('destructive' as const) : undefined,
+        onPress: () => onPick(i),
+      })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  }
+}
+
+/** Report or block from any item or profile (App Store 1.2). */
+export function openSafetySheet(target: { username: string; checkinId?: string }, onBlocked: () => void) {
+  sheet(target.username, ['Report', `Block ${target.username}`], 1, (i) => {
+    if (i === 0) {
+      sheet(
+        'Why are you reporting this?',
+        REPORT_REASONS.map((r) => r.label),
+        undefined,
+        async (j) => {
+          const reason = REPORT_REASONS[j].value;
+          try {
+            if (target.checkinId) await reportCheckin(target.checkinId, reason);
+            else await reportUser(target.username, reason);
+            Alert.alert(
+              'Report sent',
+              'Thank you. A moderator reviews every report within a day. You can also block this account.',
+            );
+          } catch (e) {
+            Alert.alert('Report not sent', e instanceof Error ? e.message : undefined);
+          }
+        },
+      );
+    } else {
+      Alert.alert(
+        `Block ${target.username}?`,
+        'They will not be able to find you or see your activity, and neither of you will follow the other. They are not told.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Block',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await blockUser(target.username);
+                onBlocked();
+              } catch (e) {
+                Alert.alert('Block failed', e instanceof Error ? e.message : undefined);
+              }
+            },
+          },
+        ],
+      );
+    }
+  });
+}

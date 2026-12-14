@@ -1,0 +1,37 @@
+import { Pressable, StyleSheet } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+/** The one filled button style, for a screen's main action. Modest radius, sentence case. */
+export function PrimaryButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
+      <ThemedText type="smallBold" style={{ color: theme.background, fontSize: 16 }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** Plain text action in the accent color. */
+export function TextButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} testID={testID} accessibilityRole="button" hitSlop={8} style={styles.text}>
+      <ThemedText type="linkPrimary" style={{ fontSize: 15 }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { minHeight: 48, borderRadius: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.four },
+  text: { minHeight: 44, justifyContent: 'center' },
+});

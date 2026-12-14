@@ -1,0 +1,57 @@
+import type { CheckinStatus, VerifyResponse } from './types';
+
+/** User-facing words for a result. Short, plain, and never blames the player for our limits. */
+const REJECT_COPY: Record<string, { title: string; tip: string }> = {
+  not_at_court: {
+    title: "We couldn't place you at a court",
+    tip: 'Check in from the court itself, once you are inside the fence.',
+  },
+  mock_location: {
+    title: 'Location looks simulated',
+    tip: 'Turn off any location simulation app and try again.',
+  },
+  rate_limited: { title: 'Lots of check-ins this hour', tip: 'Come back after your next match.' },
+  impossible_travel: {
+    title: 'That was fast',
+    tip: 'Your last check-in was too far away for the time between them.',
+  },
+  session_expired: { title: 'That took a while', tip: 'Open check-in again and tap once you are on court.' },
+  session_used: { title: 'That took a while', tip: 'Open check-in again and tap once you are on court.' },
+  session_missing: { title: 'That took a while', tip: 'Open check-in again and tap once you are on court.' },
+  checkin_out_of_session: { title: 'That took a while', tip: 'Open check-in again and tap once you are on court.' },
+  attest_invalid: { title: "We couldn't check this device", tip: 'Update the app and try again.' },
+};
+
+const FALLBACK = { title: "That didn't count", tip: 'Move onto the court and try again.' };
+
+export function rejectCopy(reasons: string[]): { title: string; tip: string } {
+  for (const r of reasons) if (REJECT_COPY[r]) return REJECT_COPY[r];
+  return FALLBACK;
+}
+
+export function statusLine(status: CheckinStatus, repeat: boolean): string {
+  if (status === 'pending') return "We'll confirm this one soon.";
+  if (status === 'verified' && repeat) return 'Already on your record for today.';
+  return '';
+}
+
+/**
+ * The points line under the stamp. Points come from playing: the first check-in
+ * at a court each day earns them, a court new to you adds a bonus, and courts
+ * that are closed, out of season, or private earn none (Rule 4).
+ */
+export function pointsLine(r: Pick<VerifyResponse, 'status' | 'points' | 'new_court' | 'scores_points' | 'repeat'>): string {
+  if (r.status !== 'verified' || r.repeat) return '';
+  if (!r.scores_points) return 'On your record. No points at this court right now.';
+  if (r.points > 0 && r.new_court) return `+${r.points} points, a new court for you`;
+  if (r.points > 0) return `+${r.points} points`;
+  return "On your record. You've earned today's points.";
+}
+
+/** Shown before the location prompt and when precise location is off. */
+export const LOCATION_PRIMER = {
+  location:
+    'Paume checks that you are at the court when you check in. Only the court and the day are kept after 30 days.',
+  precise:
+    'Check-ins need Precise Location turned on for Paume, so we can tell which court you are on. Turn it on in Settings, under Location.',
+};

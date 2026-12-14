@@ -1,0 +1,47 @@
+name: Seed courts
+
+# Manual run. Fetches NYC Parks tennis facilities and OpenStreetMap tennis
+# courts (the dev container cannot reach either), uploads the output and the
+# review list as an artifact, and loads Supabase only when asked and when its
+# secrets are configured. Check the artifact's review CSV before loading.
+on:
+  workflow_dispatch:
+    inputs:
+      load:
+        description: Load into Supabase (needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  courts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: seed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: seed/package-lock.json
+      - run: npm ci
+      - run: npm run courts:fetch
+      - uses: actions/upload-artifact@v7
+        with:
+          name: courts-seed
+          path: |
+            seed/out/courts.ndjson
+            seed/out/courts-review.csv
+            seed/out/raw/
+          if-no-files-found: warn
+      - name: Load into Supabase
+        if: ${{ inputs.load }}
+        run: npm run load -- out/courts.ndjson
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

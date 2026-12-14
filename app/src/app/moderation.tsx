@@ -1,0 +1,155 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Screen } from '@/components/ui/screen';
+import { Section } from '@/components/ui/section';
+import { Spacing } from '@/constants/theme';
+import {
+  ACTION_LABELS,
+  actionsFor,
+  actOnReport,
+  loadReports,
+  sortInbox,
+  targetLabel,
+  type ModAction,
+  type ModReport,
+  type ReportStatus,
+} from '@/lib/moderation/api';
+
+const VIEWS: { status: ReportStatus; label: string }[] = [
+  { status: 'open', label: 'Open' },
+  { status: 'actioned', label: 'Actioned' },
+  { status: 'dismissed', label: 'Dismissed' },
+];
+
+/** Moderators only: reports from the community, and what was done about each. */
+export default function ModerationScreen() {
+  const [status, setStatus] = useState<ReportStatus>('open');
+  const [rows, setRows] = useState<ModReport[] | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(() => {
+    loadReports(status).then(
+      (r) => {
+        setRows(status === 'open' ? sortInbox(r) : r);
+        setError(null);
+      },
+      (e) => {
+        setRows([]);
+        setError(e instanceof Error ? e.message : 'Could not load reports.');
+      },
+    );
+  }, [status]);
+  useFocusEffect(reload);
+
+  function act(r: ModReport, action: ModAction) {
+    const run = async () => {
+      try {
+        await actOnReport(r.id, action);
+      } catch (e) {
+        Alert.alert('That did not go through', e instanceof Error ? e.message : undefined);
+      }
+      reload();
+    };
+    if (action === 'dismiss') return run();
+    const body =
+      action === 'suspend'
+        ? `${r.target_user} loses Social, and their follows end. Check-ins still work.`
+        : action === 'remove_content'
+          ? 'It disappears from friends’ activity or stops working as a shared link. The owner keeps their own copy.'
+          : `${r.target_user} gets Social and sharing back. Their old follows do not return.`;
+    Alert.alert(ACTION_LABELS[action], body, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Confirm', style: action === 'unsuspend' ? 'default' : 'destructive', onPress: run },
+    ]);
+  }
+
+  function openActions(r: ModReport) {
+    const actions = actionsFor(r);
+    if (!actions.length) return;
+    const labels = actions.map((a) => ACTION_LABELS[a]);
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title: targetLabel(r), options: [...labels, 'Cancel'], cancelButtonIndex: labels.length },
+        (i) => i < labels.length && act(r, actions[i]),
+      );
+    } else {
+      Alert.alert(targetLabel(r), undefined, [
+        ...actions.map((a, i) => ({ text: labels[i], onPress: () => act(r, a) })),
+        { text: 'Cancel', style: 'cancel' as const },
+      ]);
+    }
+  }
+
+  return (
+    <Screen underHeader testID="moderation-screen">
+      <View style={styles.views}>
+        {VIEWS.map((v) => (
+          <Pressable
+            key={v.status}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: v.status === status }}
+            hitSlop={8}
+            style={styles.view}
+            testID={`moderation-view-${v.status}`}
+            onPress={() => {
+              setRows(undefined);
+              setStatus(v.status);
+            }}>
+            <ThemedText type="default" themeColor={v.status === status ? 'text' : 'textSecondary'}>
+              {v.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+      <Section title={VIEWS.find((v) => v.status === status)!.label} testID="moderation-list">
+        {error ? (
+          <ThemedText type="default">{error}</ThemedText>
+        ) : !rows ? (
+          <ThemedText type="caption" themeColor="textSecondary">
+            Opening
+          </ThemedText>
+        ) : rows.length === 0 ? (
+          <ThemedText type="default">{status === 'open' ? 'Nothing waiting. Thank you.' : 'None yet.'}</ThemedText>
+        ) : (
+          rows.map((r) => (
+            <Pressable
+              key={r.id}
+              style={styles.row}
+              accessibilityRole="button"
+              onPress={() => openActions(r)}
+              testID={`report-${r.id}`}>
+              <ThemedText type="default">{targetLabel(r)}</ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary">
+                {reasonLine(r)}
+              </ThemedText>
+              {r.details ? <ThemedText type="caption">“{r.details}”</ThemedText> : null}
+            </Pressable>
+          ))
+        )}
+      </Section>
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.note}>
+        Every action is recorded with your username. Reports about stalking or someone’s whereabouts come first: suspend
+        when in doubt, then look closer.
+      </ThemedText>
+    </Screen>
+  );
+}
+
+function reasonLine(r: ModReport): string {
+  const when = new Date(r.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const parts = [`${r.reason} · ${when}`, `from ${r.reporter ?? 'a deleted account'}`];
+  if (r.open_reports_on_target > 1) parts.push(`${r.open_reports_on_target} open on this person`);
+  if (r.target_suspended) parts.push('suspended');
+  if (r.removed) parts.push('taken down');
+  return parts.join(', ');
+}
+
+const styles = StyleSheet.create({
+  views: { flexDirection: 'row', gap: Spacing.four, marginBottom: Spacing.two },
+  view: { minHeight: 44, justifyContent: 'center' },
+  row: { paddingVertical: Spacing.two, gap: Spacing.half },
+  note: { marginTop: Spacing.three },
+});

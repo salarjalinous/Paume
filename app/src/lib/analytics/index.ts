@@ -1,0 +1,51 @@
+import PostHog from 'posthog-react-native';
+
+import { POSTHOG_OPTIONS } from './config';
+import type { AnalyticsEventName, AnalyticsEvents } from './events';
+
+export { POSTHOG_AUTOCAPTURE } from './config';
+export type { AnalyticsEventName, AnalyticsEvents } from './events';
+
+/**
+ * The one place the app talks to PostHog, so swapping vendors means changing
+ * this module (decision log, 2026-12-13). Returns null without
+ * EXPO_PUBLIC_POSTHOG_KEY, and every helper is then a no-op.
+ */
+let client: PostHog | null | undefined;
+
+export function getAnalytics(): PostHog | null {
+  if (client !== undefined) return client;
+  const key = process.env.EXPO_PUBLIC_POSTHOG_KEY;
+  client = key ? new PostHog(key, POSTHOG_OPTIONS) : null;
+  return client;
+}
+
+/** Test hook: EXPO_PUBLIC_* values are inlined at build time, so tests swap the client. */
+export function setAnalyticsClientForTests(next: PostHog | null | undefined): void {
+  client = next;
+}
+
+export function track<E extends AnalyticsEventName>(event: E, props: AnalyticsEvents[E]): void {
+  getAnalytics()?.capture(event, props as Record<string, string | number>);
+}
+
+export function trackScreen(path: string): void {
+  getAnalytics()?.screen(path);
+}
+
+/** Identify by Supabase user id only: no email, name or other traits. */
+export function identifyUser(userId: string): void {
+  getAnalytics()?.identify(userId);
+}
+
+export async function setAnalyticsOptOut(optedOut: boolean): Promise<void> {
+  const ph = getAnalytics();
+  if (!ph) return;
+  await (optedOut ? ph.optOut() : ph.optIn());
+}
+
+/** True when this device has opted out of analytics (or analytics is off). */
+export function analyticsOptedOut(): boolean {
+  return getAnalytics()?.optedOut ?? true;
+}
+
