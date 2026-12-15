@@ -23,7 +23,7 @@ Goal for Dec 20: the app on your iPhone showing seeded NYC courts on the map.
 | Supabase | `paume` in a new free org `Paume`, East US (North Virginia), ref `zlysnuawurjepyfkcpwc` | Separate org from Fuit so billing never mixes. Redirect URL `paume://auth/callback` added. The generated database password was not saved: reset it when the script asks |
 | Expo | `paume` under `salars-team`, id `f58f3133-2b70-4d64-86b3-8e5fcddcac67` | Already in `app/app.json` with the updates URL |
 | Mapbox | Default public token for now | Mapbox needs a card on file before it creates a new token. Add one and make a `Paume` public token before launch, then re-run the script |
-| PostHog | Not created yet | Free plan allows 1 project per org, and Fuit's org has it. Create a new org `Paume` (project switcher > Organization +). PostHog asks you to sign in again first. Then in Project settings: session replay off, "Discard client IP data" on |
+| PostHog | `Paume` in a new free org `Paume`, US cloud, project id 817967 | Free plan allows 1 project per org. Discard client IP on; autocapture, heatmaps, web vitals and session replay off |
 
 ## Batch 2: keys (one script)
 
@@ -43,7 +43,7 @@ It opens each page, you copy the key and paste it (input hidden, nothing written
 | `SUPABASE_DB_URL` | Built by the script from the database password you reset (session pooler) |
 | `EXPO_TOKEN` | expo.dev > salars-team > Settings > Access tokens |
 
-Press Enter to skip any key (for example PostHog until its org exists) and run the script again later. For local runs, `npx eas-cli@latest env:pull --environment development` in `app/`.
+Press Enter to skip any key and run the script again later. (All keys were set by hand on 2026-12-15.) For local runs, `npx eas-cli@latest env:pull --environment development` in `app/`.
 
 ## Batch 3: database and seed
 
