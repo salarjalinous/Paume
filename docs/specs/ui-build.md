@@ -10,14 +10,14 @@ Turn the six mockup screens (map, court page, check-in result, rating, pairwise 
 
 | Mockup | Route | Exists today | Change |
 | --- | --- | --- | --- |
-| Map | `(tabs)/explore` | yes, map plus list | Search field, surface and "Free now" filters, court glyph markers, selected-court sheet with score, busyness and two actions |
+| Map | `(tabs)/index` | yes, map plus list | Search field, surface and "Free now" filters, court glyph markers, selected-court sheet with score, busyness and two actions |
 | Court page | `court/[id]` | facts only | Court drawing, players' score with count and recency, busy now plus typical day, meters with counts, sticky Check in |
 | Check-in result | `checkin` (modal) | stamp and result | Verified line, points, week marks, "how many courts were free?" quick report, Rate this court |
 | Rating | `rate/[checkinId]` (new modal) | no | Wait choice, five meters, amenities, all optional |
 | Pairwise ranking | `rank/[courtId]` (new modal) | no | Progress, two court cards, too close to call, skip, list so far |
 | Stadium | `(tabs)/profile` | partial | Title, three figures, surfaces played, top courts, cities |
 
-Tab bar stays native (`NativeTabs`, system look on iOS); only the tint follows the theme. Proposed tab change for the founder: Map first, then Ranked, Check in, Friends, Stadium. Home's content moves to the map sheet and Stadium. Reversible; one file (`components/app-tabs.tsx`).
+Tab bar stays native (`NativeTabs`, system look on iOS); only the tint follows the theme. Tabs, approved by the founder 2026-12-15: Map (the index route, so the app opens on it), Ranked, Check in, Friends, Stadium. Home's content moved to the map, Friends and Stadium.
 
 ## 3. Tokens
 
@@ -64,13 +64,13 @@ Each task: one branch, one PR, Jest tests, CI green. "Parallel" means it can sta
 | U4 | CourtGlyph | see section 4 | U1 | yes |
 | U5 | ScoreFigure, MeterBar, ChoiceRow | see section 4 | U1 | yes |
 | U6 | BusyTicks, BusyHistogram with k threshold | see section 4 | U1 | yes |
-| U7 | Map screen: filters, glyph markers, CourtSheet | `(tabs)/explore`, `components/map/*` | U4, U5, U6 | after U4 to U6 |
+| U7 | Map screen: filters, glyph markers, CourtSheet | `(tabs)/index`, `components/map/*` | U4, U5, U6 | after U4 to U6 |
 | U8 | Court page redesign | `court/[id]` | U4, U5, U6 | after U4 to U6 |
 | U9 | Check-in result: quick free-courts report, Rate this court | `components/checkin/result-view.tsx` | U5 | after U5 |
 | U10 | Rating modal (UI on local state, wired to `rate_court` once the ratings migration lands) | `rate/[checkinId]` | U3, U5 | after U3, U5 |
 | U11 | Ranking modal (UI on local state, wired once ranking tables land) | `rank/[courtId]` | U2, U4 | after U2, U4 |
 | U12 | Stadium redesign | `(tabs)/profile` | U4 | after U4 |
-| U13 | Tab order change | `components/app-tabs.tsx` | founder OK | yes |
+| U13 | Tab order change and Ranked tab (done 2026-12-15) | `components/app-tabs.tsx`, `(tabs)/ranked` | founder OK | yes |
 
 Backend tasks already in the PRD (ratings migration, ranking tables, busyness reports) need founder decision 1 (data model) before they start.
 

@@ -2,8 +2,8 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import CheckinTab from '@/app/(tabs)/checkin';
-import ExploreScreen from '@/app/(tabs)/explore';
-import HomeScreen from '@/app/(tabs)/index';
+import MapScreen from '@/app/(tabs)/index';
+import RankedScreen from '@/app/(tabs)/ranked';
 import ProfileScreen from '@/app/(tabs)/profile';
 import SocialScreen from '@/app/(tabs)/social';
 import CheckinScreen from '@/app/checkin';
@@ -42,6 +42,8 @@ jest.mock('@/lib/ranking/store', () => ({
   loadRanking: async () => mockRanking.value,
   saveRanking: async () => {},
 }));
+const mockTop: { value: unknown[] } = { value: [] };
+jest.mock('@/lib/ranking/top', () => ({ loadTopCourts: async () => mockTop.value }));
 const mockSummary: { value: unknown } = { value: null };
 jest.mock('@/hooks/use-court-summary', () => ({
   useCourtSummary: () => mockSummary.value ?? jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY,
@@ -126,8 +128,8 @@ beforeEach(() => {
 });
 
 const routes = {
-  index: HomeScreen,
-  explore: ExploreScreen,
+  index: MapScreen,
+  ranked: RankedScreen,
   checkin: CheckinTab,
   social: SocialScreen,
   profile: ProfileScreen,
@@ -146,29 +148,47 @@ async function open(path: string) {
 }
 
 it('tab order matches the spec', () => {
-  expect(TAB_ORDER).toEqual(['index', 'explore', 'checkin', 'social', 'profile']);
+  expect(TAB_ORDER).toEqual(['index', 'ranked', 'checkin', 'social', 'profile']);
 });
 
-it('Home shows the streak, courts near you, and recent check-ins without asking for location', async () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const Location = require('expo-location');
-  Location.requestForegroundPermissionsAsync.mockClear();
+it('the app opens on the map', async () => {
   await open('/');
-  expect(screen.getByTestId('home-streak')).toBeTruthy();
-  expect(screen.getByTestId('home-use-location')).toBeTruthy();
-  expect(await screen.findByTestId('home-near')).toHaveTextContent(/Central Park Tennis Center/);
-  expect(screen.getByTestId('home-recent')).toHaveTextContent(/McCarren Park tennis courts/);
-  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(screen.getByTestId('explore-screen')).toBeTruthy();
 });
 
-it('Explore lists courts with the data credit', async () => {
-  await open('/explore');
+it("Ranked shows your list and the players' top courts with counts (Rule 2)", async () => {
+  mockRanking.value = ['sample-mccarren'];
+  mockTop.value = [
+    {
+      courtId: 'sample-riverside-96',
+      name: 'Riverside Clay',
+      surfaces: ['clay'],
+      borough: 'Manhattan',
+      score: 8.6,
+      players: 14,
+    },
+  ];
+  await open('/ranked');
+  expect(await screen.findByTestId('ranked-mine')).toHaveTextContent(/1\. McCarren Park tennis courts/);
+  expect(await screen.findByText(/8\.6 from 14 players/)).toBeTruthy();
+  mockRanking.value = [];
+  mockTop.value = [];
+});
+
+it('Ranked explains itself when empty', async () => {
+  await open('/ranked');
+  expect(await screen.findByTestId('ranked-mine-empty')).toBeTruthy();
+  expect(await screen.findByTestId('ranked-top-empty')).toHaveTextContent(/10 players/);
+});
+
+it('the map lists courts with the data credit', async () => {
+  await open('/');
   expect((await screen.findAllByTestId(/^explore-court-/)).length).toBeGreaterThan(0);
   expect(screen.getByText(/OpenStreetMap contributors \(ODbL\)/)).toBeTruthy();
 });
 
 it('Explore filters and searches the list', async () => {
-  await open('/explore');
+  await open('/');
   const all = (await screen.findAllByTestId(/^explore-court-/)).length;
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
@@ -180,7 +200,7 @@ it('Explore filters and searches the list', async () => {
 });
 
 it('Explore rows open the court page', async () => {
-  await open('/explore');
+  await open('/');
   await fireEvent.press(await screen.findByTestId('explore-court-sample-riverside-96'));
   expect(await screen.findByTestId('court-screen')).toBeTruthy();
   expect(screen.getByTestId('court-status')).toHaveTextContent(/Permit needed|Out of season/);
@@ -348,26 +368,20 @@ it('the check-in list labels pending check-ins and offers hide from friends', as
   expect(screen.getByTestId('checkin-hide-k1')).toHaveTextContent('Hide from friends');
 });
 
-it('signed out, Profile, Home, and Social offer sign-in and show no feed', async () => {
+it('signed out, Stadium and Friends offer sign-in and show no feed', async () => {
   auth.session = null;
   auth.profile = null;
   await open('/profile');
   expect(screen.getByTestId('profile-sign-in')).toBeTruthy();
-  await open('/');
-  expect(screen.getByTestId('home-recent-signed-out')).toBeTruthy();
-  expect(screen.queryByTestId('home-streak')).toBeNull();
   await open('/social');
   expect(screen.getByTestId('social-sign-in')).toBeTruthy();
   expect(screen.queryByTestId('social-feed')).toBeNull();
 });
 
-it('signed in with no check-ins, Home and Profile show empty states', async () => {
+it('signed in with no check-ins, Stadium shows its empty state', async () => {
   mine.checkins = [];
   mine.points = 0;
   await open('/profile');
   expect(screen.getByTestId('profile-empty')).toBeTruthy();
   expect(screen.queryByTestId('profile-stadium')).toBeNull();
-  await open('/');
-  expect(screen.getByTestId('home-recent-empty')).toBeTruthy();
-  expect(screen.getByText('Your first check-in starts a streak.')).toBeTruthy();
 });

@@ -2,6 +2,7 @@ import { ratingsLine } from '@/lib/courts/summary';
 import { loadCourtSummary, toCourtSummary } from '@/lib/courts/summary-api';
 import { answer, comparisons, skip, startInsertion } from '@/lib/ranking/insertion';
 import { loadRanking, saveRanking } from '@/lib/ranking/store';
+import { loadTopCourts } from '@/lib/ranking/top';
 
 const mockStore: Record<string, string> = {};
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -143,5 +144,29 @@ describe('ranking store', () => {
     mockStore['paume.ranking.v1'] = JSON.stringify(['a']);
     mockSelect.mockResolvedValue({ data: null, error: { message: 'offline' } });
     expect(await loadRanking()).toEqual(['a']);
+  });
+});
+
+describe('top courts', () => {
+  it('reads scored public courts with their counts, and drops thin or hidden rows', async () => {
+    const limit = jest.fn().mockResolvedValue({
+      data: [
+        {
+          court_id: 'c1',
+          score: '8.6',
+          players: 14,
+          courts: { name: 'Riverside', surfaces: ['clay'], borough: 'Manhattan' },
+        },
+        { court_id: 'c2', score: 9.9, players: 4, courts: { name: 'Thin', surfaces: null, borough: null } },
+        { court_id: 'c3', score: 7, players: 20, courts: null },
+      ],
+      error: null,
+    });
+    mockClient.value = { from: () => ({ select: () => ({ order: () => ({ limit }) }) }) };
+    expect(await loadTopCourts()).toEqual([
+      { courtId: 'c1', name: 'Riverside', surfaces: ['clay'], borough: 'Manhattan', score: 8.6, players: 14 },
+    ]);
+    mockClient.value = null;
+    expect(await loadTopCourts()).toEqual([]);
   });
 });
