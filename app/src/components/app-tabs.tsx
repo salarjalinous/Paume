@@ -1,8 +1,7 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useEffect, useState } from 'react';
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
 import { onSocialFlagChange, readSocialTabVisible } from '@/lib/flags/social';
 
 /**
@@ -13,8 +12,8 @@ import { onSocialFlagChange, readSocialTabVisible } from '@/lib/flags/social';
 export const TAB_ORDER = ['index', 'ranked', 'checkin', 'social', 'profile'] as const;
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  // Follows the theme picked in settings, not the phone's appearance.
+  const colors = useTheme();
   const [socialVisible, setSocialVisible] = useState(readSocialTabVisible);
   useEffect(() => onSocialFlagChange(setSocialVisible), []);
 

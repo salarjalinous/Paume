@@ -1,14 +1,17 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
+import { useSyncExternalStore } from 'react';
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { DEFAULT_THEME, Themes, type ThemeName } from '@/constants/theme';
+import { getThemeName, subscribeTheme } from '@/lib/theme/preference';
+
+/**
+ * The theme the player picked in settings (Clay by default). The phone's light or dark
+ * setting plays no part (founder decision 2026-12-15).
+ */
+export function useThemeName(): ThemeName {
+  // The server render of the web build has no saved choice, so it draws the default.
+  return useSyncExternalStore(subscribeTheme, getThemeName, () => DEFAULT_THEME);
+}
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
-
-  return Colors[theme];
+  return Themes[useThemeName()].colors;
 }

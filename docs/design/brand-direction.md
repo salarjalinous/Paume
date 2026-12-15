@@ -6,7 +6,7 @@ Paume comes from jeu de paume, the original tennis, and the 1789 Tennis Court Oa
 
 ## Look
 
-A player's sketchbook. Line drawings of courts from above, nets, balls, chalk lines, clay. Flat chalk-white paper in light mode, a dark court-at-night ground in dark mode.
+A player's sketchbook. Line drawings of courts from above, nets, balls, chalk lines, clay. Flat chalk-white paper by default, a dark court-at-night ground when the player picks the Dark theme in settings (founder decision 2026-12-15: the app opens light whatever the phone is set to).
 
 ## Color
 

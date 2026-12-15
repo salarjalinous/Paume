@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 
 import AccountScreen from '@/app/account';
 import { signOut } from '@/lib/auth/profile';
+import { getThemeName, resetThemeForTests } from '@/lib/theme/preference';
 
 jest.mock('expo-router', () => ({ router: { dismissAll: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
@@ -25,6 +26,7 @@ jest.mock('@/lib/moderation/api', () => ({ isModerator: jest.fn(async () => mock
 beforeEach(() => {
   jest.clearAllMocks();
   mockMod.is = false;
+  resetThemeForTests();
 });
 
 it('shows Moderation only to moderators', async () => {
@@ -52,4 +54,13 @@ it('warns before deleting, naming what goes', async () => {
   const [title, message] = alert.mock.calls[0];
   expect(title).toBe('Delete your account?');
   expect(message).toBe('This deletes your check-ins, points, and photos. It cannot be undone.');
+});
+
+it('has a Theme setting that changes the theme', async () => {
+  await render(<AccountScreen />);
+  expect(screen.getByTestId('theme-clay').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('theme-dark'));
+  await waitFor(() => expect(getThemeName()).toBe('dark'));
+  expect(screen.getByTestId('theme-dark').props.accessibilityState.checked).toBe(true);
+  expect(screen.getByTestId('theme-clay').props.accessibilityState.checked).toBe(false);
 });
