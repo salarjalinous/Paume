@@ -68,11 +68,11 @@ export default function ProfileScreen() {
       right={
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Account and settings"
+          accessibilityLabel="Settings"
           hitSlop={12}
           style={styles.gear}
           testID="profile-settings"
-          onPress={() => router.push(signedIn ? '/account' : { pathname: '/sign-in', params: { next: 'profile' } })}>
+          onPress={() => router.push('/account')}>
           <Icon name="gearshape" size={20} />
         </Pressable>
       }>

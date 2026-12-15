@@ -11,7 +11,10 @@ import { deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
 import { isModerator } from '@/lib/moderation/api';
 import { getSupabase } from '@/lib/supabase';
 
-/** Account and settings: sign out, theme, analytics, in-app deletion (App Store 5.1.1(v)). Linked from Stadium. */
+/**
+ * Settings, linked from Stadium. Open to everyone: theme, analytics and links work signed out.
+ * Signed in adds sign out, moderation and in-app deletion (App Store 5.1.1(v)).
+ */
 export default function AccountScreen() {
   const theme = useTheme();
   const { profile } = useProfile();
@@ -63,14 +66,27 @@ export default function AccountScreen() {
       style={{ flex: 1, backgroundColor: theme.background }}
       contentContainerStyle={styles.fill}
       testID="account-screen">
-      <ThemedText type="subtitle">{profile?.username ?? 'Account'}</ThemedText>
-      <Pressable
-        accessibilityRole="button"
-        onPress={confirmSignOut}
-        testID="account-sign-out"
-        style={styles.row}>
-        <ThemedText>Sign out</ThemedText>
-      </Pressable>
+      <ThemedText type="subtitle">{profile?.username ?? 'Settings'}</ThemedText>
+      {profile ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={confirmSignOut}
+          testID="account-sign-out"
+          style={styles.row}>
+          <ThemedText>Sign out</ThemedText>
+        </Pressable>
+      ) : profile === null ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/sign-in', params: { next: 'profile' } })}
+          testID="account-sign-in"
+          style={styles.row}>
+          <ThemedText>Sign in</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            To check in, rate courts and keep your Stadium.
+          </ThemedText>
+        </Pressable>
+      ) : null}
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
           <ThemedText>Share usage analytics</ThemedText>
@@ -123,14 +139,16 @@ export default function AccountScreen() {
           </ThemedText>
         </Pressable>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={confirmDelete}
-        style={styles.row}
-        testID="account-delete">
-        <ThemedText style={{ color: theme.accent }}>{busy ? 'Deleting' : 'Delete account'}</ThemedText>
-      </Pressable>
+      {profile ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={confirmDelete}
+          style={styles.row}
+          testID="account-delete">
+          <ThemedText style={{ color: theme.accent }}>{busy ? 'Deleting' : 'Delete account'}</ThemedText>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
