@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,6 @@ import { formatStamp } from '@/lib/checkin/stamp';
 
 /** First-run username. It signs every stamp, so the preview shows exactly that. */
 export default function ChooseUsernameScreen() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const session = useSession();
@@ -32,8 +31,7 @@ export default function ChooseUsernameScreen() {
         setError('That name is taken. Try another.');
         return;
       }
-      if (next === 'camera') router.replace('/camera');
-      else router.dismissAll();
+      router.dismissAll();
     } catch {
       setError('Could not save. Check your connection and try again.');
     } finally {

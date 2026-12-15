@@ -71,7 +71,15 @@
       "@rnmapbox/maps",
       "expo-localization",
       "expo-secure-store",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Paume uses the camera when you choose to take a photo of the court or of yourself at a check-in.",
+          "photosPermission": "Paume shows your photo library only when you choose a photo to add to a check-in.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
