@@ -5,6 +5,8 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ResultView, type ResultState } from '@/components/checkin/result-view';
+import { CourtWithPlayer } from '@/components/illustrations/drawings';
+import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -165,7 +167,13 @@ export default function CheckinScreen() {
     const needPrecise = locPerm.granted && !precise;
     const canAsk = !needPrecise && locPerm.canAskAgain;
     return (
-      <View style={[styles.primer, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}>
+      <View
+        style={[styles.primer, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}
+        testID="checkin-location-primer">
+        {/* What location proves: you on a court, nothing else (the camera primer draws the same). */}
+        <View style={styles.art}>
+          <CourtWithPlayer testID="checkin-primer-court" />
+        </View>
         <ThemedText type="title">{needPrecise ? 'Precise location' : 'Location'}</ThemedText>
         <ThemedText themeColor="textSecondary">
           {needPrecise ? LOCATION_PRIMER.precise : LOCATION_PRIMER.location}
@@ -191,6 +199,9 @@ export default function CheckinScreen() {
     <View
       style={[styles.primer, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}
       testID="checkin-ready">
+      <View style={styles.art}>
+        <Sketch name="racket" size="small" testID="checkin-ready-racket" />
+      </View>
       <ThemedText type="title">Check in</ThemedText>
       <ThemedText themeColor="textSecondary">
         {hinted
@@ -221,6 +232,7 @@ export default function CheckinScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   primer: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  art: { marginBottom: Spacing.two },
   primary: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.four,

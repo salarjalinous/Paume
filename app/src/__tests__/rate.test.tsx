@@ -150,8 +150,11 @@ describe('ranking screen', () => {
     expect(await screen.findByText('Which court did you like more?')).toBeTruthy();
     // Middle of three is asked first; worse, then better, lands it third.
     await fireEvent.press(screen.getByTestId('rank-pick-other'));
+    expect(screen.queryByTestId('rank-done-towel', { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByTestId('rank-pick-new'));
     expect(await screen.findByText('#3 on your list')).toBeTruthy();
+    // Towel over the net: the drawing waits for the end of the session.
+    expect(screen.getByTestId('rank-done-towel', { includeHiddenElements: true })).toBeTruthy();
     await waitFor(() =>
       expect(JSON.parse(mockStore['paume.ranking.v1'])).toEqual([
         'sample-riverside-96',
@@ -193,6 +196,7 @@ describe('ranking screen', () => {
     await render(<RankScreen />);
     await fireEvent.press(await screen.findByTestId('rank-skip'));
     expect(screen.getByText('Left unranked for now')).toBeTruthy();
+    expect(screen.getByTestId('rank-done-towel', { includeHiddenElements: true })).toBeTruthy();
     expect(JSON.parse(mockStore['paume.ranking.v1'])).toEqual(['sample-riverside-96']);
   });
 });

@@ -11,6 +11,7 @@ import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
 import { WhoCanPlay } from '@/components/court/who-can-play';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
+import { Sketch } from '@/components/illustrations/sketch';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
@@ -64,11 +65,15 @@ export default function CourtScreen() {
         {loading ? (
           <ActivityIndicator testID="court-loading" accessibilityLabel="Loading court" />
         ) : (
-          <ThemedText type="default">
-            {failed
-              ? 'Could not load this court. Check your connection and try again.'
-              : 'This court is not in the public catalog.'}
-          </ThemedText>
+          <View style={styles.missing}>
+            {/* Just a corner of a court: it exists, the rest is not ours to show. */}
+            <Sketch name="court-corner" testID="court-missing-corner" />
+            <ThemedText type="default">
+              {failed
+                ? 'Could not load this court. Check your connection and try again.'
+                : 'This court is not in the public catalog.'}
+            </ThemedText>
+          </View>
         )}
       </Screen>
     );
@@ -246,6 +251,7 @@ export default function CourtScreen() {
 }
 
 const styles = StyleSheet.create({
+  missing: { gap: Spacing.four, marginTop: Spacing.three },
   flex: { flex: 1 },
   content: { paddingHorizontal: Spacing.gutter, paddingTop: Spacing.three, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MaxContentWidth },
