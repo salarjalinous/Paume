@@ -1,0 +1,94 @@
+# Personal data map
+
+Status: draft 2026-12-15, written against `main` at the ratings and ranking merge (#11). Owner: privacy-engineer, reviewed by privacy-counsel. The public privacy policy (`site/privacy/index.html`) and the App Privacy label (`docs/store/app-store-listing.md` section 3) must match this file. Change all three together.
+
+Risk review, not legal advice. Confirm with a licensed attorney before relying on it.
+
+## How to read it
+
+- **Read by:** who can read the data. "Owner (RLS)" means a row-level security policy limits reads to the signed-in owner. "Functions only" means clients have no table access and reach the data only through `security definer` functions that act as `auth.uid()`. "Service" means only the service role (Edge Functions, the SQL editor, scheduled jobs). Moderators read only through `mod_reports`.
+- **Retention:** "account" means until in-app deletion (`delete-account` removes the auth user and rows cascade).
+- **Label:** the App Store privacy category. "Not collected" means it never leaves the device or is not stored beyond the request.
+
+## Account and profile
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Account id (uuid) | `auth.users.id`, every table's `user_id` | Owner; service | Account | User ID (linked, app functionality) |
+| Apple account identifier (`sub`) | `auth.identities` (Supabase Auth) | Service | Account | User ID |
+| Email address (Google sign-in; Apple only if Apple sends one, the app requests no scopes) | `auth.users.email`, `auth.identities.identity_data` | Service | Account | Email address (linked, app functionality) |
+| Name and profile photo URL (Google sign-in) | `auth.users.raw_user_meta_data` | Service | Account | Name (linked, app functionality). Stored by Supabase Auth, never used or shown |
+| Sign-in sessions: IP address, user agent, timestamps | `auth.sessions`, `auth.refresh_tokens`, `auth.audit_log_entries` | Service | Sessions: account. Audit log: not cleared on deletion (open question) | Not declared (security logs; confirm) |
+| Username | `profiles.username` | Owner (RLS); approved friends and exact-name lookup through `friends_activity`, `my_connections`, `find_user`; moderators | Account | User ID / Other user content (linked) |
+| Bio (optional, 160 chars, not yet editable in the app) | `profiles.bio` | Owner; moderators (`mod_reports` preview) | Account | Other user content (linked) |
+| Analytics choice | `profiles.analytics_opt_out`; PostHog opt-out flag on device | Owner | Account | Not separately declared |
+| Terms acceptance (time, version) | `profiles.terms_accepted_at`, `terms_version` | Owner | Account | Not separately declared |
+| Age band (`under_13`, `13_17`, `18_plus`; never a birth date or year) | `profiles.age_band` | Owner; social functions | Account | Other data types (linked, app functionality). Confirm with platform-policy-reviewer |
+| Suspension (time, reason) | `profiles.suspended_at`, `suspended_reason` | Owner row; moderators | Account | Not separately declared |
+| Rate-limit events (kind, time) | `rate_events` | Service | Account (no purge job: open question) | Not declared (abuse prevention) |
+| Encrypted session token | Device (AES key in the Keychain through `expo-secure-store`, ciphertext in AsyncStorage) | Device only | Until sign-out or uninstall | Not collected |
+| Cached profile and local ranked list (court ids) in AsyncStorage; App Attest key id in the Keychain | Device | Device only | Until sign-out or uninstall | Not collected |
+
+## Location and check-ins
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Map query point, rounded to 3 decimals (about 110 m) | Not stored; sent to `nearby_courts` | Function only | Request only | Coarse location (not linked, app functionality). Declared conservatively |
+| Precise fix (point, accuracy) at check-in | `checkin_location` | Service only (no client grant). Used by `checkin_behavior` for impossible travel | `purge_after = checked_in_at + 30 days`; daily pg_cron job `purge_checkin_locations` at 04:17 UTC, so gone within 31 days | Precise location (linked, app functionality incl. fraud prevention) |
+| Check-in: court, `checked_in_at`, `received_at`, `played_on`, status, score, reasons | `checkins` | Owner (RLS, columns without `signals`); friends see court and day only via `friends_activity`; moderators see the court name via `mod_reports` | Account. Rejected attempts kept too | Other user content / Product interaction (linked). Note: the exact time is kept, not only the day (open question) |
+| Verification signals (score parts, session state, attest result, upload delay, accuracy in meters, candidate count, hinted court) | `checkins.signals` | Service only (column not granted) | Account | Other diagnostic data? Decide; treated here as part of the check-in, linked |
+| Hidden-from-friends flag | `checkins.hide_from_activity` | Owner | Account | Not separately declared |
+| Check-in sessions (nonce, times) | `checkin_sessions` | Service | 1 day (`purge_checkin_locations`) | Not declared |
+| Points | `points_ledger` | Owner (RLS) | Account | Product interaction (linked) |
+| Review queue items (`pending_checkin`, `court_status`) | `review_queue` (checkin id, court id, score, reasons; no coordinates) | Service | `court_status` link cleared after 30 days; cascades on account deletion | Not separately declared |
+| App Attest key (key id, public key, counter) | `device_attest_keys` | Service | Account | Device ID (linked, app functionality: fraud prevention). Confirm |
+
+## Ratings and ranking
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Rating meters (numbers and choices, no text), court, check-in, time, status | `court_ratings` | Owner (RLS, without status); everyone else only aggregates through `court_summary` (12 months, a meter needs 3+, last day only with 3+) | Account | Other user content (linked, app functionality) |
+| Rating burst review item | `review_queue` (`rating_burst`, court and count only) | Service | Until resolved | Not personal |
+| Personal ranked list | `court_rankings` | Owner (RLS); `your_rank` in `court_summary` for the caller only | Account | Other user content (linked) |
+| Pairwise answers | `ranking_comparisons` | Service; aggregated nightly into `court_scores` | Account. Aggregate uses last 12 months | Other user content (linked) |
+| Court scores | `court_scores` (court, score, player count) | Everyone, only with 10+ players | Recomputed nightly | Not personal |
+
+## Friends, safety, and moderation
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Follows (status, times) | `follows` | Functions only (`my_connections`) | Account; declined rows kept to enforce the 30-day sticky decline | Other user content (linked) |
+| Blocks | `blocks` | Functions only (blocker sees own list) | Account | Other user content (linked) |
+| Muted courts | `activity_court_mutes` | Owner (RLS) | Account | Other user content (linked) |
+| Reports filed (reporter, target, reason, details up to 500 chars) | `content_reports` | Moderators (`mod_reports`); emailed to `MODERATION_EMAILS` through Resend | Reporter's rows cascade on reporter deletion. Reports about a deleted user stay with `target_user_id` null (target id remains) | Other user content (linked) |
+| Moderator actions (note, moderator name) | `moderation_actions` | Service, moderators | Kept; `target_user_id` set null on deletion | Not declared |
+| Removed content markers | `moderation_removals` | Service | Kept | Not personal once the check-in is gone |
+| Moderator list | `moderators` | Service | Account | Not declared |
+
+## Analytics and third parties
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Events (`onboarding_completed`, `permission_location_result`, `court_opened` with court id, `checkin_started`, `checkin_result` without court, `streak_extended`, `account_deleted`), screen views (route path), app lifecycle events | PostHog US cloud, project 817967 | Team | 1 year (PostHog free plan; not configurable) | Product interaction (declared linked, see note) |
+| PostHog anonymous distinct id, device model, OS, app version, locale | PostHog | Team | 1 year | Device ID? Declared under Product interaction; confirm |
+| IP address at PostHog | Discarded (project setting "Discard client IP data"); `disableGeoip: true` in `POSTHOG_OPTIONS` | Nobody | Not stored | Not collected |
+| Map tile requests (viewport, IP, SDK and device details) | Mapbox | Mapbox | Mapbox's terms. Telemetry off (`setTelemetryEnabled(false)`) | Not declared by Paume (no location sent by Paume) |
+| Update checks (IP, platform, runtime version, EAS client id) | Expo | Expo | Expo's terms | Not declared (confirm) |
+| Moderator alert email | Resend, then moderators' inboxes | Moderators | Inbox retention | Covered by reports row |
+| Support email | Google Workspace (`hello@playpaume.com`) | Team | As needed | Outside the app (mailto) |
+| Website visits (IP, user agent) | GitHub Pages logs | GitHub | GitHub's terms | Not part of the app label |
+
+Note on analytics linkage: `identifyUser` exists but is never called, so events are tied to an anonymous install id. But `useScreenTracking` sends `usePathname()`, which includes dynamic segments, so `/rate/<checkinId>` and `/rank/<courtId>` reach PostHog. A check-in id links analytics to an account through the database, and `/rank/<courtId>` right after a check-in reveals the court played. Fix before launch: send the route pattern (for example from `useSegments`) instead of the filled path. Until then, declare Product interaction as linked.
+
+## Deletion
+
+`delete-account` sweeps the user's photo folder (bucket `court-photos`, unused at launch), deletes the auth user, then sweeps again. Cascades remove: profile, check-ins, precise locations, points, sessions, attest keys, ratings, rankings, comparisons, follows (both sides), blocks (both sides), mutes, rate events, reports the user filed, review items tied to their check-ins. Court summaries are computed live, so they update at once; `court_scores` update at the next nightly run. PostHog events are not deleted (anonymous). Backups: none on the Supabase free plan; 7 days of daily backups on Pro.
+
+## Gaps to close (from this map)
+
+1. Screen paths carry check-in and court ids (above).
+2. `checkins.checked_in_at` keeps the exact time forever; docs say only court and day remain after 30 days. Either truncate the time after 30 days or update `AGENTS.md`. The policy states the truth (date and time kept).
+3. `rate_events` has no purge. Suggest deleting rows older than 2 days in `purge_checkin_locations`.
+4. `profiles.age_band = 'under_13'` is stored and nothing acts on it. That is actual knowledge under COPPA. Add an action (block and delete, or a moderator task).
+5. Supabase `auth.audit_log_entries` keep IP addresses after deletion; confirm retention or clear them.
+6. The analytics switch is per device; `profiles.analytics_opt_out` is written but never read back on sign-in.

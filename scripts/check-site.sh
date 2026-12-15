@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Checks the static site in site/ before it ships (run by CI).
+#   1. Every required page exists and has a non-empty <title>.
+#   2. Every internal link (href or src starting with /) resolves to a file, and
+#      any #fragment names an id on the target page.
+#   3. No em dashes anywhere in site/.
+# Usage: scripts/check-site.sh [site-dir]
+set -euo pipefail
+
+SITE="${1:-$(cd "$(dirname "$0")/.." && pwd)/site}"
+errors=0
+fail() {
+  echo "check-site: $*" >&2
+  errors=$((errors + 1))
+}
+
+[ -d "$SITE" ] || { echo "check-site: no site directory at $SITE" >&2; exit 1; }
+
+required=(index.html privacy/index.html terms/index.html support/index.html guidelines/index.html 404.html style.css CNAME)
+for f in "${required[@]}"; do
+  [ -f "$SITE/$f" ] || fail "missing $f"
+done
+
+if [ -f "$SITE/CNAME" ] && [ "$(tr -d '[:space:]' < "$SITE/CNAME")" != "playpaume.com" ]; then
+  fail "CNAME should contain playpaume.com"
+fi
+
+# Maps a site path like /privacy/ or /style.css to a file, or prints nothing.
+resolve() {
+  local path="$1"
+  case "$path" in
+    */) if [ -f "$SITE${path}index.html" ]; then echo "$SITE${path}index.html"; fi ;;
+    *)
+      if [ -f "$SITE$path" ]; then
+        echo "$SITE$path"
+      elif [ -f "$SITE$path.html" ]; then
+        echo "$SITE$path.html"
+      elif [ -f "$SITE$path/index.html" ]; then
+        echo "$SITE$path/index.html"
+      fi
+      ;;
+  esac
+  return 0
+}
+
+while IFS= read -r -d '' page; do
+  rel="${page#"$SITE"/}"
+  title="$(tr '\n' ' ' < "$page" | sed -n 's:.*<title>\([^<]*\)</title>.*:\1:p' | sed 's/^ *//; s/ *$//')"
+  [ -n "$title" ] || fail "$rel has no <title>"
+
+  while IFS= read -r link; do
+    target="${link%%\?*}"
+    frag=""
+    case "$target" in
+      *'#'*) frag="${target#*#}"; target="${target%%#*}" ;;
+    esac
+    if [ -z "$target" ]; then
+      file="$page"
+    else
+      file="$(resolve "$target")"
+      if [ -z "$file" ]; then
+        fail "$rel links to $link, which does not exist"
+        continue
+      fi
+    fi
+    if [ -n "$frag" ] && ! grep -q "id=\"$frag\"" "$file"; then
+      fail "$rel links to $link, but there is no id=\"$frag\" there"
+    fi
+  done < <(grep -oE '(href|src)="(/[^/"][^"]*|/|#[^"]+)"' "$page" | sed -E 's/^(href|src)="//; s/"$//')
+done < <(find "$SITE" -name '*.html' -print0)
+
+if grep -rl $'\xe2\x80\x94' "$SITE" >/dev/null 2>&1; then
+  while IFS= read -r f; do fail "${f#"$SITE"/} contains an em dash"; done < <(grep -rl $'\xe2\x80\x94' "$SITE")
+fi
+
+if [ "$errors" -gt 0 ]; then
+  echo "check-site: $errors problem(s)" >&2
+  exit 1
+fi
+echo "check-site: ok ($(find "$SITE" -name '*.html' | wc -l | tr -d ' ') pages)"

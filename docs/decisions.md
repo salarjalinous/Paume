@@ -66,6 +66,10 @@ Decision: `rate_court` refuses unknown meters or values but silently drops meter
 
 Decision: the map moves to the index route so the app opens on it; a new Ranked tab shows your list and players' top courts; Social is labeled Friends and Profile is labeled Stadium (routes unchanged). Home is retired: courts near you live on the map, friends' courts on Friends, streak and recent check-ins on Stadium. Alternatives: keep Home first (a dashboard that repeats other tabs). Reversibility: high.
 
+## 2026-12-15 Legal and support pages as plain static HTML on GitHub Pages (proposed)
+
+Decision: `site/` holds hand-written HTML and one stylesheet (no framework, no scripts, no cookies, no web fonts), one folder per page so `/privacy`, `/terms`, `/support`, and `/guidelines` work on any static host. `.github/workflows/site.yml` publishes it to GitHub Pages at `playpaume.com`; `scripts/check-site.sh` runs in CI. Alternatives: Netlify or Cloudflare Pages (free, work with a private repo, one more account); a small public repo holding only `site/` (free Pages, two repos to keep in step); a site generator (more moving parts for five pages). Why: smallest thing that gives Apple its privacy and support URLs, with no third parties to disclose. Caveat: Pages from a private repo needs GitHub Pro or higher. Reversibility: high, the files move to any static host unchanged.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |
