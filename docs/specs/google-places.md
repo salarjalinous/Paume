@@ -31,7 +31,7 @@ As a player looking at a court nobody on Paume has rated yet, I see its Google M
 
 ## Cost cap
 
-Prices (Dec 2026, per 1,000 after the monthly free calls): Place Details Enterprise $20 (1,000 free), Place Photos $7 (1,000 free), Text Search IDs Only free. Each page view that shows Google costs one Details call and up to three Photos calls. The cap is per-day quotas on the Google Cloud project: Place Details 60 a day and Place Photos 180 a day, about $47 a month at worst, plus a $50 budget alert. When a quota runs out, Google answers 429 and the page shows the plain link until the next day.
+Prices (Dec 2026, per 1,000 after the monthly free calls): Place Details Enterprise $20 (1,000 free), Place Photos $7 (1,000 free), Text Search IDs Only free. Each page view that shows Google costs one Details call and up to three Photos calls. The cap is enforced in our database, so it holds whatever the Google Cloud settings are: before each Details call the function takes from today's budget with `google_places_take` (table `google_places_usage`, counts per New York day only, service role only). Defaults: 60 Details and 180 Photos a day (`GOOGLE_DAILY_DETAILS`, `GOOGLE_DAILY_PHOTOS` secrets override them), about $47 a month at worst. When the day's budget is spent, court pages show the plain link until midnight. A $50 budget alert on the Google Cloud billing account is the backstop warning.
 
 ## Privacy
 
@@ -43,5 +43,6 @@ Remove the `GOOGLE_PLACES_API_KEY` Edge Function secret: the function answers `{
 
 ## Acceptance
 
-- `supabase/functions/court-google/handler_test.ts`: IDs-only search in a box, only the place ID saved, three photos, no key no calls, 429 quiet, private court 404.
+- `supabase/functions/court-google/handler_test.ts`: IDs-only search in a box, only the place ID saved, three photos, no key no calls, daily cap stops Details calls and trims photos, 429 quiet, private court 404.
+- `supabase/tests/google_places_usage_test.sql`: the cap holds, clients cannot touch it.
 - `app/src/lib/__tests__/google-places.test.ts` and `screens.test.tsx`: attribution, rating with count, author credit, no live call for well-rated courts.

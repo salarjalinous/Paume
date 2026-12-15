@@ -3,7 +3,8 @@
 // Live only: nothing Google returns is stored or cached, except the place ID, which
 // Google's terms allow keeping. The API key never leaves this function. Google's
 // photo URLs go to the app, which shows them with Google's attribution. Costs are capped
-// by per-day quotas on the Google Cloud project; without GOOGLE_PLACES_API_KEY the
+// by a daily budget in the database (google_places_take, GOOGLE_DAILY_DETAILS and
+// GOOGLE_DAILY_PHOTOS, default 60 and 180); without GOOGLE_PLACES_API_KEY the
 // function answers `{ place: null, disabled: true }` and the app shows a plain link.
 
 export type CourtForGoogle = {
@@ -20,6 +21,12 @@ export interface GoogleDeps {
   court(id: string): Promise<CourtForGoogle | null>;
   /** Remembers the matched place ID on the court (the only Google data Paume keeps). */
   savePlaceId(courtId: string, placeId: string): Promise<void>;
+  /**
+   * Reserves today's budget for one Details call and up to `photos` photo calls
+   * (`google_places_take`). Returns how many photos may be fetched, or -1 when the daily
+   * cap is reached.
+   */
+  take(photos: number): Promise<number>;
   apiKey: string | undefined;
   fetch: typeof fetch;
 }
@@ -108,8 +115,12 @@ async function photoUri(name: string, deps: GoogleDeps): Promise<string | null> 
   return uri && uri.startsWith('https://') ? uri : null;
 }
 
-/** Place Details for the rating, count, Maps link and photos, then up to three photo URLs. */
-export async function loadPlace(placeId: string, deps: GoogleDeps): Promise<GooglePlace | null> {
+/** Place Details for the rating, count, Maps link and photos, then up to `maxPhotos` photo URLs. */
+export async function loadPlace(
+  placeId: string,
+  deps: GoogleDeps,
+  maxPhotos = MAX_PHOTOS,
+): Promise<GooglePlace | null> {
   const res = await deps.fetch(`${API}/places/${placeId}`, {
     headers: {
       'x-goog-api-key': deps.apiKey!,
@@ -125,7 +136,10 @@ export async function loadPlace(placeId: string, deps: GoogleDeps): Promise<Goog
     googleMapsUri?: string;
     photos?: DetailsPhoto[];
   };
-  const picked = (d.photos ?? []).filter((p) => typeof p.name === 'string').slice(0, MAX_PHOTOS);
+  const picked = (d.photos ?? []).filter((p) => typeof p.name === 'string').slice(
+    0,
+    Math.max(0, Math.min(maxPhotos, MAX_PHOTOS)),
+  );
   const uris = await Promise.all(picked.map((p) => photoUri(p.name!, deps).catch(() => null)));
   const photos: GooglePhoto[] = [];
   picked.forEach((p, i) => {
@@ -173,7 +187,11 @@ export async function handleCourtGoogle(req: Request, deps: GoogleDeps): Promise
       placeId = await matchPlace(court, deps);
       if (placeId) await deps.savePlaceId(court.id, placeId);
     }
-    const place = placeId ? await loadPlace(placeId, deps) : null;
+    if (!placeId) return Response.json({ place: null }, { headers: HEADERS });
+    // The daily cap (founder's $50 a month): no budget, no Details call.
+    const photos = await deps.take(MAX_PHOTOS);
+    if (photos < 0) return Response.json({ place: null, unavailable: 'quota' }, { headers: HEADERS });
+    const place = await loadPlace(placeId, deps, photos);
     return Response.json({ place }, { headers: HEADERS });
   } catch (e) {
     // Quota exhausted (the cost cap) or Google down: the app shows its plain link.

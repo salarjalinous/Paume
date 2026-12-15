@@ -7,6 +7,12 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
   auth: { persistSession: false },
 });
 
+/** A daily limit from the environment, or the default (the $50 a month cap). */
+function limit(name: string, fallback: number): number {
+  const n = Number(Deno.env.get(name));
+  return Number.isInteger(n) && n >= 0 ? n : fallback;
+}
+
 Deno.serve((req) =>
   handleCourtGoogle(req, {
     apiKey: Deno.env.get('GOOGLE_PLACES_API_KEY') || undefined,
@@ -27,6 +33,15 @@ Deno.serve((req) =>
         access: row.access,
         googlePlaceId: extra?.google_place_id ?? null,
       };
+    },
+    async take(photos) {
+      const { data, error } = await admin.rpc('google_places_take', {
+        p_photos: photos,
+        p_max_details: limit('GOOGLE_DAILY_DETAILS', 60),
+        p_max_photos: limit('GOOGLE_DAILY_PHOTOS', 180),
+      });
+      if (error) throw new Error(`google_places_take: ${error.message}`);
+      return Number(data);
     },
     async savePlaceId(courtId, placeId) {
       const { error } = await admin.from('courts').update({ google_place_id: placeId }).eq('id', courtId).is(

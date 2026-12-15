@@ -70,6 +70,7 @@ function deps(over: Partial<GoogleDeps> = {}, c: CourtForGoogle | null = court()
       saved.push([id, p]);
       return Promise.resolve();
     },
+    take: (n) => Promise.resolve(n),
     ...over,
   };
   return { d, saved, calls: g.calls };
@@ -161,4 +162,34 @@ Deno.test('private or unknown courts, bad ids and GET are refused', async () => 
   assertEquals((await handleCourtGoogle(post({ court_id: 'nope' }), d)).status, 400);
   assertEquals((await handleCourtGoogle(new Request('http://x', { method: 'POST', body: '{' }), d)).status, 400);
   assertEquals((await handleCourtGoogle(new Request('http://x'), d)).status, 405);
+});
+
+Deno.test('the daily cap: no budget means no Details call; a short budget trims photos', async () => {
+  const g = google();
+  const { d } = deps({ fetch: g.fetch, take: () => Promise.resolve(-1) }, court({ googlePlaceId: PLACE }));
+  assertEquals(await (await handleCourtGoogle(post({ court_id: ID }), d)).json(), {
+    place: null,
+    unavailable: 'quota',
+  });
+  assertEquals(g.calls.length, 0);
+
+  const g2 = google();
+  const { d: d2 } = deps({ fetch: g2.fetch, take: () => Promise.resolve(1) }, court({ googlePlaceId: PLACE }));
+  const { place } = await (await handleCourtGoogle(post({ court_id: ID }), d2)).json();
+  assertEquals(place.photos.length, 1);
+  assertEquals(g2.calls.filter((c) => c.url.includes('/media?')).length, 1);
+});
+
+Deno.test('no match spends no budget', async () => {
+  let taken = 0;
+  const g = google({ match: null });
+  const { d } = deps({
+    fetch: g.fetch,
+    take: (n) => {
+      taken++;
+      return Promise.resolve(n);
+    },
+  });
+  await handleCourtGoogle(post({ court_id: ID }), d);
+  assertEquals(taken, 0);
 });
