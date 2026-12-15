@@ -30,4 +30,4 @@ The design taste list in `.claude/skills/paume-standards/references/design-taste
 
 ## Open for later
 
-Wordmark and icon (a court seen from above with the net line is the obvious starting sketch), illustrations for empty states, store screenshots.
+Wordmark, illustrations for empty states, store screenshots. The app icon is done: an EB Garamond P with a net in its counter, sources in `docs/design/icon/` (see `docs/decisions.md`).
