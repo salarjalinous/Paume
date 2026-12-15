@@ -2,6 +2,10 @@
 
 Every architectural choice: decision, alternatives, why, reversibility. Newest first. Entries marked "inherited" were decided for Fuit and carried into the fork unchanged in substance.
 
+## 2026-12-15 Visual direction: Chalk in light mode, Night session as dark mode (founder decision)
+
+Decision: keep the Chalk sketchbook look (chalk paper, ink line drawings, EB Garamond court names, Hanken Grotesk UI, clay accent) and take the Night session palette (dark court green, chalk lines, ball yellow actions) as dark mode. Court drawings are built from Views, not SVG, so no new native module. The tab bar stays native. Alternatives: Baseline (hard-court blue, condensed sans), Ledger (clay paper, Caslon, double rules), Night session alone; all four mocked up in the design canvas linked from `docs/specs/ui-build.md`. Reversibility: high; tokens live in `constants/theme.ts`.
+
 ## 2026-12-14 Fork Fuit by copying, with new projects and keys
 
 Decision: copy the Fuit repository (agent team, CI, docs layout, Expo app, Supabase schema patterns, Edge Functions, seed pipeline) into Paume and adapt it. Paume gets its own Supabase, Expo, Mapbox, and PostHog projects. Fuit's keys were removed from `eas.json`; public keys now live in EAS environment variables. Dropped: image embedder, Met seed, Theatrum exhibits, daily briefs, events feed, provenance, field notes, camera capture, offline photo queue. Alternatives: a shared backend with a `product` column (rejected by the project rules: fork, do not share a live backend); a monorepo with shared packages (more coupling than a solo founder needs now). Reversibility: high; shared code can be extracted later.
