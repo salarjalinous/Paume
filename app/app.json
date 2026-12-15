@@ -11,6 +11,7 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "app.paume.mobile",
+      "appleTeamId": "ZKUZMVC2NY",
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "entitlements": {
