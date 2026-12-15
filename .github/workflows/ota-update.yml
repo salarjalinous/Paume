@@ -3,8 +3,12 @@ name: OTA update
 # Publishes an EAS Update to the preview channel whenever app code lands on
 # main, so installed preview builds pick it up on reopen (no rebuild).
 # Does nothing until the EXPO_TOKEN repository secret exists.
-# Native changes (new native modules, app.json plugins) still need a new build:
-# runtimeVersion follows the app version, so bump it when native code changes.
+# Native changes (new native modules, app.json plugins) still need a new build.
+# runtimeVersion uses the fingerprint policy: eas update hashes the native side of
+# the project (app config, config plugins, autolinked native modules), so an update
+# made after a native change gets a new runtime and only reaches builds made from
+# the same native code. No version bump needed. If an update does not arrive, run
+# eas fingerprint:compare --build-id <build> --update-id <update> to see what differs.
 
 on:
   push:

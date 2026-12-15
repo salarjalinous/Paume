@@ -13,6 +13,9 @@ const config = JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8')).expo;
 
 const CAMERA = 'Paume uses the camera when you choose to take a photo of the court or of yourself at a check-in.';
 const PHOTOS = 'Paume shows your photo library only when you choose a photo to add to a check-in.';
+const LOCATION =
+  'Paume uses your location while the app is open to show courts near you and to confirm you are at the court when you check in.';
+const PRECISE = 'Paume uses your precise location only when you check in, to confirm you are at the court.';
 
 type PluginEntry = string | [string, Record<string, unknown>];
 const plugins: PluginEntry[] = config.plugins;
@@ -55,6 +58,21 @@ describe('app.json photo permissions', () => {
     });
     expect(config.ios.config.usesNonExemptEncryption).toBe(false);
   });
+
+  it('turns off the Face ID and motion purpose strings Paume does not use', () => {
+    expect(pluginProps('expo-secure-store')).toEqual({ faceIDPermission: false });
+    expect(pluginProps('expo-location')).toMatchObject({
+      locationWhenInUsePermission: LOCATION,
+      locationFullAccuracyPermission: PRECISE,
+      motionUsagePermission: false,
+    });
+  });
+
+  it('ties the OTA runtime to the native fingerprint, so an update never reaches a build without its native code', () => {
+    expect(config.runtimeVersion).toEqual({ policy: 'fingerprint' });
+    expect(config.ios.runtimeVersion).toBeUndefined();
+    expect(config.android.runtimeVersion).toBeUndefined();
+  });
 });
 
 // Runs every config plugin the way prebuild does and reads the native result, so a plugin
@@ -70,6 +88,7 @@ describe('generated native config', () => {
     }),
   );
   const infoPlist = introspected.ios.infoPlist;
+  const podfileProperties: Record<string, string> = introspected._internal.modResults.ios.podfileProperties;
   const manifestPermissions: { 'android:name': string; 'tools:node'?: string }[] =
     introspected._internal.modResults.android.manifest.manifest['uses-permission'].map(
       (p: { $: { 'android:name': string } }) => p.$,
@@ -86,6 +105,34 @@ describe('generated native config', () => {
     expect(infoPlist.NSLocationAlwaysAndWhenInUseUsageDescription).toBeUndefined();
     expect(infoPlist.UIBackgroundModes ?? []).not.toContain('location');
     expect(infoPlist.ITSAppUsesNonExemptEncryption).toBe(false);
+  });
+
+  it('writes Paume purpose strings for location and leaves out Face ID and motion', () => {
+    expect(infoPlist.NSLocationWhenInUseUsageDescription).toBe(LOCATION);
+    expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toEqual({ ExpoLocationFullAccuracy: PRECISE });
+    expect(infoPlist.NSFaceIDUsageDescription).toBeUndefined();
+    expect(infoPlist.NSMotionUsageDescription).toBeUndefined();
+    // Also compiles the motion activity code out of ExpoLocation.
+    expect(podfileProperties['expo.location.motionActivityEnabled']).toBe('false');
+  });
+
+  // App Review rejects generic purpose strings (guideline 5.1.1): the plugin defaults read
+  // "Allow $(PRODUCT_NAME) to ...". Checks every *UsageDescription key, including dictionaries.
+  it('has no template text in any purpose string', () => {
+    const purposeStrings: [string, string][] = [];
+    const collect = (key: string, value: unknown) => {
+      if (typeof value === 'string') purposeStrings.push([key, value]);
+      else if (value && typeof value === 'object')
+        for (const [k, v] of Object.entries(value)) collect(`${key}.${k}`, v);
+    };
+    for (const [key, value] of Object.entries(infoPlist)) if (/UsageDescription/.test(key)) collect(key, value);
+
+    expect(purposeStrings.length).toBeGreaterThanOrEqual(5);
+    for (const [key, text] of purposeStrings) {
+      expect({ key, text }).toEqual({ key, text: expect.not.stringContaining('$(PRODUCT_NAME)') });
+      expect({ key, text }).toEqual({ key, text: expect.not.stringContaining('Allow ') });
+      expect({ key, text }).toEqual({ key, text: expect.not.stringContaining('\u2014') });
+    }
   });
 
   it('removes audio recording and background location from the Android manifest', () => {

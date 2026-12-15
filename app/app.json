@@ -64,13 +64,20 @@
           "locationWhenInUsePermission": "Paume uses your location while the app is open to show courts near you and to confirm you are at the court when you check in.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": "Paume uses your precise location only when you check in, to confirm you are at the court.",
+          "motionUsagePermission": false,
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }
       ],
       "@rnmapbox/maps",
       "expo-localization",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-apple-authentication",
       [
         "expo-image-picker",
@@ -86,7 +93,7 @@
       "reactCompiler": true
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/f58f3133-2b70-4d64-86b3-8e5fcddcac67"
