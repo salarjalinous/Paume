@@ -5,10 +5,17 @@ import { POSTHOG_AUTOCAPTURE, POSTHOG_OPTIONS } from '@/lib/analytics/config';
 import { isLocationKey, scrubEvent } from '@/lib/analytics/scrub';
 
 describe('isLocationKey', () => {
-  it.each(['lat', 'lng', 'user_lat', 'deviceLocation', 'coords', 'Latitude', '$geoip_city_name', 'home-address', 'gps'])(
-    'drops %s',
-    (key) => expect(isLocationKey(key)).toBe(true),
-  );
+  it.each([
+    'lat',
+    'lng',
+    'user_lat',
+    'deviceLocation',
+    'coords',
+    'Latitude',
+    '$geoip_city_name',
+    'home-address',
+    'gps',
+  ])('drops %s', (key) => expect(isLocationKey(key)).toBe(true));
   it.each(['venue_id', 'borough', 'translate', 'related', 'status', 'score_bucket', 'plateau', 'longest_streak'])(
     'keeps %s',
     (key) => expect(isLocationKey(key)).toBe(false),
@@ -73,11 +80,11 @@ describe('analytics wrapper', () => {
 
   it('forwards events, identifies by id only, and opts out', async () => {
     setAnalyticsClientForTests(fake as unknown as PostHog);
-    track('court_opened', { court_id: 'c1' });
+    track('court_opened', { surface: 'clay', access: 'public', indoor: false });
     identifyUser('user-uuid');
     await setAnalyticsOptOut(true);
     await setAnalyticsOptOut(false);
-    expect(fake.capture).toHaveBeenCalledWith('court_opened', { court_id: 'c1' });
+    expect(fake.capture).toHaveBeenCalledWith('court_opened', { surface: 'clay', access: 'public', indoor: false });
     expect(fake.identify).toHaveBeenCalledWith('user-uuid');
     expect(fake.optOut).toHaveBeenCalledTimes(1);
     expect(fake.optIn).toHaveBeenCalledTimes(1);

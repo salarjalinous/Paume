@@ -33,8 +33,8 @@ async function post(name: string, init: RequestInit): Promise<Response> {
   }
 }
 
-export async function startCheckinSession(): Promise<CheckinSession> {
-  const res = await post('checkin-session', { headers: await authHeaders() });
+export async function startCheckinSession(signal?: AbortSignal): Promise<CheckinSession> {
+  const res = await post('checkin-session', { headers: await authHeaders(), signal });
   if (res.status === 429) throw new CheckinError('Lots of check-ins lately. Try again in a few minutes.');
   if (!res.ok) throw new CheckinError(`Could not start a check-in (${res.status}).`);
   return res.json();
@@ -64,10 +64,12 @@ export async function registerAttestKey(body: {
 /**
  * Sends the signals; the server scores and records the check-in.
  * `attest` signs the exact signals string being sent (iOS App Attest); it may return null.
+ * `signal` aborts the request (the flow's timeout); an abort reads as offline.
  */
 export async function submitCheckin(
   signals: CheckinSignals,
   attest?: (rawSignals: string) => Promise<AppAttestField | null>,
+  signal?: AbortSignal,
 ): Promise<VerifyResponse> {
   const rawSignals = JSON.stringify(signals);
   const appAttest = attest ? await attest(rawSignals).catch(() => null) : null;
@@ -77,6 +79,7 @@ export async function submitCheckin(
   const res = await post('verify-checkin', {
     headers: { ...(await authHeaders()), 'content-type': 'application/json' },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok) throw new CheckinError(`Check-in failed (${res.status}).`);
   return res.json();

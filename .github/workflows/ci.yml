@@ -77,3 +77,11 @@ jobs:
       - run: deno lint
       - run: deno check */index.ts
       - run: deno test
+
+  site:
+    name: Site (pages, titles, links)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-site.sh
+      - run: scripts/check-site.test.sh

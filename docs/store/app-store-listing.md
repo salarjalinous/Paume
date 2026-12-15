@@ -40,16 +40,25 @@ Court data from NYC Parks and © OpenStreetMap contributors (ODbL).
 
 1. Map of courts colored by surface. 2. The lusi hic stamp after a check-in. 3. Court page. 4. Stadium on Profile. 5. Friends activity with the privacy line.
 
-## 3. App Privacy label (draft, must match the data map)
+## 3. App Privacy label (draft, must match `docs/privacy/data-map.md`)
 
-| Data | Linked to user | Purpose |
-| --- | --- | --- |
-| Precise location | Yes | App functionality (check-in verification), deleted after 30 days |
-| Coarse location | No | App functionality (nearby courts) |
-| User ID, name (username) | Yes | App functionality |
-| Product interaction | Yes, unless opted out | Analytics (PostHog, no location) |
+Updated 2026-12-15 from the data map. Answers for App Store Connect, "Data Used to Track You": none.
 
-No tracking. No data sold.
+| Data type | Collected | Linked to user | Purpose | Notes |
+| --- | --- | --- | --- | --- |
+| Precise location | Yes | Yes | App functionality (check-in verification, fraud prevention) | Check-in only, deleted after 30 days |
+| Coarse location | Yes | No | App functionality (nearby courts) | Rounded to about 110 m, not stored. Declared conservatively |
+| Email address | Yes | Yes | App functionality (account) | Google sign-in only; Apple sign-in requests no email |
+| Name | Yes | Yes | App functionality (account) | Google sign-in stores it in Supabase Auth; never shown or used |
+| User ID | Yes | Yes | App functionality | Account id and username |
+| Device ID | Yes | Yes | App functionality (fraud prevention) | App Attest key id |
+| Other user content | Yes | Yes | App functionality | Ratings, rankings, check-ins, follows, blocks, mutes, reports |
+| Product interaction | Yes, unless opted out | Yes | Analytics (PostHog, no location) | Declared linked until screen paths stop carrying check-in ids (data map) |
+| Other data types | Yes | Yes | App functionality | Age band for the 18+ Friends gate (never a birth date) |
+| Diagnostics (crash, performance) | No | | | No crash or performance SDK in the app |
+| Contacts, photos, health, financial, browsing, search history, purchases, sensitive info | No | | | |
+
+No tracking. No data sold. Privacy policy URL: https://playpaume.com/privacy. Support URL: https://playpaume.com/support.
 
 ## 4. Age rating
 

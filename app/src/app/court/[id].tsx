@@ -16,6 +16,7 @@ import { useCourtSummary } from '@/hooks/use-court-summary';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
+import { courtType } from '@/lib/analytics/court-type';
 import { courtStatusLine, sourceCredit } from '@/lib/courts/describe';
 import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
@@ -37,7 +38,8 @@ export default function CourtScreen() {
   const summary = useCourtSummary(court?.id ?? null, loadCourtSummary);
 
   useEffect(() => {
-    if (court) track('court_opened', { court_id: court.id });
+    // The kind of court only, never which one (decision log, check-in analytics).
+    if (court) track('court_opened', courtType(court));
   }, [court]);
 
   if (!court) {

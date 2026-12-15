@@ -7,6 +7,7 @@ import { CourtsMap, hasMapboxToken } from '@/components/courts-map';
 import { CourtSheet } from '@/components/map/court-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TextButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
 import { BottomTabInset, BrandFonts, Radius, Spacing, SurfaceColors } from '@/constants/theme';
@@ -25,12 +26,17 @@ type Mode = 'map' | 'list';
  * Map: find courts (docs/specs/ui-build.md, Map). Search and surface filters over the
  * nearby catalog; tapping a court on the map opens its sheet, tapping a row opens
  * the court page. Works signed out and without location (falls back to New York).
+ * Opening the app never shows the location prompt: a one-line primer explains
+ * why first, and only its "Use my location" asks.
  */
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const router = useRouter();
-  const { center, origin, loading } = useMapCenter();
+  const { center, origin, loading, permission, request } = useMapCenter();
+  const [primerDismissed, setPrimerDismissed] = useState(false);
+  // The list starts below the search bar, filters, notes and primer, however tall they get.
+  const [topHeight, setTopHeight] = useState(0);
   const { courts, source, scope, focus, error } = useNearbyCourts(center);
   const [mode, setMode] = useState<Mode>(hasMapboxToken ? 'map' : 'list');
   const [query, setQuery] = useState('');
@@ -74,7 +80,10 @@ export default function MapScreen() {
       ) : (
         <FlatList
           style={{ backgroundColor: theme.background }}
-          contentContainerStyle={[styles.list, { paddingTop: insets.top + 150, paddingBottom: bottom + Spacing.five }]}
+          contentContainerStyle={[
+            styles.list,
+            { paddingTop: Math.max(insets.top + 150, topHeight + Spacing.two), paddingBottom: bottom + Spacing.five },
+          ]}
           data={shown}
           keyExtractor={(c) => c.id}
           keyboardDismissMode="on-drag"
@@ -103,7 +112,9 @@ export default function MapScreen() {
         />
       )}
 
-      <View style={[styles.top, { paddingTop: insets.top + Spacing.two, backgroundColor: theme.background }]}>
+      <View
+        style={[styles.top, { paddingTop: insets.top + Spacing.two, backgroundColor: theme.background }]}
+        onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
         <View style={styles.searchRow}>
           <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
             <Icon name="magnifyingglass" size={18} color={theme.textSecondary} />
@@ -161,6 +172,27 @@ export default function MapScreen() {
             {notes.join('. ')}
           </ThemedText>
         ) : null}
+        {permission === 'undetermined' && !primerDismissed ? (
+          <View testID="map-location-primer">
+            <ThemedText type="caption" themeColor="textSecondary">
+              Paume uses your location, only while the app is open, to show the courts nearest you.
+            </ThemedText>
+            <View style={styles.primerActions}>
+              <TextButton label="Use my location" onPress={request} testID="map-use-location" />
+              <Pressable
+                onPress={() => setPrimerDismissed(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Not now, keep showing New York"
+                hitSlop={8}
+                style={styles.modeButton}
+                testID="map-location-not-now">
+                <ThemedText type="small" themeColor="textSecondary">
+                  Not now
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         {showMap ? (
           <ThemedText type="caption" themeColor="textSecondary" style={styles.credit}>
             {CATALOG_CREDIT}
@@ -211,5 +243,6 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: 18 },
   filter: { paddingVertical: 4, borderBottomWidth: 2 },
   credit: { fontSize: 11, lineHeight: 15 },
+  primerActions: { flexDirection: 'row', gap: Spacing.four },
   sheetWrap: { position: 'absolute', left: 0, right: 0 },
 });
