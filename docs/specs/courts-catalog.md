@@ -24,7 +24,7 @@ Clients read courts that are not private, removed, rejected, or opted out (RLS),
 
 | Source | License | Use |
 | --- | --- | --- |
-| NYC Parks tennis facilities (`DPR_Tennis_001.json`) | NYC Open Data terms | Authoritative for Parks courts: approved, permit, outdoor season 407 to 1118 |
+| NYC Parks Athletic Facilities (`qnem-b8re`, one row per court) joined to Parks Properties (`enfh-gkve`, park names) | NYC Open Data terms | Authoritative for Parks courts: active tennis courts grouped into sites (same park, within 120 m), approved, permit, outdoor season 407 to 1118 |
 | OpenStreetMap via Overpass | ODbL 1.0 | Fills gaps; always `needs_review`; most restrictive access wins |
 | Hand entry from operator sites | Facts only, source URL kept | Indoor, bubble, and pay-and-play venues |
 

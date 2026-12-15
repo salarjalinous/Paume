@@ -30,6 +30,10 @@ Decision: `season_open_md` and `season_close_md` as month-day numbers, both or n
 
 Decision: Parks rows are authoritative; OSM sites within 150 m of a Parks site or tagged private are dropped; OSM rows keep `source_license = 'ODbL-1.0'` with no field-level merging, and the app credits OSM wherever its courts show. Alternatives: merging fields across sources (makes the whole table an ODbL derivative). Reversibility: high. ip-counsel to confirm ODbL obligations before launch.
 
+## 2026-12-15 NYC Parks courts come from Athletic Facilities, not the 2011 tennis directory
+
+Decision: seed Parks courts from NYC Open Data Athletic Facilities (`qnem-b8re`), active rows with primary sport tennis, one row per court with its polygon, surface and lights; park names and locations from Parks Properties (`enfh-gkve`). Courts in the same park within 120 m of each other form one site; a park with several groups gets north/south (or numbered) names. Alternatives: the "Directory of Tennis Courts" file (`DPR_Tennis_001.json`), which answers HTTP 405 to GitHub Actions and was last refreshed in 2011; scraping nycgovparks.org (fragile, no license). Reversibility: high, the seed is re-runnable and `source_id` is the park plus its first court id.
+
 ## 2026-12-14 Friends activity excludes clubs, schools, and muted courts
 
 Decision: `friends_activity` shows only public, permit, and pay-and-play courts, never members clubs or schools (membership is member data), never courts a player muted, never hidden or removed check-ins; released at New York midnight two days later and at least 24 hours after; court and day only. Alternatives: Fuit's one-day delay by venue (too revealing for courts near home). Reversibility: high.

@@ -1,16 +1,26 @@
-// NYC Parks "Directory of Tennis Courts" (NYC Open Data dies-sqgi), published as
-// https://www.nycgovparks.org/bigapps/DPR_Tennis_001.json.
+// NYC Parks tennis courts from NYC Open Data:
+// - Athletic Facilities (qnem-b8re): one row per court, with a WGS84 polygon, surface,
+//   lights, status, and the park's property number (gispropnum).
+// - Parks Properties (enfh-gkve): the park's public name (signname) and location text.
 //
-// The field names below were not confirmed against a live download (the dev sandbox
-// cannot reach nycgovparks.org). The mapper reads several spellings case-insensitively
-// and the fetch step fails loudly if no record has coordinates, so the first workflow
-// run either works or says exactly what changed. Update test/fixtures/nycparks.json from
-// that run's artifact.
+// The older "Directory of Tennis Courts" file (nycgovparks.org/bigapps/DPR_Tennis_001.json)
+// answers HTTP 405 to GitHub Actions and was last refreshed in 2011 (docs/decisions.md).
+//
+// Courts are grouped into sites (Paume stores a site, not each court): courts in the same
+// park whose centers are within SITE_LINK_M of each other form one site.
 
-import { mapSurface, mergeSurfaces } from '../surface.ts';
-import type { SeedCourt } from '../types.ts';
+import { clusterByDistance } from '../geo.ts';
+import { mergeSurfaces } from '../surface.ts';
+import type { CourtSurface, SeedCourt } from '../types.ts';
 
-export type ParksRecord = Record<string, unknown>;
+export const FACILITIES_URL = 'https://data.cityofnewyork.us/resource/qnem-b8re.json';
+export const PROPERTIES_URL = 'https://data.cityofnewyork.us/resource/enfh-gkve.json';
+
+/** SoQL filter for active tennis courts in Athletic Facilities. */
+export const TENNIS_WHERE = "(primary_sport='TNS' OR dimensions='Tennis') AND featurestatus='Active'";
+
+/** Courts in one park closer than this (center to center, chained) are one site. */
+export const SITE_LINK_M = 120;
 
 /**
  * NYC Parks outdoor permit season: first Saturday in April to the Sunday before
@@ -23,65 +33,125 @@ const BOROUGHS: Record<string, string> = {
   B: 'Brooklyn', M: 'Manhattan', Q: 'Queens', R: 'Staten Island', X: 'Bronx',
 };
 
-export function field(rec: ParksRecord, ...names: string[]): string | null {
-  const lower = new Map(Object.keys(rec).map((k) => [k.toLowerCase(), k]));
-  for (const n of names) {
-    const k = lower.get(n.toLowerCase());
-    const v = k ? rec[k] : undefined;
-    if (v != null && String(v).trim() !== '') return String(v).trim();
+export type FacilityRecord = {
+  gispropnum?: string;
+  system?: string;
+  surface_type?: string;
+  field_lighted?: boolean | string;
+  borough?: string;
+  multipolygon?: { type: string; coordinates: number[][][][] };
+  [k: string]: unknown;
+};
+
+export type PropertyRecord = { gispropnum?: string; signname?: string; location?: string };
+
+/**
+ * Parks surface names to Paume surfaces. NYC Parks clay courts are Har-Tru (green clay).
+ * Rubber and Mondo are cushioned hard courts in a tennis setting.
+ */
+export function mapParksSurface(raw: string | null | undefined): CourtSurface {
+  const s = (raw ?? '').trim().toLowerCase();
+  if (!s) return 'unknown';
+  if (s === 'clay') return 'green_clay';
+  if (['asphalt', 'hard top', 'concrete', 'rubber', 'mondo', 'acrylic'].includes(s)) return 'hard';
+  if (s === 'natural') return 'grass';
+  if (s === 'synthetic') return 'artificial_grass';
+  return 'unknown';
+}
+
+/** Mean of a polygon's outer ring vertices (closing vertex excluded). Good enough for a court. */
+export function polygonCenter(mp: FacilityRecord['multipolygon']): { lat: number; lng: number } | null {
+  const ring = mp?.coordinates?.[0]?.[0];
+  if (!ring || ring.length < 3) return null;
+  const pts = ring.length > 3 && ring[0][0] === ring.at(-1)![0] && ring[0][1] === ring.at(-1)![1] ? ring.slice(0, -1) : ring;
+  let lng = 0;
+  let lat = 0;
+  for (const [x, y] of pts) {
+    lng += x;
+    lat += y;
   }
-  return null;
+  lng /= pts.length;
+  lat /= pts.length;
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0 ? { lat, lng } : null;
 }
 
-/** Courts like "7", "7 courts", or "7 (2 clay)". */
-export function parseCount(raw: string | null): number | null {
-  const m = raw?.match(/\d+/);
-  const n = m ? Number(m[0]) : NaN;
-  return Number.isFinite(n) && n > 0 && n <= 200 ? n : null;
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+const isTrue = (v: unknown) => v === true || v === 'true';
+
+/** "Riverside Park" with 2 sites becomes "Riverside Park, north courts" and ", south courts". */
+function siteNames(base: string, centers: Array<{ lat: number; lng: number }>): string[] {
+  if (centers.length === 1) return [base];
+  const lats = centers.map((c) => c.lat);
+  const lngs = centers.map((c) => c.lng);
+  const nsSpread = Math.max(...lats) - Math.min(...lats);
+  const ewSpread = (Math.max(...lngs) - Math.min(...lngs)) * Math.cos((lats[0] * Math.PI) / 180);
+  const byNs = nsSpread >= ewSpread;
+  if (centers.length === 2) {
+    const [a, b] = centers;
+    const firstIsMax = byNs ? a.lat > b.lat : a.lng > b.lng;
+    const [hi, lo] = byNs ? ['north', 'south'] : ['east', 'west'];
+    return firstIsMax ? [`${base}, ${hi} courts`, `${base}, ${lo} courts`] : [`${base}, ${lo} courts`, `${base}, ${hi} courts`];
+  }
+  const order = centers
+    .map((c, i) => ({ i, key: byNs ? -c.lat : c.lng }))
+    .sort((x, y) => x.key - y.key)
+    .map((x) => x.i);
+  const names = new Array<string>(centers.length);
+  order.forEach((idx, rank) => (names[idx] = `${base}, courts ${rank + 1} of ${centers.length}`));
+  return names;
 }
 
-export function mapParksRecord(rec: ParksRecord): SeedCourt | null {
-  const lat = Number(field(rec, 'lat', 'latitude'));
-  const lng = Number(field(rec, 'lon', 'lng', 'longitude'));
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) return null;
-  const name = field(rec, 'Name', 'Park_Name', 'Location_Name');
-  const propId = field(rec, 'Prop_ID', 'PropID', 'GISPROPNUM', 'Park_ID');
-  if (!name) return null;
-  const kind = field(rec, 'Indoor_Outdoor', 'Type', 'Indoor') ?? '';
-  const indoor = /indoor|bubble/i.test(kind) ? true : /outdoor/i.test(kind) ? false : null;
-  const yearRound = indoor === true || /year.?round/i.test(field(rec, 'Info', 'Notes', 'Description') ?? '');
-  const surfaceText = [field(rec, 'Tennis_Type', 'Surface', 'Court_Type'), field(rec, 'Info', 'Notes')].filter(Boolean).join(' ');
-  const surfaces = mergeSurfaces(
-    surfaceText.split(/[,/;&]| and /i).map((s) => mapSurface(s, { bareClayIsGreen: true })),
-  );
-  const sourceId = propId ? `${propId}:${name}` : `${lat.toFixed(5)},${lng.toFixed(5)}`;
-  return {
-    sourceName: 'nyc_parks',
-    sourceId,
-    sourceUrl: 'https://www.nycgovparks.org/facilities/tennis',
-    sourceLicense: 'NYC Open Data terms of use',
-    name,
-    latitude: Math.round(lat * 1e6) / 1e6,
-    longitude: Math.round(lng * 1e6) / 1e6,
-    courtCount: parseCount(field(rec, 'Courts', 'Num_Courts', 'Number_of_Courts')),
-    surfaces,
-    indoor,
-    lit: null,
-    access: 'permit',
-    status: 'open',
-    // City-run public courts: approved on import. Check-ins at a court that is actually
-    // closed land in the status review queue.
-    reviewStatus: 'approved',
-    reviewReason: null,
-    seasonOpenMd: yearRound ? null : NYC_PARKS_SEASON.open,
-    seasonCloseMd: yearRound ? null : NYC_PARKS_SEASON.close,
-    borough: propId ? BOROUGHS[propId[0].toUpperCase()] ?? null : null,
-    address: field(rec, 'Location', 'Address'),
-    sourceRecord: rec,
-  };
-}
+/** Groups Athletic Facilities court rows into Paume court sites. */
+export function mapParks(facilities: FacilityRecord[], properties: PropertyRecord[]): SeedCourt[] {
+  const props = new Map(properties.filter((p) => p.gispropnum).map((p) => [p.gispropnum!.toUpperCase(), p]));
+  const byPark = new Map<string, Array<{ rec: FacilityRecord; lat: number; lng: number }>>();
+  for (const rec of facilities) {
+    const park = rec.gispropnum?.trim().toUpperCase();
+    const c = polygonCenter(rec.multipolygon);
+    if (!park || !c) continue;
+    byPark.set(park, [...(byPark.get(park) ?? []), { rec, ...c }]);
+  }
 
-export function mapParks(json: unknown): SeedCourt[] {
-  const list = Array.isArray(json) ? json : Array.isArray((json as { data?: unknown })?.data) ? (json as { data: unknown[] }).data : [];
-  return list.map((r) => mapParksRecord(r as ParksRecord)).filter((c): c is SeedCourt => c !== null);
+  const out: SeedCourt[] = [];
+  for (const [park, courts] of [...byPark.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const prop = props.get(park);
+    const groups = clusterByDistance(courts, SITE_LINK_M).map((idx) => idx.map((i) => courts[i]));
+    const centers = groups.map((g) => ({
+      lat: g.reduce((s, c) => s + c.lat, 0) / g.length,
+      lng: g.reduce((s, c) => s + c.lng, 0) / g.length,
+    }));
+    const base = prop?.signname?.trim() || `NYC Parks ${park}`;
+    const names = siteNames(base, centers);
+    groups.forEach((g, gi) => {
+      const systems = g.map((c) => c.rec.system ?? '').filter(Boolean).sort();
+      // Stable across runs while the same courts exist: park plus its first court id.
+      const sourceId = `${park}:${systems[0] ?? `${round6(centers[gi].lat)},${round6(centers[gi].lng)}`}`;
+      const letter = (g[0].rec.borough ?? park[0]).toUpperCase()[0];
+      out.push({
+        sourceName: 'nyc_parks',
+        sourceId,
+        sourceUrl: `https://www.nycgovparks.org/parks/${park.toLowerCase()}`,
+        sourceLicense: 'NYC Open Data terms of use',
+        name: names[gi],
+        latitude: round6(centers[gi].lat),
+        longitude: round6(centers[gi].lng),
+        courtCount: g.length,
+        surfaces: mergeSurfaces(g.map((c) => mapParksSurface(c.rec.surface_type))),
+        indoor: false,
+        lit: g.some((c) => isTrue(c.rec.field_lighted)),
+        access: 'permit',
+        status: 'open',
+        // City-run public courts: approved on import. Check-ins at a court that is actually
+        // closed land in the status review queue.
+        reviewStatus: prop ? 'approved' : 'needs_review',
+        reviewReason: prop ? null : 'park name not found in Parks Properties',
+        seasonOpenMd: NYC_PARKS_SEASON.open,
+        seasonCloseMd: NYC_PARKS_SEASON.close,
+        borough: BOROUGHS[letter] ?? null,
+        address: prop?.location?.trim() || null,
+        sourceRecord: { gispropnum: park, systems, surfaceTypes: [...new Set(g.map((c) => c.rec.surface_type ?? null))] },
+      });
+    });
+  }
+  return out;
 }

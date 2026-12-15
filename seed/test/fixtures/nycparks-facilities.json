@@ -1,0 +1,369 @@
+[
+ {
+  "gispropnum": "Q012",
+  "system": "Q012-ZN03-TENNIS-3",
+  "surface_type": "Asphalt",
+  "field_lighted": false,
+  "borough": "Q",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.7686,
+       40.7723
+      ],
+      [
+       -73.76848000000001,
+       40.7723
+      ],
+      [
+       -73.76848000000001,
+       40.772396
+      ],
+      [
+       -73.7686,
+       40.772396
+      ],
+      [
+       -73.7686,
+       40.7723
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "Q012",
+  "system": "Q012-ZN03-TENNIS-8",
+  "surface_type": "Asphalt",
+  "field_lighted": true,
+  "borough": "Q",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.76845,
+       40.7723
+      ],
+      [
+       -73.76833,
+       40.7723
+      ],
+      [
+       -73.76833,
+       40.772396
+      ],
+      [
+       -73.76845,
+       40.772396
+      ],
+      [
+       -73.76845,
+       40.7723
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "Q012",
+  "system": "Q012-ZN03-TENNIS-5",
+  "surface_type": "Asphalt",
+  "field_lighted": false,
+  "borough": "Q",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.76830000000001,
+       40.7723
+      ],
+      [
+       -73.76818000000002,
+       40.7723
+      ],
+      [
+       -73.76818000000002,
+       40.772396
+      ],
+      [
+       -73.76830000000001,
+       40.772396
+      ],
+      [
+       -73.76830000000001,
+       40.7723
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "M010",
+  "system": "M010-TENNIS-1",
+  "surface_type": "Clay",
+  "field_lighted": false,
+  "borough": "M",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.9621,
+       40.7896
+      ],
+      [
+       -73.96198000000001,
+       40.7896
+      ],
+      [
+       -73.96198000000001,
+       40.789696
+      ],
+      [
+       -73.9621,
+       40.789696
+      ],
+      [
+       -73.9621,
+       40.7896
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "M010",
+  "system": "M010-TENNIS-2",
+  "surface_type": "Clay",
+  "field_lighted": false,
+  "borough": "M",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.96195,
+       40.7896
+      ],
+      [
+       -73.96183,
+       40.7896
+      ],
+      [
+       -73.96183,
+       40.789696
+      ],
+      [
+       -73.96195,
+       40.789696
+      ],
+      [
+       -73.96195,
+       40.7896
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "M010",
+  "system": "M010-TENNIS-3",
+  "surface_type": "Clay",
+  "field_lighted": false,
+  "borough": "M",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.96180000000001,
+       40.7896
+      ],
+      [
+       -73.96168000000002,
+       40.7896
+      ],
+      [
+       -73.96168000000002,
+       40.789696
+      ],
+      [
+       -73.96180000000001,
+       40.789696
+      ],
+      [
+       -73.96180000000001,
+       40.7896
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "M010",
+  "system": "M010-TENNIS-9",
+  "surface_type": "Hard Top",
+  "field_lighted": false,
+  "borough": "M",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.9621,
+       40.7898
+      ],
+      [
+       -73.96198000000001,
+       40.7898
+      ],
+      [
+       -73.96198000000001,
+       40.789896
+      ],
+      [
+       -73.9621,
+       40.789896
+      ],
+      [
+       -73.9621,
+       40.7898
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "M071",
+  "system": "M071-TENNIS-96A",
+  "surface_type": "Clay",
+  "field_lighted": "false",
+  "borough": "M",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.9745,
+       40.7955
+      ],
+      [
+       -73.97438000000001,
+       40.7955
+      ],
+      [
+       -73.97438000000001,
+       40.795595999999996
+      ],
+      [
+       -73.9745,
+       40.795595999999996
+      ],
+      [
+       -73.9745,
+       40.7955
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "M071",
+  "system": "M071-TENNIS-119A",
+  "surface_type": "Asphalt",
+  "field_lighted": "true",
+  "borough": "M",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.962,
+       40.813
+      ],
+      [
+       -73.96188000000001,
+       40.813
+      ],
+      [
+       -73.96188000000001,
+       40.813096
+      ],
+      [
+       -73.962,
+       40.813096
+      ],
+      [
+       -73.962,
+       40.813
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "X999",
+  "system": "X999-TENNIS-1",
+  "surface_type": null,
+  "field_lighted": false,
+  "borough": "X",
+  "multipolygon": {
+   "type": "MultiPolygon",
+   "coordinates": [
+    [
+     [
+      [
+       -73.88,
+       40.85
+      ],
+      [
+       -73.87988,
+       40.85
+      ],
+      [
+       -73.87988,
+       40.850096
+      ],
+      [
+       -73.88,
+       40.850096
+      ],
+      [
+       -73.88,
+       40.85
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "gispropnum": "B058",
+  "system": "B058-TENNIS-1",
+  "surface_type": "Asphalt",
+  "field_lighted": false,
+  "borough": "B"
+ }
+]
