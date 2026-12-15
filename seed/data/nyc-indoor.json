@@ -447,7 +447,7 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["Queens College, Flushing, Queens", "Queens College Tennis Center, Queens"],
+      "geocode_queries": ["Queens College", "Queens College, City University of New York", "Queens College, Queens"],
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": 6,
