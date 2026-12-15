@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LusiHicStamp } from '@/components/checkin/stamp';
 import { ThemedText } from '@/components/themed-text';
-import { BrandFonts, Spacing } from '@/constants/theme';
+import { ChoiceRow } from '@/components/ui/choice-row';
+import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
@@ -12,16 +14,28 @@ export type ResultState =
   | { kind: 'done'; result: VerifyResponse }
   | { kind: 'error'; message: string; offline: boolean };
 
+export type FreeCourts = 'none' | 'some' | 'many';
+const FREE_OPTIONS: { id: FreeCourts; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'some', label: '1 to 3' },
+  { id: 'many', label: '4 or more' },
+];
+
 type Props = {
   state: ResultState;
   username: string | null;
   onDone(): void;
   onRetry(): void;
+  /** Opens the rating sheet for a verified check-in. */
+  onRate?(checkinId: string, courtId: string): void;
+  /** Quick busyness report; shown only when the reporting endpoint is live (docs/specs/busyness.md). */
+  onReportFree?(choice: FreeCourts): void;
 };
 
 /** Verifying, verified, pending, rejected, and error states after "I played here". */
-export function ResultView({ state, username, onDone, onRetry }: Props) {
+export function ResultView({ state, username, onDone, onRetry, onRate, onReportFree }: Props) {
   const theme = useTheme();
+  const [free, setFree] = useState<FreeCourts | null>(null);
 
   if (state.kind === 'verifying') {
     return (
@@ -70,11 +84,19 @@ export function ResultView({ state, username, onDone, onRetry }: Props) {
 
   const status = statusLine(r.status, r.repeat);
   const points = pointsLine(r);
+  const canRate = r.status === 'verified' && r.checkin_id !== null && onRate !== undefined;
+  const court = r.court;
   return (
-    <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={styles.scroll} testID="checkin-done">
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={styles.scroll}
+      testID="checkin-done">
       <View style={styles.stamp}>
-        <LusiHicStamp username={username} isoDate={r.played_on} court={r.court.name} pencil={r.status === 'pending'} />
+        <LusiHicStamp username={username} isoDate={r.played_on} court={court.name} pencil={r.status === 'pending'} />
       </View>
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText}>
+        A name, a court, a date: “{username ? `${username} played here` : 'played here'}”
+      </ThemedText>
       {status ? (
         <ThemedText themeColor="textSecondary" style={styles.centerText}>
           {status}
@@ -85,21 +107,58 @@ export function ResultView({ state, username, onDone, onRetry }: Props) {
           {points}
         </ThemedText>
       ) : null}
-      <View style={styles.actions}>
-        <Button label="Done" onPress={onDone} primary />
+      {onReportFree ? (
+        <View style={[styles.report, { borderTopColor: theme.rule }]} testID="checkin-free-report">
+          <ThemedText type="smallBold">How many courts were free when you arrived?</ThemedText>
+          <ChoiceRow<FreeCourts>
+            label="Courts free when you arrived"
+            testID="checkin-free"
+            options={FREE_OPTIONS}
+            value={free}
+            onChange={(v) => {
+              setFree(v);
+              if (v) onReportFree(v);
+            }}
+          />
+        </View>
+      ) : null}
+      <View style={styles.stack}>
+        {canRate ? (
+          <Button
+            label="Rate this court"
+            onPress={() => onRate!(r.checkin_id!, court.id)}
+            primary
+            testID="checkin-rate"
+          />
+        ) : null}
+        <Button label="Done" onPress={onDone} primary={!canRate} testID="checkin-finish" />
       </View>
     </ScrollView>
   );
 }
 
-function Button({ label, onPress, primary = false }: { label: string; onPress(): void; primary?: boolean }) {
+function Button({
+  label,
+  onPress,
+  primary = false,
+  testID,
+}: {
+  label: string;
+  onPress(): void;
+  primary?: boolean;
+  testID?: string;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={[styles.button, primary ? { backgroundColor: theme.text } : { borderColor: theme.drawing, borderWidth: 1 }]}>
-      <Text style={[styles.buttonText, { color: primary ? theme.background : theme.text }]}>{label}</Text>
+      testID={testID}
+      style={[
+        styles.button,
+        primary ? { backgroundColor: theme.accent } : { backgroundColor: theme.backgroundElement },
+      ]}>
+      <Text style={[styles.buttonText, { color: primary ? theme.onAccent : theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -111,6 +170,19 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   stamp: { paddingVertical: Spacing.five },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'center', marginTop: Spacing.two },
-  button: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, borderRadius: 6 },
+  stack: { gap: Spacing.two, marginTop: Spacing.three },
+  report: {
+    gap: Spacing.two,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.three,
+    marginTop: Spacing.two,
+  },
+  button: {
+    paddingHorizontal: Spacing.four,
+    minHeight: 50,
+    borderRadius: Radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   buttonText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 15 },
 });
