@@ -8,9 +8,23 @@ jest.mock('@/components/checkin/stamp', () => ({ LusiHicStamp: () => null }));
 
 const mockParams: { value: Record<string, string> } = { value: {} };
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams.value,
-  useRouter: () => ({ back: mockBack, replace: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, replace: mockReplace, push: jest.fn() }),
+}));
+const mockStore: Record<string, string> = {};
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: async (k: string) => mockStore[k] ?? null,
+    setItem: async (k: string, v: string) => {
+      mockStore[k] = v;
+    },
+    removeItem: async (k: string) => {
+      delete mockStore[k];
+    },
+  },
 }));
 const mockRate = jest.fn();
 jest.mock('@/lib/ratings/api', () => ({ rateCourt: (...a: unknown[]) => mockRate(...a) }));
@@ -89,6 +103,7 @@ describe('rating screen', () => {
   beforeEach(() => {
     mockRate.mockReset();
     mockBack.mockReset();
+    mockReplace.mockReset();
   });
 
   it('asks only the meters that fit the court and saves the answers', async () => {
@@ -104,7 +119,9 @@ describe('rating screen', () => {
     await fireEvent.press(screen.getByTestId('rate-wait-under_15'));
     await fireEvent.press(screen.getByTestId('rate-amenity-water'));
     await fireEvent.press(screen.getByTestId('rate-save'));
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith({ pathname: '/rank/[courtId]', params: { courtId: 'sample-mccarren' } }),
+    );
     expect(mockRate).toHaveBeenCalledWith('ck1', { wait: 'under_15', surface: 4, amenities: { water: true } });
   });
 
@@ -115,6 +132,44 @@ describe('rating screen', () => {
     await fireEvent.press(screen.getByTestId('meter-Surface-2'));
     await fireEvent.press(screen.getByTestId('rate-save'));
     expect(await screen.findByTestId('rate-message')).toHaveTextContent('Ratings open soon. Thanks for trying.');
-    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('ranking screen', () => {
+  it('places a new court with a few pairwise questions and saves the list', async () => {
+    mockStore['paume.ranking.v1'] = JSON.stringify([
+      'sample-riverside-96',
+      'sample-central-park-tennis-center',
+      'sample-fort-greene',
+    ]);
+    mockParams.value = { courtId: 'sample-mccarren' };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const RankScreen = require('@/app/rank/[courtId]').default as () => React.JSX.Element;
+    await render(<RankScreen />);
+    expect(await screen.findByText('Which court did you like more?')).toBeTruthy();
+    // Middle of three is asked first; worse, then better, lands it third.
+    await fireEvent.press(screen.getByTestId('rank-pick-other'));
+    await fireEvent.press(screen.getByTestId('rank-pick-new'));
+    expect(await screen.findByText('#3 on your list')).toBeTruthy();
+    await waitFor(() =>
+      expect(JSON.parse(mockStore['paume.ranking.v1'])).toEqual([
+        'sample-riverside-96',
+        'sample-central-park-tennis-center',
+        'sample-mccarren',
+        'sample-fort-greene',
+      ]),
+    );
+  });
+
+  it('skipping leaves the court unranked', async () => {
+    mockStore['paume.ranking.v1'] = JSON.stringify(['sample-riverside-96']);
+    mockParams.value = { courtId: 'sample-mccarren' };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const RankScreen = require('@/app/rank/[courtId]').default as () => React.JSX.Element;
+    await render(<RankScreen />);
+    await fireEvent.press(await screen.findByTestId('rank-skip'));
+    expect(screen.getByText('Left unranked for now')).toBeTruthy();
+    expect(JSON.parse(mockStore['paume.ranking.v1'])).toEqual(['sample-riverside-96']);
   });
 });
