@@ -10,7 +10,7 @@ Status: v1, 2026-12-14. Ported from Fuit's five-tab shell.
 | Explore | `(tabs)/explore` | Map of courts drawn as small courts in their surface color, search, surface, lights and indoor filters, selected-court sheet (Check in here, Court page), list mode, data credit |
 | Check in | `(tabs)/checkin` | Courts in range, "I played here" |
 | Social | `(tabs)/social` | Friends activity (court and day), find friends, requests; can be hidden by a PostHog flag |
-| Profile | `(tabs)/profile` | Username, streak, check-ins, points, Stadium, your courts |
+| Profile | `(tabs)/profile` | Stadium: your figures (courts, boroughs, week streak), surfaces played drawn as courts, your top courts from your ranking, your courts by plays, points |
 
 Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*`, `moderation`.
 
