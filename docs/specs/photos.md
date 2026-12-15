@@ -1,6 +1,6 @@
 # Court photos
 
-**Status: proposed, needs founder approval of the data model.** Written 2026-12-15 after the founder decided to keep photos for the Jan 10 launch (`docs/decisions.md`, 2026-12-15). Nothing in section 4 is built until Salar says yes to each line in section 13. Owner: engineering-lead (build), security-trust-lead (moderation and privacy sign-off). Section 14 is the dated plan for photos, busyness and Google sign-in together.
+**Status: approved. The founder approved the data model as written on 2026-12-15.** Written 2026-12-15 after the founder decided to keep photos for the Jan 10 launch (`docs/decisions.md`, 2026-12-15). Section 13 records what was approved. Owner: engineering-lead (build), security-trust-lead (moderation and privacy sign-off). Section 14 is the dated plan for photos, busyness and Google sign-in together.
 
 Risk review, not legal advice. Confirm with a licensed attorney before relying on it.
 
@@ -34,7 +34,7 @@ A player who just checked in can add a photo of the court, or of themselves at t
 
 Argued alternative to decision 4: letting "me" photos go public with consent would fill galleries faster, but a public face plus a court is exactly the real-time location exposure Court Rule 1 forbids, and minors in the background cannot be screened reliably. Rejected for launch.
 
-## 4. Data model (needs founder approval)
+## 4. Data model (founder approved 2026-12-15)
 
 ### 4.1 New types and columns
 
@@ -226,7 +226,9 @@ Error codes the app maps to copy: `photos_off`, `not_eligible` (age or terms), `
 11. Analytics events carry no court, check-in or photo id (existing leak test extended).
 12. Data map, privacy policy and App Privacy label updated together and approved by Salar.
 
-## 13. Founder approvals needed (each a yes or no)
+## 13. Founder approvals
+
+Approved as written by the founder on 2026-12-15, all eight lines, together with the busyness data model (`docs/specs/busyness.md` section 4).
 
 1. Add a `checkin_photos` table: one row per photo with owner, check-in, court, day, kind (court or me), source (camera or library), the two sharing switches, the screening result and the moderation state; owners read their own rows and nobody else reads the table directly.
 2. Store photo files in a private `court-photos` bucket under the owner's id, readable only by the owner, moderators, and friends who can already see that check-in in friends activity, through links that expire after 1 hour.

@@ -2,12 +2,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CourtPair } from '@/components/illustrations/drawings';
 import { ThemedText } from '@/components/themed-text';
-import { TextButton } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
-import { Spacing, SurfaceColors } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtHref } from '@/lib/navigation';
@@ -46,7 +47,7 @@ export default function RankedScreen() {
                 <LinkRow
                   key={id}
                   href={courtHref(id)}
-                  marker={court ? SurfaceColors[markerSurface(court.surfaces)] : null}
+                  surface={court ? markerSurface(court.surfaces) : null}
                   title={`${i + 1}. ${court?.name ?? 'A court you played'}`}
                   subtitle={court?.borough ?? null}
                 />
@@ -54,12 +55,12 @@ export default function RankedScreen() {
             })}
           </View>
         ) : mine ? (
-          <View style={styles.empty} testID="ranked-mine-empty">
-            <ThemedText type="default">
-              After you check in, Paume asks which court you liked more. Your answers build this list, best first.
-            </ThemedText>
-            <TextButton label="Find a court" onPress={() => router.navigate('/')} />
-          </View>
+          <EmptyState
+            testID="ranked-mine-empty"
+            art={<CourtPair />}
+            body="After you check in, Paume asks which of two courts you liked more. Your answers build this list, best first."
+            action={{ label: 'Find a court', onPress: () => router.navigate('/') }}
+          />
         ) : null}
       </Section>
 
@@ -70,9 +71,9 @@ export default function RankedScreen() {
               <LinkRow
                 key={c.courtId}
                 href={courtHref(c.courtId)}
-                marker={SurfaceColors[markerSurface(c.surfaces)]}
+                surface={markerSurface(c.surfaces)}
                 title={`${i + 1}. ${c.name}`}
-                subtitle={[`${c.score.toFixed(1)} from ${c.players} players`, c.borough].filter(Boolean).join(' · ')}
+                subtitle={[`${c.score.toFixed(1)} from ${c.players} players`, c.borough].filter(Boolean).join(', ')}
               />
             ))}
           </View>
@@ -88,5 +89,4 @@ export default function RankedScreen() {
 
 const styles = StyleSheet.create({
   rows: { gap: Spacing.three },
-  empty: { gap: Spacing.two },
 });

@@ -21,6 +21,10 @@ export type ThemedTextProps = TextProps & {
   themeColor?: ThemeColor;
 };
 
+/**
+ * Type scale. Display (EB Garamond): title 34, heading and court name 24, list court
+ * name 19. UI (Hanken Grotesk): body 16, small 14, caption 13. Upright, default tracking.
+ */
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
 
@@ -67,19 +71,20 @@ const styles = StyleSheet.create({
   /** Section headings: display face, no trailing period. */
   heading: {
     fontFamily: BrandFonts.display,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 30,
   },
   /** Court names: display face, upright. */
   courtName: {
     fontFamily: BrandFonts.display,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 30,
   },
+  /** Court names in lists. Garamond runs small, so it sits a step above body text. */
   courtNameSmall: {
     fontFamily: BrandFonts.display,
-    fontSize: 17,
-    lineHeight: 22,
+    fontSize: 19,
+    lineHeight: 24,
   },
   quote: {
     fontFamily: BrandFonts.displayRegular,

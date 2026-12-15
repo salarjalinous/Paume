@@ -1,6 +1,6 @@
 # Busyness
 
-**Status: launch spec, 2026-12-15. The data model in section 4 needs founder approval (section 9).** Replaces the 2026-12-14 proposal. Owner: backend-engineer (build), courts-lead (copy and rules), ratings-integrity-reviewer (anti-gaming review). Kept for launch by the founder on 2026-12-15 (`docs/decisions.md`); it is no longer the first cut. The dated plan for all three launch features is in `docs/specs/photos.md` section 14.
+**Status: launch spec, 2026-12-15. The founder approved the data model in section 4 as written on 2026-12-15.** Replaces the 2026-12-14 proposal. Owner: backend-engineer (build), courts-lead (copy and rules), ratings-integrity-reviewer (anti-gaming review). Kept for launch by the founder on 2026-12-15 (`docs/decisions.md`); it is no longer the first cut. The dated plan for all three launch features is in `docs/specs/photos.md` section 14.
 
 ## 1. Goal
 
@@ -33,7 +33,7 @@ Know before you go. Two signals on the court page, one on the map:
 
 Residual risk, accepted: a live report tells anyone signed in that some Paume player was at a walk-on public court in the last 45 minutes. It never says who, it is voluntary, it is only at public and permit courts, and times are rounded. A k threshold on live reports would remove the feature.
 
-## 4. Data model (needs founder approval)
+## 4. Data model (founder approved 2026-12-15)
 
 ### 4.1 `busyness_reports`
 

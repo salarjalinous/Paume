@@ -13,7 +13,7 @@ const base = {
   reviewStatus: 'approved',
   status: 'open',
   bookingUrl: null,
-  sourceName: 'Paume sample',
+  sourceName: 'Example court for preview builds, details not verified',
   sourceUrl: null,
   sourceLicense: 'sample, not for release',
 } as const;

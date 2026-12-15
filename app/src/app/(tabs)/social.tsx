@@ -2,13 +2,15 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { NetDrawing } from '@/components/illustrations/drawings';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { LinkRow } from '@/components/ui/link-row';
-import { Spacing, SurfaceColors } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { markerSurface } from '@/lib/courts/geojson';
 import { useSession } from '@/lib/auth/session';
 import { courtHref } from '@/lib/navigation';
@@ -33,15 +35,17 @@ export default function SocialScreen() {
   if (session === null) {
     return (
       <Screen title="Friends" testID="social-screen">
-        <View style={styles.signedOut} testID="social-signed-out">
-          <ThemedText type="default">
-            Follow friends and see where they play. Only people you approve see your check-ins, two days later, by court
-            and day.
-          </ThemedText>
-          <TextButton
-            label="Sign in"
-            testID="social-sign-in"
-            onPress={() => router.push({ pathname: '/sign-in', params: { next: 'social' } })}
+        <View style={styles.signedOut}>
+          <EmptyState
+            testID="social-signed-out"
+            art={<NetDrawing />}
+            title="See where friends play"
+            body="Only people you approve see your check-ins, two days later, by court and day. Never the time."
+            action={{
+              label: 'Sign in',
+              testID: 'social-sign-in',
+              onPress: () => router.push({ pathname: '/sign-in', params: { next: 'social' } }),
+            }}
           />
         </View>
       </Screen>
@@ -79,11 +83,15 @@ export default function SocialScreen() {
             Opening
           </ThemedText>
         ) : feed.length === 0 ? (
-          <ThemedText type="default" testID="social-empty">
-            {groups.following.length
-              ? 'Nothing from your friends yet. Check-ins show up here two days after they happen.'
-              : 'Find friends by username to see where they play.'}
-          </ThemedText>
+          <EmptyState
+            testID="social-empty"
+            art={<NetDrawing width={220} />}
+            body={
+              groups.following.length
+                ? 'Nothing from your friends yet. Check-ins show up here two days after they happen.'
+                : 'Find friends by username to see where they play.'
+            }
+          />
         ) : (
           <View style={styles.feed}>
             {feed.map((item) => (
@@ -179,7 +187,7 @@ function FeedItem({ item, now, onMore }: { item: ActivityItem; now: Date; onMore
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">{item.username}</ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
-            {activityLine(item)} · {activityDay(item.happenedAt, now)}
+            {activityLine(item)}, {activityDay(item.happenedAt, now)}
           </ThemedText>
         </View>
         <Pressable
@@ -193,7 +201,7 @@ function FeedItem({ item, now, onMore }: { item: ActivityItem; now: Date; onMore
       {item.courtId && item.courtName ? (
         <LinkRow
           href={courtHref(item.courtId)}
-          marker={SurfaceColors[markerSurface(item.surfaces)]}
+          surface={markerSurface(item.surfaces)}
           title={item.courtName}
           subtitle={item.borough}
         />
@@ -204,7 +212,7 @@ function FeedItem({ item, now, onMore }: { item: ActivityItem; now: Date; onMore
 
 const styles = StyleSheet.create({
   rule: { marginTop: Spacing.two },
-  signedOut: { marginTop: Spacing.four, gap: Spacing.two },
+  signedOut: { marginTop: Spacing.five, gap: Spacing.two },
   actions: { marginTop: Spacing.four },
   actionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actionRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

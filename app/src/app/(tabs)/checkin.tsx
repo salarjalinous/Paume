@@ -1,11 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 
+import { CourtWithPlayer } from '@/components/illustrations/drawings';
 import { ThemedText } from '@/components/themed-text';
 import { LinkRow } from '@/components/ui/link-row';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
-import { Spacing, SurfaceColors } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useMapCenter } from '@/hooks/use-map-center';
 import { useNearbyCourts } from '@/hooks/use-nearby-courts';
 import { courtStatusLine } from '@/lib/courts/describe';
@@ -29,6 +30,9 @@ export default function CheckinTab() {
     <Screen title="Check in" testID="checkin-tab">
       {!located ? (
         <View style={styles.block}>
+          <View style={styles.art}>
+            <CourtWithPlayer />
+          </View>
           <ThemedText type="default">
             Check in when you are on court. Paume confirms you are there with your location, only while the app is open.
           </ThemedText>
@@ -47,7 +51,7 @@ export default function CheckinTab() {
               <LinkRow
                 key={c.id}
                 href={courtHref(c.id)}
-                marker={SurfaceColors[markerSurface(c.surfaces)]}
+                surface={markerSurface(c.surfaces)}
                 title={c.name}
                 subtitle={courtStatusLine(c)}
               />
@@ -62,7 +66,7 @@ export default function CheckinTab() {
               <LinkRow
                 key={c.id}
                 href={courtHref(c.id)}
-                marker={SurfaceColors[markerSurface(c.surfaces)]}
+                surface={markerSurface(c.surfaces)}
                 title={c.name}
                 subtitle={formatDistance(c.distanceM)}
               />
@@ -82,7 +86,8 @@ export default function CheckinTab() {
 }
 
 const styles = StyleSheet.create({
-  block: { marginTop: 28, gap: Spacing.three },
+  block: { marginTop: Spacing.five, gap: Spacing.three },
+  art: { marginBottom: Spacing.two },
   rows: { gap: Spacing.three },
   cta: { marginTop: Spacing.five, gap: Spacing.two },
 });

@@ -85,7 +85,10 @@ describe('nearby', () => {
     expect(filterNearby([near], { latitude: Number.NaN, longitude: 0 })).toEqual([]);
   });
   it('lists in-range courts by the client hint only', () => {
-    const rows = [{ ...court({ id: 'a' }), distanceM: IN_RANGE_HINT_M }, { ...court({ id: 'b' }), distanceM: 151 }];
+    const rows = [
+      { ...court({ id: 'a' }), distanceM: IN_RANGE_HINT_M },
+      { ...court({ id: 'b' }), distanceM: 151 },
+    ];
     expect(courtsInRange(rows).map((c) => c.id)).toEqual(['a']);
   });
   it('falls back to the sample catalog without Supabase', async () => {
@@ -136,7 +139,7 @@ describe('nearby', () => {
 describe('describing a court', () => {
   it('summarizes surfaces, count, indoor, and lights', () => {
     expect(courtSummary(court({ surfaces: ['green_clay', 'hard'], courtCount: 1, indoor: true }))).toBe(
-      'Green clay and Hard · 1 court · Indoor · Lights',
+      'Green clay and hard, 1 court, indoor, lights',
     );
     expect(courtSummary(court({ surfaces: ['unknown'], courtCount: null, lit: false }))).toBe('');
   });
