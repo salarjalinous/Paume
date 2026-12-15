@@ -89,3 +89,32 @@ One Google OAuth client of type Web application in a new Google Cloud project `P
 
 - App Store Connect record: name Paume, bundle id as decided, SKU `paume-ios`, privacy policy and support URLs.
 - Billing alerts on Supabase, Mapbox, PostHog, Expo.
+
+## Website: playpaume.com on GitHub Pages
+
+The privacy, terms, support, and guidelines pages live in `site/` and publish through `.github/workflows/site.yml` on every push to `main` that touches `site/**`, or by hand from the Actions tab (Publish site). Apple needs the privacy and support URLs before external TestFlight.
+
+**Plan check first.** GitHub Pages for a private repository needs a paid plan (GitHub Pro or higher). On GitHub Free, Pages works only for public repositories. Check at https://github.com/settings/billing. If you stay on Free, see the alternatives in the website PR and skip this section.
+
+1. **Verify the domain** (stops anyone else from claiming it on GitHub): https://github.com/settings/pages > Add a domain > `playpaume.com`. GitHub shows a TXT record. In Porkbun, add it: type `TXT`, host `_github-pages-challenge-salarjalinous`, answer the value GitHub shows. Click Verify once it resolves (minutes, up to 24 hours). Keep the record.
+2. **Enable Pages:** https://github.com/salarjalinous/Paume/settings/pages > Build and deployment > Source: **GitHub Actions**.
+3. **Publish:** Actions tab > Publish site > Run workflow (or merge a change under `site/`).
+4. **Custom domain:** same Pages settings page > Custom domain: `playpaume.com` > Save. With Actions publishing this setting is what counts; `site/CNAME` is kept for reference and other hosts.
+5. **Porkbun DNS:** porkbun.com > Domain Management > `playpaume.com` > DNS. If Porkbun added parking records (an `ALIAS` on the root or a wildcard `*` record pointing to its parking page), delete them; GitHub warns that wildcard records allow takeover. Leave the Google Workspace (`MX`, `TXT`) and Resend records alone. Add:
+
+   | Type | Host | Answer |
+   | --- | --- | --- |
+   | A | (blank, the root) | `185.199.108.153` |
+   | A | (blank) | `185.199.109.153` |
+   | A | (blank) | `185.199.110.153` |
+   | A | (blank) | `185.199.111.153` |
+   | AAAA | (blank) | `2606:50c0:8000::153` |
+   | AAAA | (blank) | `2606:50c0:8001::153` |
+   | AAAA | (blank) | `2606:50c0:8002::153` |
+   | AAAA | (blank) | `2606:50c0:8003::153` |
+   | CNAME | `www` | `salarjalinous.github.io` |
+
+   Values checked against GitHub's "Managing a custom domain for your GitHub Pages site" on 2026-12-15.
+6. **HTTPS:** back in the Pages settings, wait for the DNS check to pass, then tick **Enforce HTTPS** once the certificate is ready.
+7. **Check** https://playpaume.com/privacy, /terms, /support, and /guidelines, then add the privacy and support URLs in App Store Connect and on the Google OAuth consent screen.
+8. **Before launch:** an attorney reviews the pages; then delete the `DRAFT-NOTICE` blocks (marked with HTML comments on every page) and replace the `APP-STORE-LINK` placeholder on the home page.
