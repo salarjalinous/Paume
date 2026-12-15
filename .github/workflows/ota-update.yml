@@ -45,14 +45,15 @@ jobs:
         run: npm ci
       - if: env.EXPO_TOKEN != ''
         run: npm test -- --ci
-      - name: Public app config from eas.json
+      - name: Check public app config in EAS
         if: env.EXPO_TOKEN != ''
-        # eas update does not read build profile env, and the preview EAS environment has no
-        # variables, so updates shipped without the Supabase URL and sign-in broke. The values
-        # are the public EXPO_PUBLIC_* keys already in eas.json; fail rather than ship without them.
+        # The public EXPO_PUBLIC_* keys live in EAS environment variables (docs/setup.md), which
+        # eas update loads with --environment. Fail rather than ship an update without them.
         run: |
-          jq -r '.build.base.env | to_entries[] | select(.key | startswith("EXPO_PUBLIC_")) | "\(.key)=\(.value)"' eas.json >> "$GITHUB_ENV"
-          grep -q '^EXPO_PUBLIC_SUPABASE_URL=https://' "$GITHUB_ENV" || { echo "EXPO_PUBLIC_SUPABASE_URL missing"; exit 1; }
+          npx --yes eas-cli@latest env:list preview --format short > /tmp/eas-env.txt 2>&1 || { cat /tmp/eas-env.txt; exit 1; }
+          for k in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY; do
+            grep -q "^$k" /tmp/eas-env.txt || { echo "::error::$k is missing from the EAS preview environment"; exit 1; }
+          done
       - name: eas update
         if: env.EXPO_TOKEN != ''
         env:

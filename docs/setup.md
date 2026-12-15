@@ -70,7 +70,7 @@ Install from the build link on the iPhone. For day-to-day work use `--profile de
 
 1. **Deploy Edge Functions** from the Actions tab.
 2. **Sign in with Apple:** Supabase > Authentication > Sign In / Providers > Apple, Client IDs `app.paume.mobile`.
-3. **App Attest:** add Edge Function secret `APPLE_TEAM_ID` (developer.apple.com > Membership). Without it every check-in stays pending. If the build complains about provisioning, turn on App Attest and Declared Age Range for `app.paume.mobile` in the Apple identifiers list.
+3. **App Attest:** Edge Function secret `APPLE_TEAM_ID` = `ZKUZMVC2NY` (the Team ID, also in `app.json` `ios.appleTeamId` and `eas.json` submit; not secret). Without it every check-in stays pending. If the build complains about provisioning, turn on App Attest and Declared Age Range for `app.paume.mobile` in the Apple identifiers list.
 4. **Field testers** on simulators or Android: add their auth user ids to the function secret `TRUSTED_TESTER_IDS` (comma-separated).
 5. **Redirect URL:** `paume://auth/callback` is already added in Supabase > Authentication > URL Configuration.
 

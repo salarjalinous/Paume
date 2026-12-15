@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BusyHistogram } from '@/components/busyness/busy-histogram';
@@ -13,9 +13,9 @@ import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useCourtSummary } from '@/hooks/use-court-summary';
+import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
-import { findCourt } from '@/lib/courts/cache';
 import { courtStatusLine, sourceCredit } from '@/lib/courts/describe';
 import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
@@ -31,7 +31,7 @@ import { WAIT_LABELS } from '@/lib/ratings/meters';
  */
 export default function CourtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const court = id ? findCourt(id) : null;
+  const { court, loading, failed } = useCourt(id);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const summary = useCourtSummary(court?.id ?? null, loadCourtSummary);
@@ -43,7 +43,15 @@ export default function CourtScreen() {
   if (!court) {
     return (
       <Screen underHeader>
-        <ThemedText type="default">This court is not in the public catalog.</ThemedText>
+        {loading ? (
+          <ActivityIndicator testID="court-loading" accessibilityLabel="Loading court" />
+        ) : (
+          <ThemedText type="default">
+            {failed
+              ? 'Could not load this court. Check your connection and try again.'
+              : 'This court is not in the public catalog.'}
+          </ThemedText>
+        )}
       </Screen>
     );
   }

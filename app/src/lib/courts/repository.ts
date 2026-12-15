@@ -4,8 +4,8 @@ import { isVisibleCourt, type Court, type LatLng } from '@/lib/courts/types';
 import { coarsen } from '@/lib/geo/distance';
 import { getSupabase } from '@/lib/supabase';
 
-/** Row shape returned by the `nearby_courts` Postgres function. */
-export type NearbyCourtRow = {
+/** Row shape returned by the `courts_by_id` Postgres function. */
+export type CourtRow = {
   id: string;
   name: string;
   latitude: number;
@@ -23,10 +23,12 @@ export type NearbyCourtRow = {
   source_name: string;
   source_url: string | null;
   source_license: string;
-  distance_m: number;
 };
 
-export function rowToCourt(row: NearbyCourtRow): NearbyCourt {
+/** Row shape returned by the `nearby_courts` Postgres function. */
+export type NearbyCourtRow = CourtRow & { distance_m: number };
+
+export function courtFromRow(row: CourtRow): Court {
   return {
     id: row.id,
     name: row.name,
@@ -44,8 +46,11 @@ export function rowToCourt(row: NearbyCourtRow): NearbyCourt {
     sourceName: row.source_name,
     sourceUrl: row.source_url,
     sourceLicense: row.source_license,
-    distanceM: row.distance_m,
   };
+}
+
+export function rowToCourt(row: NearbyCourtRow): NearbyCourt {
+  return { ...courtFromRow(row), distanceM: row.distance_m };
 }
 
 export type NearbyResult = { courts: NearbyCourt[]; source: 'supabase' | 'sample' };
@@ -70,4 +75,32 @@ export async function getNearbyCourts(center: LatLng, radiusM: number): Promise<
   // Defense in depth: the database already filters, but never render a private court.
   const courts = ((data ?? []) as NearbyCourtRow[]).map(rowToCourt).filter(isVisibleCourt);
   return { courts, source: 'supabase' };
+}
+
+/** The most ids `courts_by_id` reads per call; longer lists are sent in chunks. */
+export const MAX_IDS_PER_CALL = 200;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Loads public courts by id, for court pages and lists the map has not loaded. The
+ * database returns only public courts (RLS); private, removed, rejected and opted-out
+ * ids come back as nothing. Ids that are not UUIDs (sample ids, bad deep links) are never
+ * sent. Falls back to the sample catalog when Supabase is not configured.
+ */
+export async function getCourtsByIds(ids: readonly string[]): Promise<Court[]> {
+  const unique = [...new Set(ids)].filter(Boolean);
+  const supabase = getSupabase();
+  if (!supabase) {
+    return SAMPLE_COURTS.filter((c) => unique.includes(c.id) && isVisibleCourt(c));
+  }
+  const valid = unique.filter((id) => UUID.test(id));
+  const courts: Court[] = [];
+  for (let i = 0; i < valid.length; i += MAX_IDS_PER_CALL) {
+    const { data, error } = await supabase.rpc('courts_by_id', { p_ids: valid.slice(i, i + MAX_IDS_PER_CALL) });
+    if (error) throw new Error(`courts_by_id failed: ${error.message}`);
+    // Defense in depth: the database already filters, but never render a private court.
+    courts.push(...((data ?? []) as CourtRow[]).map(courtFromRow).filter(isVisibleCourt));
+  }
+  return courts;
 }
