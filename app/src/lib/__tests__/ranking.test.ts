@@ -2,7 +2,9 @@ import {
   answer,
   isDone,
   maxQuestions,
+  comparisons,
   nextOpponent,
+  placedAt,
   progress,
   resultList,
   skip,
@@ -77,5 +79,53 @@ describe('ranking insertion', () => {
   it('reports progress as asked of about max', () => {
     const s = answer(startInsertion(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 'x'), 'worse');
     expect(progress(s)).toEqual({ asked: 1, about: 3 });
+  });
+
+  describe('courts with no known name', () => {
+    const known = (id: string) => !id.startsWith('u');
+
+    it('are never offered as opponents, and keep their places', () => {
+      let s = startInsertion(['a', 'u1', 'b', 'u2', 'c'], 'x', known);
+      const asked: string[] = [];
+      while (!isDone(s)) {
+        const opp = nextOpponent(s)!;
+        asked.push(opp);
+        s = answer(s, opp === 'a' ? 'worse' : 'better');
+      }
+      expect(asked.every(known)).toBe(true);
+      expect(resultList(s)).toEqual(['a', 'x', 'u1', 'b', 'u2', 'c']);
+      expect(placedAt(s)).toBe(1);
+      expect(comparisons(s).every((c) => known(c.winner) && known(c.loser))).toBe(true);
+    });
+
+    it('a court that beats every known court goes above the first known one', () => {
+      let s = startInsertion(['u1', 'a', 'b'], 'x', known);
+      while (!isDone(s)) s = answer(s, 'better');
+      expect(resultList(s)).toEqual(['u1', 'x', 'a', 'b']);
+    });
+
+    it('a tie goes directly below the tied court, above unnamed courts after it', () => {
+      let s = startInsertion(['a', 'u1', 'b'], 'x', known);
+      expect(nextOpponent(s)).toBe('b');
+      s = answer(s, 'better');
+      expect(nextOpponent(s)).toBe('a');
+      s = answer(s, 'same');
+      expect(resultList(s)).toEqual(['a', 'x', 'u1', 'b']);
+    });
+
+    it('with only unnamed courts, nothing is asked and the court goes last', () => {
+      const s = startInsertion(['u1', 'u2'], 'x', known);
+      expect(isDone(s)).toBe(true);
+      expect(nextOpponent(s)).toBeNull();
+      expect(resultList(s)).toEqual(['u1', 'u2', 'x']);
+      expect(placedAt(s)).toBe(2);
+      expect(comparisons(s)).toEqual([]);
+    });
+
+    it('skipping keeps the whole list', () => {
+      const s = skip(startInsertion(['a', 'u1'], 'x', known));
+      expect(resultList(s)).toEqual(['a', 'u1']);
+      expect(placedAt(s)).toBeNull();
+    });
   });
 });

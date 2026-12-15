@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,11 +10,11 @@ import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { BrandFonts, Radius, Spacing, SurfaceColors } from '@/constants/theme';
+import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '@/lib/auth/profile';
 import { FAMILY_LABELS, stadiumLine, surfaceCourtCounts, surfacesLine } from '@/lib/checkin/describe';
 import { buildStadium, useMyRecord } from '@/lib/checkin/mine';
-import { findCourt } from '@/lib/courts/cache';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
@@ -58,6 +58,8 @@ export default function ProfileScreen() {
       live = false;
     };
   }, []);
+  const topIds = ranking.slice(0, 5);
+  const rankedCourts = useCourts(topIds);
 
   return (
     <Screen
@@ -148,13 +150,19 @@ export default function ProfileScreen() {
 
       {ranking.length ? (
         <Section title="Your top courts" testID="profile-ranking">
-          {ranking.slice(0, 5).map((id, i) => (
-            <View key={id} style={[styles.rankRow, { borderBottomColor: theme.rule }]}>
-              <ThemedText style={[styles.rankNum, { color: theme.textSecondary }]}>{i + 1}</ThemedText>
-              <ThemedText type="small" style={styles.flex} numberOfLines={1}>
-                {findCourt(id)?.name ?? 'A court you played'}
-              </ThemedText>
-            </View>
+          {topIds.map((id, i) => (
+            <Link key={id} href={courtHref(id)} asChild>
+              <Pressable
+                accessibilityRole="link"
+                testID={`profile-ranking-${id}`}
+                style={StyleSheet.flatten([styles.rankRow, { borderBottomColor: theme.rule }])}>
+                <ThemedText style={[styles.rankNum, { color: theme.textSecondary }]}>{i + 1}</ThemedText>
+                <ThemedText type="small" style={styles.flex} numberOfLines={1}>
+                  {rankedCourts.get(id)?.name ?? 'A court you played'}
+                </ThemedText>
+                <Icon name="chevron.right" size={14} />
+              </Pressable>
+            </Link>
           ))}
         </Section>
       ) : null}

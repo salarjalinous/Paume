@@ -5,10 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ThemedText } from '@/components/themed-text';
+import { TextButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
+import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
-import { findCourt } from '@/lib/courts/cache';
+import { ensureCourts, findCourt } from '@/lib/courts/cache';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtSummary, type Court } from '@/lib/courts/types';
 import {
@@ -16,6 +18,7 @@ import {
   comparisons,
   isDone,
   nextOpponent,
+  placedAt,
   progress,
   resultList,
   skip,
@@ -25,11 +28,12 @@ import {
 } from '@/lib/ranking/insertion';
 import { loadRanking, saveRanking } from '@/lib/ranking/store';
 
-const nameOf = (id: string) => findCourt(id)?.name ?? 'A court you played';
+const UNNAMED = 'A court you played';
 
 /**
  * Place a court in your personal list (docs/specs/ranking.md): "which did you like
- * more?" a few times, binary insertion, ties and skip allowed.
+ * more?" a few times, binary insertion, ties and skip allowed. Courts in the list are
+ * loaded by id first; a court with no known name is never offered as a comparison.
  */
 export default function RankScreen() {
   const { courtId } = useLocalSearchParams<{ courtId: string }>();
@@ -37,11 +41,23 @@ export default function RankScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<Insertion | null>(null);
+  const [offline, setOffline] = useState(false);
+  const courts = useCourts(state ? [state.candidate, ...state.all] : [courtId]);
+  const nameOf = (id: string) => courts.get(id)?.name ?? UNNAMED;
 
   useEffect(() => {
     let live = true;
-    loadRanking().then((list) => {
-      if (live && courtId) setState(startInsertion(list, courtId));
+    loadRanking().then(async (list) => {
+      if (!courtId) return;
+      try {
+        await ensureCourts([...list, courtId]);
+      } catch {
+        // Without names nothing can be asked; do not place the court blind.
+        if (live) setOffline(true);
+        return;
+      }
+      // Only courts with a known name can be asked about (findCourt returns public courts only).
+      if (live) setState(startInsertion(list, courtId, (id) => findCourt(id) !== null));
     });
     return () => {
       live = false;
@@ -55,7 +71,16 @@ export default function RankScreen() {
   if (!state || !courtId) {
     return (
       <View style={[styles.center, { backgroundColor: theme.background }]}>
-        <ActivityIndicator />
+        {offline ? (
+          <>
+            <ThemedText type="default" testID="rank-offline">
+              Could not load your list. Check your connection and try again.
+            </ThemedText>
+            <TextButton label="Close" onPress={() => router.back()} testID="rank-offline-close" />
+          </>
+        ) : (
+          <ActivityIndicator />
+        )}
       </View>
     );
   }
@@ -98,8 +123,20 @@ export default function RankScreen() {
           <ThemedText type="title" accessibilityRole="header" style={styles.question}>
             Which court did you like more?
           </ThemedText>
-          <CourtCard id={courtId} onPress={() => choose('better')} testID="rank-pick-new" />
-          {opponentId ? <CourtCard id={opponentId} onPress={() => choose('worse')} testID="rank-pick-other" /> : null}
+          <CourtCard
+            court={courts.get(courtId)}
+            name={nameOf(courtId)}
+            onPress={() => choose('better')}
+            testID="rank-pick-new"
+          />
+          {opponentId ? (
+            <CourtCard
+              court={courts.get(opponentId)}
+              name={nameOf(opponentId)}
+              onPress={() => choose('worse')}
+              testID="rank-pick-other"
+            />
+          ) : null}
           <View style={styles.row}>
             <TextAction label="Too close to call" onPress={() => choose('same')} testID="rank-same" />
             <TextAction label="Skip" onPress={() => setState((s) => (s ? skip(s) : s))} testID="rank-skip" />
@@ -107,7 +144,7 @@ export default function RankScreen() {
         </>
       ) : (
         <ThemedText type="title" accessibilityRole="header" style={styles.question}>
-          {state.skipped ? 'Left unranked for now' : `#${(state.position ?? 0) + 1} on your list`}
+          {state.skipped ? 'Left unranked for now' : `#${(placedAt(state) ?? 0) + 1} on your list`}
         </ThemedText>
       )}
 
@@ -141,20 +178,29 @@ export default function RankScreen() {
   );
 }
 
-function CourtCard({ id, onPress, testID }: { id: string; onPress: () => void; testID: string }) {
+function CourtCard({
+  court,
+  name,
+  onPress,
+  testID,
+}: {
+  court: Court | null;
+  name: string;
+  onPress: () => void;
+  testID: string;
+}) {
   const theme = useTheme();
-  const court: Court | null = findCourt(id);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`I liked ${nameOf(id)} more`}
+      accessibilityLabel={`I liked ${name} more`}
       testID={testID}
       style={({ pressed }) => [styles.card, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.85 : 1 }]}>
       <CourtGlyph surface={court ? markerSurface(court.surfaces) : 'unknown'} size="card" />
       <View style={styles.flex}>
         <ThemedText type="courtName" style={styles.cardName}>
-          {nameOf(id)}
+          {name}
         </ThemedText>
         {court ? (
           <ThemedText type="caption" themeColor="textSecondary">
@@ -178,7 +224,7 @@ function TextAction({ label, onPress, testID }: { label: string; onPress: () => 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two, padding: Spacing.four },
   content: { paddingHorizontal: Spacing.four - 4, gap: Spacing.three },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   close: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },

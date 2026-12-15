@@ -17,6 +17,8 @@ import TermsScreen from '@/app/friends/terms';
 import { TAB_ORDER } from '@/components/app-tabs';
 import { setAnalyticsClientForTests } from '@/lib/analytics';
 import type { MyCheckin, MyRecord } from '@/lib/checkin/mine';
+import { clearCourtCacheForTests } from '@/lib/courts/cache';
+import type { Court } from '@/lib/courts/types';
 
 const perm: { value: unknown } = { value: null };
 jest.mock('expo-location', () => ({
@@ -30,6 +32,38 @@ jest.mock('expo-location', () => ({
 }));
 jest.mock('@/components/courts-map', () => ({ hasMapboxToken: false, CourtsMap: () => null }));
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
+// Courts the map has not loaded come from courts_by_id; tests stand in for the server here.
+const mockServerCourts: { value: Court[]; fail: boolean } = { value: [], fail: false };
+jest.mock('@/lib/courts/repository', () => {
+  const actual = jest.requireActual('@/lib/courts/repository');
+  return {
+    ...actual,
+    getCourtsByIds: async (ids: string[]) => {
+      if (mockServerCourts.fail) throw new Error('offline');
+      const fromServer = mockServerCourts.value.filter((c) => ids.includes(c.id));
+      return [...fromServer, ...(await actual.getCourtsByIds(ids))];
+    },
+  };
+});
+const UNCACHED_ID = '00000000-0000-4000-8000-000000000042';
+const uncachedCourt: Court = {
+  id: UNCACHED_ID,
+  name: 'Astoria Park tennis courts',
+  location: { latitude: 40.7794, longitude: -73.9224 },
+  courtCount: 14,
+  surfaces: ['hard'],
+  indoor: false,
+  lit: true,
+  access: 'permit',
+  status: 'open',
+  reviewStatus: 'approved',
+  inSeason: true,
+  borough: 'Queens',
+  bookingUrl: null,
+  sourceName: 'NYC Parks',
+  sourceUrl: null,
+  sourceLicense: 'NYC Open Data',
+};
 jest.mock('@/lib/checkin/client', () => ({
   ...jest.requireActual('@/lib/checkin/client'),
   startCheckinSession: () => new Promise(() => {}),
@@ -102,6 +136,9 @@ const checkin = (
 
 beforeEach(() => {
   perm.value = null;
+  clearCourtCacheForTests();
+  mockServerCourts.value = [uncachedCourt];
+  mockServerCourts.fail = false;
   social.gate = 'ready';
   social.rows = [
     {
@@ -217,6 +254,16 @@ it("Ranked shows your list and the players' top courts with counts (Rule 2)", as
   mockTop.value = [];
 });
 
+it('Ranked names and links courts the map never loaded', async () => {
+  mockRanking.value = [UNCACHED_ID];
+  await open('/ranked');
+  expect(await screen.findByText(/1\. Astoria Park tennis courts/)).toBeTruthy();
+  await fireEvent.press(screen.getByText(/1\. Astoria Park tennis courts/));
+  expect(await screen.findByTestId('court-screen')).toBeTruthy();
+  expect(screen.getByText('Astoria Park tennis courts')).toBeTruthy();
+  mockRanking.value = [];
+});
+
 it('Ranked explains itself when empty', async () => {
   await open('/ranked');
   expect(await screen.findByTestId('ranked-mine-empty')).toBeTruthy();
@@ -296,7 +343,33 @@ it('a court page tells analytics the kind of court, never which one', async () =
 
 it('a court outside the public catalog is refused', async () => {
   await open('/court/does-not-exist');
-  expect(screen.getByText(/not in the public catalog/)).toBeTruthy();
+  expect(await screen.findByText(/not in the public catalog/)).toBeTruthy();
+});
+
+it('a court page opens a court the map never loaded: spinner, then the page', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const courts = mockServerCourts.value;
+  mockServerCourts.value = [];
+  // Hold the server answer so the spinner shows first.
+  jest.spyOn(jest.requireMock('@/lib/courts/repository'), 'getCourtsByIds').mockImplementationOnce(async () => {
+    await gate;
+    return courts;
+  });
+  await open(`/court/${UNCACHED_ID}`);
+  expect(screen.getByTestId('court-loading')).toBeTruthy();
+  expect(screen.queryByText(/not in the public catalog/)).toBeNull();
+  await act(async () => release());
+  expect(await screen.findByTestId('court-screen')).toBeTruthy();
+  expect(screen.getByText('Astoria Park tennis courts')).toBeTruthy();
+  expect(screen.getByTestId('court-checkin')).toBeTruthy();
+});
+
+it('a court page says it could not load, not that the court is private, when offline', async () => {
+  mockServerCourts.fail = true;
+  await open(`/court/${UNCACHED_ID}`);
+  expect(await screen.findByText(/Could not load this court/)).toBeTruthy();
+  expect(screen.queryByText(/not in the public catalog/)).toBeNull();
 });
 
 it('the Check in tab explains location first and offers the check-in, no photo needed', async () => {
@@ -413,6 +486,15 @@ it('Stadium draws surfaces played and not yet, and shows your ranked list', asyn
   expect(screen.getByLabelText('Hard: 2 courts')).toBeTruthy();
   expect(screen.getByLabelText('Carpet: not yet')).toBeTruthy();
   expect(await screen.findByTestId('profile-ranking')).toHaveTextContent(/1Riverside/);
+  mockRanking.value = [];
+});
+
+it("Stadium's top courts name and open courts the map never loaded", async () => {
+  mockRanking.value = [UNCACHED_ID];
+  await open('/profile');
+  expect(await screen.findByTestId('profile-ranking')).toHaveTextContent(/1Astoria Park tennis courts/);
+  await fireEvent.press(screen.getByTestId(`profile-ranking-${UNCACHED_ID}`));
+  expect(await screen.findByTestId('court-screen')).toBeTruthy();
   mockRanking.value = [];
 });
 

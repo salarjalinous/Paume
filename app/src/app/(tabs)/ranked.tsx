@@ -8,7 +8,7 @@ import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { Spacing, SurfaceColors } from '@/constants/theme';
-import { findCourt } from '@/lib/courts/cache';
+import { useCourts } from '@/hooks/use-courts';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtHref } from '@/lib/navigation';
 import { loadRanking } from '@/lib/ranking/store';
@@ -22,6 +22,7 @@ import { loadTopCourts, type TopCourt } from '@/lib/ranking/top';
 export default function RankedScreen() {
   const [mine, setMine] = useState<string[] | null>(null);
   const [top, setTop] = useState<TopCourt[] | null>(null);
+  const courts = useCourts(mine ?? []);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,11 +41,11 @@ export default function RankedScreen() {
         {mine && mine.length ? (
           <View style={styles.rows}>
             {mine.map((id, i) => {
-              const court = findCourt(id);
+              const court = courts.get(id);
               return (
                 <LinkRow
                   key={id}
-                  href={court ? courtHref(id) : undefined}
+                  href={courtHref(id)}
                   marker={court ? SurfaceColors[markerSurface(court.surfaces)] : null}
                   title={`${i + 1}. ${court?.name ?? 'A court you played'}`}
                   subtitle={court?.borough ?? null}
@@ -68,7 +69,7 @@ export default function RankedScreen() {
             {top.map((c, i) => (
               <LinkRow
                 key={c.courtId}
-                href={findCourt(c.courtId) ? courtHref(c.courtId) : undefined}
+                href={courtHref(c.courtId)}
                 marker={SurfaceColors[markerSurface(c.surfaces)]}
                 title={`${i + 1}. ${c.name}`}
                 subtitle={[`${c.score.toFixed(1)} from ${c.players} players`, c.borough].filter(Boolean).join(' · ')}
