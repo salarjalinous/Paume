@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { mapAccess, mapOsmSites, overpassQuery } from '../src/osm/map.ts';
+import { hideReason, mapAccess, mapOsmSites, overpassQuery } from '../src/osm/map.ts';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/overpass.json', import.meta.url), 'utf8'));
 const sites = mapOsmSites(fixture.elements);
@@ -22,11 +22,30 @@ test('non-tennis pitches are ignored', () => {
   assert.equal(byId('w501'), undefined);
 });
 
-test('every OSM site needs review and carries the ODbL license', () => {
+test('no OSM site is approved on import and every one carries the ODbL license', () => {
   for (const s of sites) {
-    assert.equal(s.reviewStatus, 'needs_review');
+    assert.ok(['needs_review', 'rejected'].includes(s.reviewStatus));
     assert.equal(s.sourceLicense, 'ODbL-1.0');
   }
+  assert.equal(byId('w101')?.reviewStatus, 'needs_review');
+  assert.equal(byId('w401')?.reviewStatus, 'needs_review');
+});
+
+test('unnamed, school and private-looking sites are hidden from players (D2)', () => {
+  assert.equal(byId('w301')?.reviewStatus, 'rejected');
+  assert.match(byId('w301')?.reviewReason ?? '', /hidden: no name/);
+  assert.equal(byId('n601')?.reviewStatus, 'rejected');
+  assert.equal(hideReason(null, 'public', [{}]), 'hidden: no name');
+  assert.equal(hideReason('Brooklyn Tech Courts', 'school', [{}]), 'hidden: school courts');
+  assert.equal(hideReason('P.S. 166 Courts', 'unknown', [{}]), 'hidden: school courts');
+  assert.equal(hideReason('JHS 22 Tennis', 'unknown', [{}]), 'hidden: school courts');
+  assert.equal(hideReason('Riverbay Condominium Courts', 'unknown', [{}]), 'hidden: looks private');
+  assert.equal(hideReason('Tennis courts', 'unknown', [{ operator: 'New York City Housing Authority' }]), 'hidden: looks private');
+  assert.equal(hideReason('Smith Houses Tennis', 'public', [{}]), 'hidden: looks private');
+  assert.equal(hideReason('Courts', 'unknown', [{ location: 'rooftop' }]), 'hidden: rooftop, looks private');
+  assert.equal(hideReason('McCarren Park Tennis Courts', 'public', [{}]), null);
+  assert.equal(hideReason('Midwood Tennis Club', 'members', [{}]), null, 'a named members club stays visible for review');
+  assert.equal(hideReason('Pass 5 Courts', 'public', [{}]), null);
 });
 
 test('access mapping is conservative', () => {

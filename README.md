@@ -12,7 +12,7 @@ Ship target: January 10, 2027 (iOS). Launch city: New York. Forked from the Fuit
 | `supabase/migrations/` | Postgres + PostGIS schema: courts catalog, profiles, check-ins and points, social safety. Applied in filename order. |
 | `supabase/tests/` | Plain SQL tests for RLS, grants, check-in rules, social and moderation. |
 | `supabase/functions/` | Deno Edge Functions: `checkin-session`, `verify-checkin`, `register-attest`, `report-alert`, `delete-account`. |
-| `seed/` | Courts seed pipeline (Node 22, TypeScript): NYC Parks plus OpenStreetMap. Runs in GitHub Actions. |
+| `seed/` | Courts seed pipeline (Node 22, TypeScript): NYC Parks, curated indoor venues (`seed/data`), and OpenStreetMap. Runs in GitHub Actions. |
 | `docs/PRD.md` | Product requirements and the build plan to Jan 10. |
 | `docs/decisions.md` | Decision log. Every architectural choice gets an entry. |
 | `docs/specs/` | Feature specs: check-in, courts catalog, social safety, app structure, and the next features (ratings, ranking, busyness). |

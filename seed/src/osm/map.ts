@@ -48,6 +48,29 @@ export function mapAccess(tags: Record<string, string>): CourtAccess {
   return 'unknown';
 }
 
+/**
+ * Names, operators or tags that suggest residents-only, hotel or otherwise private courts.
+ * NYCHA developments are named "... Houses"; their courts are for residents.
+ */
+const PRIVATE_LOOKING = /\b(condo(minium)?s?|co-?op|apartments?|residences?|residents?|residential|houses|towers?|homeowners?|hoa|private|hotel|resort|housing authority|nycha)\b/i;
+const SCHOOL_NAME = /\b(school|college|university|yeshiva)\b|\b(p|i|m|j\.?h|h)\.?\s?s\.?\s?\d+\b/i;
+
+/**
+ * Why an OSM site must not show to players, or null (docs/decisions.md, winter catalog
+ * entry, founder decision D2). Unnamed courts are mostly residential, hotel or school
+ * courts; school courts are locked or members-only for most hours; private-looking courts
+ * risk Rule 1. Hidden sites load as review_status 'rejected': RLS and isVisibleCourt
+ * already keep rejected rows away from clients.
+ */
+export function hideReason(name: string | null, access: CourtAccess, tags: Array<Record<string, string>>): string | null {
+  if (!name) return 'hidden: no name';
+  if (access === 'school' || SCHOOL_NAME.test(name)) return 'hidden: school courts';
+  const texts = [name, ...tags.flatMap((t) => [t.operator ?? '', t.owner ?? ''])];
+  if (texts.some((t) => PRIVATE_LOOKING.test(t))) return 'hidden: looks private';
+  if (tags.some((t) => /roof/i.test(t.location ?? ''))) return 'hidden: rooftop, looks private';
+  return null;
+}
+
 const point = (e: OsmElement) => (e.center ? { lat: e.center.lat, lng: e.center.lon } : { lat: e.lat ?? NaN, lng: e.lon ?? NaN });
 
 const yesNo = (v: string | undefined): boolean | null => (v === 'yes' ? true : v === 'no' ? false : null);
@@ -75,10 +98,10 @@ export function mapOsmSites(elements: OsmElement[]): SeedCourt[] {
     const indoorFlags = tags.map((t) => yesNo(t.indoor) ?? yesNo(t.covered));
     const litFlags = tags.map((t) => yesNo(t.lit));
     const key = members.map((m) => `${m.type[0]}${m.id}`).sort()[0];
+    const hidden = hideReason(named, access, tags);
     const reasons = [
+      hidden,
       access === 'unknown' ? 'access not tagged' : null,
-      access === 'school' ? 'school courts: check public hours' : null,
-      named ? null : 'no name',
     ].filter(Boolean);
     return {
       sourceName: 'osm',
@@ -95,7 +118,8 @@ export function mapOsmSites(elements: OsmElement[]): SeedCourt[] {
       access,
       status: 'unknown',
       // OSM imports always get a person's look before they can earn points (Rule 4).
-      reviewStatus: 'needs_review',
+      // Risky ones are hidden from players outright (rejected) until a person rescues them.
+      reviewStatus: hidden ? 'rejected' : 'needs_review',
       reviewReason: reasons.join('; ') || 'osm import',
       seasonOpenMd: null,
       seasonCloseMd: null,
