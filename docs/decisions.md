@@ -34,6 +34,10 @@ Decision: `season_open_md` and `season_close_md` as month-day numbers, both or n
 
 Decision: Parks rows are authoritative; OSM sites within 150 m of a Parks site or tagged private are dropped; OSM rows keep `source_license = 'ODbL-1.0'` with no field-level merging, and the app credits OSM wherever its courts show. Alternatives: merging fields across sources (makes the whole table an ODbL derivative). Reversibility: high. ip-counsel to confirm ODbL obligations before launch.
 
+## 2026-12-15 Domain playpaume.com, support email hello@playpaume.com
+
+Decision: `playpaume.com` on Porkbun, with `hello@` on Google Workspace and moderation alerts sent from `alerts@` through Resend. Alternatives: `paume.app`, `paume.com`, `paume.me` (all taken); `paume.tennis` (unfamiliar ending, $67/yr, could redirect later); `paume.dev` and `paume.io` (read as developer tools). Reversibility: medium, the URLs are in app copy, the privacy policy and OAuth branding. The bundle id `app.paume.mobile` does not depend on the domain.
+
 ## 2026-12-15 NYC Parks courts come from Athletic Facilities, not the 2011 tennis directory
 
 Decision: seed Parks courts from NYC Open Data Athletic Facilities (`qnem-b8re`), active rows with primary sport tennis, one row per court with its polygon, surface and lights; park names and locations from Parks Properties (`enfh-gkve`). Courts in the same park within 120 m of each other form one site; a park with several groups gets north/south (or numbered) names. Alternatives: the "Directory of Tennis Courts" file (`DPR_Tennis_001.json`), which answers HTTP 405 to GitHub Actions and was last refreshed in 2011; scraping nycgovparks.org (fragile, no license). Reversibility: high, the seed is re-runnable and `source_id` is the park plus its first court id.

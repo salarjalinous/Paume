@@ -4,7 +4,7 @@ Status: plan; domain and hosting are founder decisions. Owner: growth-lead (copy
 
 ## Goal
 
-Apple requires a privacy policy URL and a support URL before external TestFlight and submission. Target: live by Dec 26, ahead of the Dec 27 TestFlight milestone. Proposed domain `paume.app` (availability not checked).
+Apple requires a privacy policy URL and a support URL before external TestFlight and submission. Target: live by Dec 26, ahead of the Dec 27 TestFlight milestone. Domain: `playpaume.com` (pages at `/privacy`, `/terms`, `/guidelines`, plus a support page).
 
 ## Pages
 

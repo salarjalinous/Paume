@@ -110,10 +110,10 @@ export function friendlyError(message: string): string {
   if (/too many (find_user|request_follow|friends_activity|username_check) attempts/.test(message))
     return 'That is a lot for now. Try again later.';
   if (/too many report attempts/.test(message))
-    return 'You have sent a lot of reports today. Email hello@paume.app if it is urgent.';
+    return 'You have sent a lot of reports today. Email hello@playpaume.com if it is urgent.';
   if (/too many follow/.test(message)) return 'That is a lot of requests for one day. Try again tomorrow.';
   if (/too many reports/.test(message))
-    return 'You have sent a lot of reports today. Email hello@paume.app if it is urgent.';
+    return 'You have sent a lot of reports today. Email hello@playpaume.com if it is urgent.';
   if (/18\+ and accepted terms/.test(message)) return 'Social needs a confirmed age and the community terms.';
   return 'That did not go through. Check your connection and try again.';
 }

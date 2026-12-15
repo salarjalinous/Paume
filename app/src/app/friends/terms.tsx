@@ -44,7 +44,7 @@ export default function TermsScreen() {
           </ThemedText>
         ))}
       </View>
-      <TextButton label="Read the full terms" onPress={() => Linking.openURL('https://paume.app/terms')} />
+      <TextButton label="Read the full terms" onPress={() => Linking.openURL('https://playpaume.com/terms')} />
       <View style={styles.actions}>
         <PrimaryButton label="I agree" testID="terms-agree" onPress={agree} />
       </View>

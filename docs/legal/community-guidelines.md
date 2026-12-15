@@ -32,8 +32,8 @@ Report any person or check-in from the menu beside it. Blocking is immediate and
 
 ## What we do
 
-Remove content, pause Social on an account, or close an account. You can ask for a review at hello@paume.app.
+Remove content, pause Social on an account, or close an account. You can ask for a review at hello@playpaume.com.
 
 ## Contact
 
-hello@paume.app
+hello@playpaume.com

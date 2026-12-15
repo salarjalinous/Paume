@@ -107,7 +107,7 @@ function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready'> }) {
       <View style={styles.signedOut} testID="social-suspended">
         <ThemedText type="default">
           Social is paused on your account after a report. Check-ins, your record, and your points still work. To ask
-          for a review, email hello@paume.app.
+          for a review, email hello@playpaume.com.
         </ThemedText>
       </View>
     );

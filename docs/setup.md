@@ -13,7 +13,7 @@ Goal for Dec 20: the app on your iPhone showing seeded NYC courts on the map.
 | Decision | Proposed | Why it matters |
 | --- | --- | --- |
 | Bundle id | `app.paume.mobile` | Permanent once the app is on the store |
-| Domain and support email | `paume.app`, `hello@paume.app` (availability not checked) | Used in app copy, privacy policy, Google OAuth branding, report emails |
+| Domain and support email | `playpaume.com` (bought 2026-12-15 on Porkbun), `hello@playpaume.com` | Used in app copy, privacy policy, Google OAuth branding, report emails |
 | Expo project | `paume` under `salars-team` | `eas init` writes its id into `app/app.json` |
 
 ## Batch 1: projects (done 2026-12-14)
@@ -81,7 +81,7 @@ One Google OAuth client of type Web application in a new Google Cloud project `P
 ## Moderation
 
 1. Resend: add the Paume domain, add its DNS records, create a sending key.
-2. Supabase function secrets: `RESEND_API_KEY`, `MODERATION_EMAILS`, optionally `ALERT_FROM` (default `Paume Moderation <alerts@paume.app>`).
+2. Supabase function secrets: `RESEND_API_KEY`, `MODERATION_EMAILS`, optionally `ALERT_FROM` (default `Paume Moderation <alerts@playpaume.com>`).
 3. Make yourself a moderator in the SQL editor:
    `insert into public.moderators (user_id) select id from public.profiles where username = 'your_username';`
 

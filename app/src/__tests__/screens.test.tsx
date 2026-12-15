@@ -293,7 +293,7 @@ it('Social tells a suspended account what still works and how to ask for review'
   social.gate = 'suspended';
   await open('/social');
   expect(screen.getByTestId('social-suspended')).toHaveTextContent(/paused on your account/);
-  expect(screen.getByTestId('social-suspended')).toHaveTextContent(/hello@paume.app/);
+  expect(screen.getByTestId('social-suspended')).toHaveTextContent(/hello@playpaume.com/);
   expect(screen.queryByTestId('social-feed')).toBeNull();
 });
 
