@@ -1,6 +1,6 @@
 # UI build on the chosen direction
 
-Status: v1 2026-12-15. Founder picked direction A Chalk in light mode with D Night session as dark mode. Mockups: [Paume design directions](https://claude.ai/artifact/7ErBmQJ54xRvcd5eF3DRtT). Owner: design-lead (look), mobile-engineer (build).
+Status: v1 2026-12-15. Founder picked direction A Chalk in light mode with D Night session as dark mode. Update 2026-12-15 (founder decision): the app always opens light; Dark is no longer automatic but one of four themes the player picks in settings (Clay default, Grass, Hard court, Dark). See `docs/decisions.md`. Mockups: [Paume design directions](https://claude.ai/artifact/7ErBmQJ54xRvcd5eF3DRtT). Owner: design-lead (look), mobile-engineer (build).
 
 ## 1. Goal
 
@@ -36,7 +36,9 @@ Extend `constants/theme.ts`, keep the contrast tests in `lib/__tests__/theme.tes
 | radius | 10 | 14 |
 | display font | EB Garamond 500 | EB Garamond 500 (dark keeps the brand serif; Schibsted Grotesk only if the founder picks D alone) |
 
-Surface colors stay as markers only (clay, green clay, grass, hard, carpet), with brighter dark-mode variants from the mockup.
+Themes in settings: Clay uses the Light column; Grass and Hard court use the Light column with accent #36622F (6.43:1 on background) and #2F5D8A (6.21:1); Dark uses the Dark column. The phone's appearance setting is ignored.
+
+Surface colors stay as markers (clay, green clay, grass, hard, carpet), with brighter dark-mode variants from the mockup. The Grass and Hard court themes are the one place a surface hue becomes the accent.
 
 ## 4. Shared components (no new native dependencies)
 
@@ -76,7 +78,7 @@ Backend tasks already in the PRD (ratings migration, ranking tables, busyness re
 
 ## 6. Acceptance
 
-1. Every screen matches the mockup within the platform's native controls, in light and dark.
+1. Every screen matches the mockup within the platform's native controls, in each of the four themes.
 2. Text contrast tests pass for every new token pair.
 3. Scores always show "from N players" and recency; no score below the minimum count.
 4. No court, coordinate, or rating content in analytics events beyond the existing allowlist.

@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { EBGaramond_400Regular } from '@expo-google-fonts/eb-garamond/400Regular';
 import { EBGaramond_400Regular_Italic } from '@expo-google-fonts/eb-garamond/400Regular_Italic';
 import { EBGaramond_500Medium } from '@expo-google-fonts/eb-garamond/500Medium';
@@ -7,13 +7,17 @@ import { HankenGrotesk_500Medium } from '@expo-google-fonts/hanken-grotesk/500Me
 import { HankenGrotesk_600SemiBold } from '@expo-google-fonts/hanken-grotesk/600SemiBold';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { PostHogProvider } from 'posthog-react-native';
-import { useEffect, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Appearance, Platform } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
 import { getAnalytics, POSTHOG_AUTOCAPTURE } from '@/lib/analytics';
 import { useScreenTracking } from '@/lib/analytics/use-screen-tracking';
+import { loadThemePreference } from '@/lib/theme/preference';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,7 +34,18 @@ function Analytics({ children }: { children: ReactNode }) {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  const colors = useTheme();
+  const [themeLoaded, setThemeLoaded] = useState(false);
+  useEffect(() => {
+    loadThemePreference().finally(() => setThemeLoaded(true));
+  }, []);
+  useEffect(() => {
+    // The app ships light (app.json userInterfaceStyle). On iPhone, the Dark theme turns the
+    // window dark too, so the native tab bar, alerts and keyboard match. Android is left
+    // alone: changing its night mode recreates the activity; its tab bar takes our colors.
+    if (Platform.OS === 'ios') Appearance.setColorScheme(colorScheme);
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
+  }, [colorScheme, colors.background]);
   const [fontsLoaded, fontError] = useFonts({
     EBGaramond_400Regular,
     EBGaramond_400Regular_Italic,
@@ -39,15 +54,28 @@ export default function RootLayout() {
     HankenGrotesk_500Medium,
     HankenGrotesk_600SemiBold,
   });
-  const ready = fontsLoaded || fontError != null;
+  const ready = (fontsLoaded || fontError != null) && themeLoaded;
   useEffect(() => {
     // On a font error, fall back to system fonts rather than block launch.
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
   if (!ready) return null;
+  const base = colorScheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navigationTheme: Theme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.accent,
+      background: colors.background,
+      card: colors.background,
+      text: colors.text,
+      border: colors.rule,
+    },
+  };
   return (
     <Analytics>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         {/* Root stack: the five tabs, plus screens pushed above them. */}
         <Stack
           screenOptions={{
