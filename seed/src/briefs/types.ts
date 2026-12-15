@@ -21,6 +21,9 @@ export type CourtForBrief = {
   name: string;
   borough: string | null;
   address: string | null;
+  /** The court's own pin, to tell apart courts with generic names. Never a player's location. */
+  latitude: number | null;
+  longitude: number | null;
   operator: string | null;
   access: string;
   status: string;

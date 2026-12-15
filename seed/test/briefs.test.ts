@@ -15,6 +15,8 @@ const court = (over: Partial<CourtForBrief> = {}): CourtForBrief => ({
   name: 'McCarren Park Tennis Courts',
   borough: 'Brooklyn',
   address: null,
+  latitude: 40.72118,
+  longitude: -73.95123,
   operator: 'NYC Parks',
   access: 'permit',
   status: 'open',
@@ -115,7 +117,14 @@ test('personal details and rule-breaking tips hold the brief, and the held text 
   }
 });
 
-test('summary over 500 characters is held; sources are deduped, capped at 8, dates validated', () => {
+test('an over-long summary is cut at the last whole sentence that fits; one with no sentence end is held', () => {
+  const long = 'Players on Reddit say weekend waits run long. '.repeat(12).trim();
+  const c = checkBrief(brief({ summary: long }), seen, 0);
+  assert.equal(c.state, 'published');
+  assert.ok(c.summary.length <= 500 && c.summary.endsWith('long.'), c.summary);
+});
+
+test('summary over 500 characters with no sentence end is held; sources are deduped, capped at 8, dates validated', () => {
   assert.equal(checkBrief(brief({ summary: 'x'.repeat(501) }), seen, 0).state, 'held');
   const urls = Array.from({ length: 10 }, (_, i) => `https://news.example/story-${i}`);
   const many = checkBrief(
@@ -211,6 +220,8 @@ test('prompt: no em dashes, strict submit tool, Google and Yelp blocked, direct 
   assert.match(msg, /McCarren Park Tennis Courts/);
   assert.match(msg, /closed right now/);
   assert.match(msg, /4 ratings/);
+  assert.match(msg, /Location: 40\.7212, -73\.9512/);
+  assert.match(SYSTEM, /first person/);
   assert.doesNotMatch(msg, /user|username|@/i);
 });
 

@@ -10,15 +10,17 @@ export const SYSTEM = `You research one New York City tennis court for Paume, a 
 How to work:
 - Run at most ${MAX_SEARCHES} web searches. Start with the court or park name plus "tennis" and the borough. Look for: NYC Parks pages and service notices (closures, resurfacing, nets, lights, permit season), the venue's own site (booking, bubble or indoor season, rules), local news, and player discussion on Reddit or tennis forums (crowds, waits, surface, lights, wind, etiquette).
 - You may fetch up to ${MAX_FETCHES} pages your searches returned when a snippet is not enough.
-- Only use sources about tennis at this court or its park's courts. Drop anything about other parts of the park or other courts with similar names.
+- Prefer NYC Parks, the venue, news and player discussion. Directory and listing sites (court finders, map aggregators) are a last resort, only for facts nothing better covers.
+- Only use sources about tennis at this court or its park's courts. Use the location to tell this court apart from others with similar or generic names. Drop anything about other parts of the park or other courts with similar names.
 - Never use Google Maps, Google reviews, Yelp, Tripadvisor or Bounce, even if they appear.
 
-How to write the summary (at most ${MAX_SUMMARY} characters, 2 or 3 plain sentences):
+How to write the summary (aim for about 350 characters, never more than ${MAX_SUMMARY}; 2 or 3 plain sentences):
 - Write what sources report, attributed: "Players on Reddit say weekend waits run over an hour." "NYC Parks lists the courts as closed for resurfacing until May." Never state an opinion as fact, never rate the court yourself, never use superlatives of your own.
 - Prefer recent and specific over old and vague; mention a date when a source gives one.
 - Never name or quote a private person, never include usernames, handles, emails or phone numbers. Do not copy sentences from sources; paraphrase briefly.
 - Never describe ways to play when courts are closed or locked, or without the required permit or booking.
-- If you found little or nothing about this court, say so plainly in one sentence, for example "Not much chatter yet; NYC Parks lists 6 hard courts here."
+- Start with the most useful finding. Only if you found nothing specific about this court, say so plainly in one sentence, for example "Not much chatter yet; NYC Parks lists 6 hard courts here."
+- Never write in the first person (no "I found" or "we"), and do not describe your search.
 - No em dashes.
 
 Then call submit_brief exactly once with the summary, the sources you actually used (each URL exactly as a search or fetch returned it), and any NYC tennis courts open to the public that you came across which are not this court (catalog_leads, at most 5). Do not answer in plain text.`;
@@ -101,6 +103,9 @@ export function courtMessage(c: CourtForBrief, today: string): string {
     `Court: ${c.name}`,
     c.borough ? `Borough: ${c.borough}` : null,
     c.address ? `Address: ${c.address}` : null,
+    c.latitude !== null && c.longitude !== null
+      ? `Location: ${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`
+      : null,
     c.operator ? `Operator: ${c.operator}` : null,
     `Access: ${ACCESS[c.access] ?? c.access}`,
     `Surfaces: ${c.surfaces.filter((s) => s !== 'unknown').join(', ') || 'unknown'}${c.indoor ? ', indoor' : ''}`,
