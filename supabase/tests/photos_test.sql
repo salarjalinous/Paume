@@ -2,8 +2,12 @@
 -- sees a photo exactly when they see its check-in; court-photos objects follow the same
 -- rule; the gallery is anonymous and takes only eligible, approved, released photos;
 -- sensitive reports hide at once; only eligible adults start photos; clients never
--- write photo tables. Storage is the stand-in from scripts/test-db.sh: an upload is an
--- insert and a signed URL a select on storage.objects under the caller's role.
+-- write photo tables. Friends read only copies written in the 00:00 to 03:00 New York
+-- window on or after the release, and the gallery only copies written in the monthly
+-- batch (section 17, S3). Deleting an account keeps held, reported and removed photos as
+-- evidence and deletes the rest (S2, acceptance 9). Storage is the stand-in from
+-- scripts/test-db.sh: an upload is an insert and a signed URL a select on storage.objects
+-- under the caller's role; object timestamps are set by hand to play the photo-sweeper.
 \set ON_ERROR_STOP on
 begin;
 
@@ -117,10 +121,86 @@ do $$ begin
   exception when check_violation then null; end;
 end $$;
 
+-- S3: friends copies, written by the photo-sweeper ---------------------------------
+
+-- W is yesterday 01:00 New York, inside a copy window and always in the past.
+create temp table clock as
+  select ((date_trunc('day', now() at time zone 'America/New_York') - interval '23 hours') at time zone 'America/New_York') as w;
+
+-- Plays the sweeper's upload: a fresh object with the given timestamps.
+create function pg_temp.put(p_bucket text, p_name text, p_created timestamptz,
+  p_updated timestamptz default null, p_last_modified timestamptz default null) returns void
+language sql as $$
+  delete from storage.objects where bucket_id = p_bucket and name = p_name;
+  insert into storage.objects (bucket_id, name, created_at, updated_at, metadata)
+    values (p_bucket, p_name, p_created, coalesce(p_updated, p_created),
+            case when p_last_modified is null then null else jsonb_build_object('lastModified', p_last_modified) end);
+$$;
+
+create function pg_temp.mark_refused(p_photo uuid, p_code text) returns void language plpgsql as $$
+begin
+  perform public.mark_photo_released(p_photo);
+  raise exception 'mark_photo_released % accepted, wanted %', p_photo, p_code;
+exception when others then
+  if sqlerrm <> p_code then raise exception 'mark_photo_released %: expected %, got %', p_photo, p_code, sqlerrm; end if;
+end;
+$$;
+
+do $$
+declare w timestamptz := (select clock.w from clock); p record;
+begin
+  assert public.friends_copy_window(w) and not public.friends_copy_window(w + interval '3 hours'), 'copy window';
+  -- Due at W: ready, shared, verified, released, nothing removed. Not the photo before
+  -- release (2), unshared (b1), pending (6), removed check-in (7), held (8), removed (10).
+  assert (select array_agg(photo_id order by photo_id) from public.photo_releases_due_at(w, 100)) = array[
+    'a7300000-0000-0000-0000-000000000001', 'a7300000-0000-0000-0000-000000000003', 'a7300000-0000-0000-0000-000000000004',
+    'a7300000-0000-0000-0000-000000000005', 'a7300000-0000-0000-0000-000000000009', 'a7300000-0000-0000-0000-000000000011',
+    'a7300000-0000-0000-0000-000000000012', 'a7300000-0000-0000-0000-000000000013']::uuid[], 'friends copies due at W';
+  assert not exists (select 1 from public.photo_releases_due_at(w + interval '11 hours', 100)), 'friends copies due outside the window';
+  assert (select coalesce(array_agg(photo_id order by photo_id), '{}') from public.photo_releases_due(500))
+       = (select coalesce(array_agg(photo_id order by photo_id), '{}') from public.photo_releases_due_at(now(), 500)), 'due list is not now';
+  assert (select copy_full from public.photo_releases_due_at(w, 100) where photo_id = 'a7300000-0000-0000-0000-000000000001')
+    = 'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000001-friends-full.jpg', 'copy path format';
+
+  -- The database refuses a copy that is missing, written before the release, outside
+  -- the window, overwritten later, or carrying a later Last-Modified.
+  perform pg_temp.mark_refused('a7300000-0000-0000-0000-000000000013', 'copy_missing');
+  select * into p from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000012';
+  perform pg_temp.put('court-photos', p.friends_full_path, w - interval '11 days');
+  perform pg_temp.put('court-photos', p.friends_thumb_path, w - interval '11 days');
+  perform pg_temp.mark_refused(p.id, 'copy_before_release');
+  select * into p from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000011';
+  perform pg_temp.put('court-photos', p.friends_full_path, w);
+  perform pg_temp.put('court-photos', p.friends_thumb_path, w + interval '5 hours');
+  perform pg_temp.mark_refused(p.id, 'copy_outside_window');
+  perform pg_temp.put('court-photos', p.friends_thumb_path, w, w + interval '5 hours');
+  perform pg_temp.mark_refused(p.id, 'copy_outside_window');
+  perform pg_temp.put('court-photos', p.friends_thumb_path, w, w, w + interval '14 hours');
+  perform pg_temp.mark_refused(p.id, 'copy_outside_window');
+  assert (select count(*) from public.checkin_photos where released_at is not null) = 0, 'a refused copy was marked';
+
+  -- No copy is released before the release time, even if one was written early.
+  perform pg_temp.put('court-photos', 'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000002-friends-full.jpg', w);
+  perform pg_temp.put('court-photos', 'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000002-friends-thumb.jpg', w);
+  assert not public.mark_photo_released('a7300000-0000-0000-0000-000000000002'), 'copy released before the release time';
+
+  -- The sweeper's run at W.
+  for p in select * from public.photo_releases_due_at(w, 100) loop
+    perform pg_temp.put('court-photos', p.copy_full, w + interval '7 minutes');
+    perform pg_temp.put('court-photos', p.copy_thumb, w + interval '7 minutes');
+    assert public.mark_photo_released(p.photo_id), format('copy of %s not released', p.photo_id);
+  end loop;
+  assert public.mark_photo_released('a7300000-0000-0000-0000-000000000001'), 'marking twice is not idempotent';
+  assert not exists (select 1 from public.photo_releases_due_at(w, 100)), 'released photos still due';
+  assert (select released_at is null from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000002'), 'photo 2 released';
+end $$;
+
 -- Acceptance 2 and 3 over every fixture ------------------------------------------
 
 create temp table photo_fx as
-  select id, checkin_id, state, share_friends, full_path, thumb_path from public.checkin_photos
+  select id, checkin_id, state, share_friends, full_path, thumb_path, friends_full_path, friends_thumb_path,
+    released_at is not null as released
+  from public.checkin_photos
   where user_id = 'a7000000-0000-0000-0000-000000000001';
 create temp table seen (viewer text, what text, id uuid, name text);
 grant select on photo_fx to authenticated, anon;
@@ -153,9 +233,10 @@ do $$
 declare v text; want uuid[]; got uuid[]; want_obj text[]; got_obj text[];
 begin
   foreach v in array array['fred', 'gus', 'sam', 'bea', 'pat', 'dee'] loop
-    -- A friend sees a photo if and only if they see its check-in and the photo is ready and shared.
+    -- A friend sees a photo if and only if they see its check-in and the photo is ready,
+    -- shared and released.
     select coalesce(array_agg(p.id order by p.id), '{}') into want from photo_fx p
-      where p.state = 'ready' and p.share_friends
+      where p.state = 'ready' and p.share_friends and p.released
         and p.checkin_id in (select s.id from seen s where s.viewer = v and s.what = 'activity');
     select coalesce(array_agg(s.id order by s.id), '{}') into got from seen s where s.viewer = v and s.what = 'photo';
     assert got = want, format('%s photos: got %s want %s', v, got, want);
@@ -164,12 +245,19 @@ begin
       where s.viewer = v and s.what = 'photo'
         and p.checkin_id not in (select a.id from seen a where a.viewer = v and a.what = 'activity')
     ), format('%s sees a photo whose check-in is hidden', v);
-    -- Storage objects follow the same rule, except for the moderator.
+    -- Storage objects follow the same rule, through the released copies only. The
+    -- moderator reads every original and every released copy.
     if v = 'dee' then
-      select array_agg(n order by n) into want_obj from (select full_path n from photo_fx union all select thumb_path from photo_fx) x;
+      select array_agg(n order by n) into want_obj from (
+        select full_path n from photo_fx union all select thumb_path from photo_fx
+        union all select friends_full_path from photo_fx where released
+        union all select friends_thumb_path from photo_fx where released) x;
     else
       select coalesce(array_agg(n order by n), '{}') into want_obj from (
-        select full_path n from photo_fx where id = any (want) union all select thumb_path from photo_fx where id = any (want)) x;
+        select friends_full_path n from photo_fx where id = any (want)
+        union all select friends_thumb_path from photo_fx where id = any (want)) x;
+      assert not exists (select 1 from seen s join photo_fx p on s.name in (p.full_path, p.thumb_path)
+                         where s.viewer = v and s.what = 'object'), format('%s reads an original', v);
     end if;
     select coalesce(array_agg(s.name order by s.name), '{}') into got_obj from seen s where s.viewer = v and s.what = 'object';
     assert got_obj = want_obj, format('%s objects: got %s want %s', v, got_obj, want_obj);
@@ -194,10 +282,39 @@ begin
   assert not exists (select 1 from seen where viewer in ('sam', 'bea', 'pat') and what in ('photo', 'object')),
     'stranger, blocked friend or pending follower sees a photo';
   assert not exists (select 1 from seen where viewer = 'anon'), 'signed-out client reads court-photos';
-  assert (select count(*) from seen where viewer = 'olga' and what = 'object') = 2 * (select count(*) from photo_fx where state <> 'removed'),
+  assert (select count(*) from seen where viewer = 'olga' and what = 'object')
+       = 2 * (select count(*) from photo_fx where state <> 'removed') + 2 * (select count(*) from photo_fx where released),
     'owner cannot read her own photos, or reads a removed one';
+  -- The early copy of photo 2 exists, yet nobody but the service role can read it.
+  assert not exists (select 1 from seen where name like '%a7300000-0000-0000-0000-000000000002-friends%'),
+    'a copy written before the release is readable';
   assert not exists (select 1 from seen where viewer = 'olga' and what = 'photo'), 'friends_photos returned own photos';
 end $$;
+
+-- A friend who sees photo 1 reads its copy, never the original, and nothing at all while
+-- the copy is not yet released.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "a7000000-0000-0000-0000-000000000002"}';
+do $$ begin
+  assert (select count(*) from storage.objects where name like '%a7300000-0000-0000-0000-000000000001-friends-%') = 2,
+    'friend cannot read the released copy';
+  assert (select count(*) from storage.objects where name in (
+    'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000001-full.jpg',
+    'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000001-thumb.jpg')) = 0, 'friend reads the original';
+  assert (select full_path from public.friends_photos(array['a7200000-0000-0000-0000-000000000001'::uuid]) where kind = 'court')
+    = 'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000001-friends-full.jpg', 'friends_photos returns the original';
+end $$;
+reset role;
+update public.checkin_photos set released_at = null where id = 'a7300000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.friends_photos(array['a7200000-0000-0000-0000-000000000001'::uuid]) where kind = 'court'),
+    'photo listed before its copy is released';
+  assert (select count(*) from storage.objects where name like '%a7300000-0000-0000-0000-000000000001%') = 0,
+    'copy readable before it is released';
+end $$;
+reset role;
+update public.checkin_photos set released_at = now() where id = 'a7300000-0000-0000-0000-000000000001';
 
 -- Acceptance 6 and 7: the gallery ------------------------------------------------
 
@@ -235,8 +352,87 @@ insert into public.court_gallery (photo_id, approved_by, release_at, width, heig
   ('a7300000-0000-0000-0000-000000000001', 'a7000000-0000-0000-0000-00000000000a', null, 1600, 1200),
   ('a7300000-0000-0000-0000-000000000004', 'a7000000-0000-0000-0000-00000000000a', null, 1600, 1200),
   ('a7300000-0000-0000-0000-000000000002', 'a7000000-0000-0000-0000-00000000000a', now() - interval '1 day', 1600, 1200);
-insert into storage.objects (bucket_id, name)
-  select 'court-gallery', full_path from public.court_gallery union all select 'court-gallery', thumb_path from public.court_gallery;
+-- Photo 14 at Fresh2 was played on the 1st of last month, so its release (the 3rd) comes
+-- before the 8th of its own month: only the month rule can refuse a copy written then.
+insert into public.checkins (id, user_id, court_id, checked_in_at, played_on, status, score)
+select 'a7200000-0000-0000-0000-000000000014', 'a7000000-0000-0000-0000-000000000001', 'a7100000-0000-0000-0000-000000000007',
+  t, (t at time zone 'America/New_York')::date, 'verified', 0.9
+from (select ((date_trunc('month', now() at time zone 'America/New_York') - interval '1 month' + interval '10 hours')
+              at time zone 'America/New_York') as t) x;
+insert into public.checkin_photos (id, user_id, checkin_id, kind, source, state, gallery_opt_in, screen, screened_at)
+  values ('a7300000-0000-0000-0000-000000000014', 'a7000000-0000-0000-0000-000000000001', 'a7200000-0000-0000-0000-000000000014',
+          'court', 'camera', 'ready', true, '{"face_count": 0}', now());
+update public.checkin_photos p set created_at = k.checked_in_at + interval '1 hour'
+  from public.checkins k where k.id = p.checkin_id and p.id = 'a7300000-0000-0000-0000-000000000014';
+insert into public.court_gallery (photo_id, approved_by, width, height)
+  values ('a7300000-0000-0000-0000-000000000014', 'a7000000-0000-0000-0000-00000000000a', 1600, 1200);
+
+-- S3: gallery copies come only from the monthly batch (the 8th, New York). Nothing shows
+-- before the batch copy is checked.
+set local role anon;
+set local request.jwt.claims = '{}';
+do $$ begin
+  assert (select count(*) from public.court_gallery('a7100000-0000-0000-0000-000000000001')) = 0, 'gallery shown before its batch copy';
+end $$;
+reset role;
+
+create function pg_temp.batch_of(p_month date) returns timestamptz language sql as $$
+  select ((p_month + interval '1 month' + interval '7 days' + interval '12 hours')::timestamp) at time zone 'America/New_York'
+$$;
+create function pg_temp.gallery_mark_refused(p_gallery uuid, p_code text) returns void language plpgsql as $$
+begin
+  perform public.mark_gallery_copied(p_gallery);
+  raise exception 'mark_gallery_copied % accepted, wanted %', p_gallery, p_code;
+exception when others then
+  if sqlerrm <> p_code then raise exception 'mark_gallery_copied %: expected %, got %', p_gallery, p_code, sqlerrm; end if;
+end;
+$$;
+
+do $$
+declare g1 public.court_gallery; g2 public.court_gallery; g4 public.court_gallery; g14 public.court_gallery; b timestamptz; r record;
+begin
+  select * into g1 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000001';
+  select * into g2 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000002';
+  select * into g4 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000004';
+  select * into g14 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000014';
+  b := pg_temp.batch_of(g1.month);
+  assert public.gallery_batch_window(b) and not public.gallery_batch_window(b + interval '1 day'), 'batch window';
+  -- Due on the batch day after the photo's month; not the day after, not in its own month.
+  assert (select array_agg(gallery_id) from public.gallery_copies_due_at(b, 100)) @> array[g1.id, g4.id], 'gallery copies due at the batch';
+  assert not exists (select 1 from public.gallery_copies_due_at(b + interval '1 day', 100)), 'gallery copies due off the batch day';
+  assert not exists (select 1 from public.gallery_copies_due_at(pg_temp.batch_of(g14.month) - interval '1 month', 100)
+                     where gallery_id = g14.id), 'gallery copy due in its own month';
+  assert exists (select 1 from public.gallery_copies_due_at(pg_temp.batch_of(g14.month), 100) where gallery_id = g14.id),
+    'gallery copy not due at its batch';
+  assert (select source_full from public.gallery_copies_due_at(b, 100) where gallery_id = g1.id)
+    = 'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000001-full.jpg', 'gallery copy source';
+  assert (select coalesce(array_agg(gallery_id order by gallery_id), '{}') from public.gallery_copies_due(500))
+       = (select coalesce(array_agg(gallery_id order by gallery_id), '{}') from public.gallery_copies_due_at(now(), 500)), 'gallery due list is not now';
+
+  -- The database refuses gallery copies that are missing, off the batch day, or written in
+  -- the photo's own month.
+  perform pg_temp.gallery_mark_refused(g1.id, 'copy_missing');
+  perform pg_temp.put('court-gallery', g1.full_path, b + interval '1 day');
+  perform pg_temp.put('court-gallery', g1.thumb_path, b + interval '1 day');
+  perform pg_temp.gallery_mark_refused(g1.id, 'copy_outside_batch');
+  perform pg_temp.put('court-gallery', g1.thumb_path, b, b, b + interval '1 day');
+  perform pg_temp.gallery_mark_refused(g1.id, 'copy_outside_batch');
+  perform pg_temp.put('court-gallery', g14.full_path, pg_temp.batch_of(g14.month) - interval '1 month');
+  perform pg_temp.put('court-gallery', g14.thumb_path, pg_temp.batch_of(g14.month) - interval '1 month');
+  perform pg_temp.gallery_mark_refused(g14.id, 'copy_outside_batch');
+  assert not exists (select 1 from public.court_gallery where copied_at is not null), 'a refused gallery copy was marked';
+
+  -- The sweeper's batch runs. Photo 2 is not released yet, so it is not marked.
+  foreach r in array array[g1, g2, g4] loop
+    perform pg_temp.put('court-gallery', r.full_path, b + interval '3 minutes');
+    perform pg_temp.put('court-gallery', r.thumb_path, b + interval '3 minutes');
+  end loop;
+  perform pg_temp.put('court-gallery', g14.full_path, pg_temp.batch_of(g14.month));
+  perform pg_temp.put('court-gallery', g14.thumb_path, pg_temp.batch_of(g14.month));
+  assert public.mark_gallery_copied(g1.id) and public.mark_gallery_copied(g4.id) and public.mark_gallery_copied(g14.id),
+    'batch copies not marked';
+  assert not public.mark_gallery_copied(g2.id), 'unreleased gallery entry marked';
+end $$;
 
 do $$ begin
   assert (select release_at > now() + interval '20 hours' from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000002'),
@@ -417,6 +613,10 @@ begin
   perform pg_temp.upload_refused('court-photos', 'a7000000-0000-0000-0000-000000000002/' || split_part(court_full, '/', 2));
   perform pg_temp.upload_refused('court-gallery', 'a7100000-0000-0000-0000-000000000006/' || split_part(court_full, '/', 2));
   perform pg_temp.upload_refused('court-photos', (select full_path from up where checkin_id = 'a7200000-0000-0000-0000-0000000000a4'));  -- 20 min old
+  -- A client never writes a friends copy, even of its own uploading photo: an early copy
+  -- would carry the hour in its timestamps.
+  perform pg_temp.upload_refused('court-photos', replace(court_full, '-full.jpg', '-friends-full.jpg'));
+  perform pg_temp.upload_refused('court-photos', replace(court_thumb, '-thumb.jpg', '-friends-thumb.jpg'));
   -- A ready photo is closed for uploads.
   perform pg_temp.upload_refused('court-photos', 'a7000000-0000-0000-0000-000000000001/a7300000-0000-0000-0000-000000000001-full.jpg');
   update storage.objects set name = name || 'x' where name = court_full;
@@ -508,9 +708,13 @@ do $$ begin
   assert not exists (select 1 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000001'), 'gallery row survived removal';
   assert (select count(*) from public.storage_sweep where bucket_id = 'court-gallery' and name like 'a7100000-0000-0000-0000-000000000001/%') = 4,
     'gallery files not queued after removal';
-  -- Moderation keeps the original files until a person decides.
-  assert not exists (select 1 from public.storage_sweep where name like '%a7300000-0000-0000-0000-000000000001%'),
-    'removed original queued for deletion';
+  -- Moderation keeps the original files until a person decides; the friends copies go.
+  assert not exists (select 1 from public.storage_sweep s join public.checkin_photos p on s.name in (p.full_path, p.thumb_path)
+                     where p.id = 'a7300000-0000-0000-0000-000000000001'), 'removed original queued for deletion';
+  assert (select count(*) from public.storage_sweep s join public.checkin_photos p on s.name in (p.friends_full_path, p.friends_thumb_path)
+          where p.id = 'a7300000-0000-0000-0000-000000000001') = 2, 'friends copies of a removed photo not queued';
+  assert (select released_at is null from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000001'),
+    'removed photo still released';
 end $$;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "a7000000-0000-0000-0000-000000000002"}';
@@ -576,10 +780,10 @@ do $$ begin
   assert (select review.status from public.review_queue review where review.photo_id = 'a7300000-0000-0000-0000-000000000005') = 'dismissed',
     'gallery review item not withdrawn';
   assert not exists (select 1 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000004'), 'gallery row survived opt-out';
-  assert (select count(*) from public.storage_sweep where bucket_id = 'court-photos' and name like '%a7300000-0000-0000-0000-000000000011%') = 2,
-    'deleted photo files not queued';
-  assert not exists (select 1 from public.storage_sweep where name like '%a7300000-0000-0000-0000-000000000009%'),
-    'files of a photo under review queued for deletion';
+  assert (select count(*) from public.storage_sweep where bucket_id = 'court-photos' and name like '%a7300000-0000-0000-0000-000000000011%') = 4,
+    'deleted photo files (originals and copies) not queued';
+  assert not exists (select 1 from public.storage_sweep s join public.checkin_photos p on s.name in (p.full_path, p.thumb_path)
+                     where p.id = 'a7300000-0000-0000-0000-000000000009'), 'files of a photo under review queued for deletion';
   assert (select state from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000009') = 'removed', 'held photo not deleted for the owner';
 end $$;
 
@@ -621,6 +825,120 @@ do $$ begin
     'court-photos bucket settings';
   assert (select not public and file_size_limit = 1048576 and allowed_mime_types = array['image/jpeg'] from storage.buckets where id = 'court-gallery'),
     'court-gallery bucket settings';
+end $$;
+
+-- S2: account deletion keeps evidence (acceptance 9) ----------------------------------
+
+-- Before olga deletes her account: 1 and 13 were removed by moderation, 8 is held by
+-- screening, 9 she deleted herself while a privacy report was open, 12 is held by two
+-- reports. Everything else of hers goes. A delete already queued for photo 8's
+-- originals (as a stale sweep could leave) must be withdrawn by the hold.
+create temp table olga_photos as
+  select id, full_path, thumb_path, friends_full_path, friends_thumb_path
+  from public.checkin_photos where user_id = 'a7000000-0000-0000-0000-000000000001';
+create temp table kept (id uuid primary key);
+insert into kept values ('a7300000-0000-0000-0000-000000000001'), ('a7300000-0000-0000-0000-000000000008'),
+  ('a7300000-0000-0000-0000-000000000009'), ('a7300000-0000-0000-0000-000000000012'), ('a7300000-0000-0000-0000-000000000013');
+insert into public.storage_sweep (bucket_id, name)
+  select 'court-photos', unnest(array[full_path, thumb_path]) from olga_photos where id = 'a7300000-0000-0000-0000-000000000008';
+grant select on olga_photos, kept to authenticated;
+
+do $$ begin
+  assert (select array_agg(x order by x) from public.account_evidence_paths('a7000000-0000-0000-0000-000000000001') x)
+       = (select array_agg(n order by n) from (select full_path n from olga_photos join kept using (id)
+                                               union all select thumb_path from olga_photos join kept using (id)) y),
+    'evidence paths before deletion';
+end $$;
+
+delete from auth.users where id = 'a7000000-0000-0000-0000-000000000001';
+
+do $$ begin
+  assert not exists (select 1 from public.checkin_photos where user_id = 'a7000000-0000-0000-0000-000000000001'), 'photo rows survived';
+  assert (select array_agg(photo_id order by photo_id) from public.photo_evidence) = (select array_agg(id order by id) from kept),
+    format('evidence rows: %s', (select array_agg(photo_id order by photo_id) from public.photo_evidence));
+  assert (select hold_reasons from public.photo_evidence where photo_id = 'a7300000-0000-0000-0000-000000000008') = array['held'],
+    'held reason';
+  assert (select hold_reasons @> array['reported', 'review'] from public.photo_evidence where photo_id = 'a7300000-0000-0000-0000-000000000009'),
+    'reported reason';
+  assert (select hold_reasons @> array['removed'] and state_at_hold = 'removed' and removed_reason = 'moderation'
+          from public.photo_evidence where photo_id = 'a7300000-0000-0000-0000-000000000013'), 'removed reason';
+  assert (select former_user_id = 'a7000000-0000-0000-0000-000000000001' and court_id = 'a7100000-0000-0000-0000-000000000001'
+            and keep_until between now() + interval '89 days' and now() + interval '91 days' and screen ? 'face_count'
+          from public.photo_evidence where photo_id = 'a7300000-0000-0000-0000-000000000012'), 'evidence row contents';
+  -- No username, no tie to the account.
+  assert not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'photo_evidence' and column_name in ('username', 'user_id')),
+    'evidence keeps a username or user_id column';
+  assert not exists (select 1 from pg_constraint where conrelid = 'public.photo_evidence'::regclass and confrelid = 'auth.users'::regclass),
+    'evidence references auth.users';
+  -- Evidence originals stay; every other file of hers is queued, and copies always are.
+  assert not exists (select 1 from public.storage_sweep s join olga_photos p on s.name in (p.full_path, p.thumb_path) join kept k on k.id = p.id),
+    'evidence originals queued for deletion';
+  assert (select count(*) from olga_photos p where p.id not in (select id from kept)
+            and (select count(*) from public.storage_sweep s where s.bucket_id = 'court-photos'
+                 and s.name in (p.full_path, p.thumb_path, p.friends_full_path, p.friends_thumb_path)) <> 4) = 0,
+    'a non-evidence file of the deleted account was not queued';
+  assert (select count(*) from public.storage_sweep s join olga_photos p on s.name in (p.friends_full_path, p.friends_thumb_path)
+          join kept k on k.id = p.id) = 10, 'friends copies of evidence photos not queued';
+  -- delete-account asks again after the user is gone and gets the same paths.
+  assert (select array_agg(x order by x) from public.account_evidence_paths('a7000000-0000-0000-0000-000000000001') x)
+       = (select array_agg(n order by n) from (select full_path n from olga_photos join kept using (id)
+                                               union all select thumb_path from olga_photos join kept using (id)) y),
+    'evidence paths after deletion';
+  -- Reports still point at the kept photo.
+  assert exists (select 1 from public.content_reports where target_kind = 'photo' and target_id = 'a7300000-0000-0000-0000-000000000009'
+                 and status = 'open' and target_user_id is null), 'report lost with the account';
+end $$;
+
+-- Only moderators read evidence: rows through mod_photo_evidence, files through the
+-- court-photos policy. Nobody else, not even a former friend.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "a7000000-0000-0000-0000-000000000002"}';
+do $$ begin
+  begin perform 1 from public.photo_evidence; raise exception 'client read photo_evidence'; exception when insufficient_privilege then null; end;
+  begin perform public.mod_photo_evidence(); raise exception 'non-moderator read evidence'; exception when insufficient_privilege then null; end;
+  begin perform public.mod_evidence_decide('a7300000-0000-0000-0000-000000000008', 'release'); raise exception 'non-moderator released evidence';
+  exception when insufficient_privilege then null; end;
+  assert (select count(*) from storage.objects where name like 'a7000000-0000-0000-0000-000000000001/%') = 0, 'friend reads evidence files';
+end $$;
+set local role anon;
+set local request.jwt.claims = '{}';
+do $$ begin
+  assert (select count(*) from storage.objects where bucket_id = 'court-photos') = 0, 'anon reads evidence files';
+end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "a7000000-0000-0000-0000-00000000000a"}';
+do $$ begin
+  assert (select array_agg(photo_id order by photo_id) from public.mod_photo_evidence()) = (select array_agg(id order by id) from kept),
+    'moderator evidence list';
+  assert (select open_reports from public.mod_photo_evidence() where photo_id = 'a7300000-0000-0000-0000-000000000012') = 3, 'open report count';
+  assert (select array_agg(name order by name) from storage.objects where name like 'a7000000-0000-0000-0000-000000000001/%')
+       = (select array_agg(n order by n) from (select full_path n from olga_photos join kept using (id)
+                                               union all select thumb_path from olga_photos join kept using (id)) y),
+    'moderator evidence files';
+  perform public.mod_evidence_decide('a7300000-0000-0000-0000-000000000001', 'legal_hold', 'CyberTipline report');
+  assert (select keep_until > now() + interval '364 days' and legal_hold_at is not null
+          from public.mod_photo_evidence() where photo_id = 'a7300000-0000-0000-0000-000000000001'), 'legal hold not a year';
+  begin perform public.mod_evidence_decide('a7300000-0000-0000-0000-000000000001', 'release'); raise exception 'legal hold released';
+  exception when insufficient_privilege then assert sqlerrm = 'legal_hold', sqlerrm; end;
+  perform public.mod_evidence_decide('a7300000-0000-0000-0000-000000000008', 'release', 'screening false positive');
+  assert not exists (select 1 from public.mod_photo_evidence() where photo_id = 'a7300000-0000-0000-0000-000000000008'), 'release kept the row';
+end $$;
+reset role;
+
+-- Retention: past keep_until the daily purge deletes the row and queues its files; a
+-- legal hold keeps its year.
+update public.photo_evidence set keep_until = now() - interval '1 second' where photo_id = 'a7300000-0000-0000-0000-000000000012';
+do $$ begin
+  assert public.purge_photo_evidence() = 1, 'purge count';
+  assert (select array_agg(photo_id order by photo_id) from public.photo_evidence) = array[
+    'a7300000-0000-0000-0000-000000000001', 'a7300000-0000-0000-0000-000000000009', 'a7300000-0000-0000-0000-000000000013']::uuid[],
+    'evidence after release and purge';
+  assert (select count(*) from public.storage_sweep s join olga_photos p on s.name in (p.full_path, p.thumb_path)
+          where p.id in ('a7300000-0000-0000-0000-000000000008', 'a7300000-0000-0000-0000-000000000012')) = 4,
+    'released or purged evidence files not queued';
+  assert (select array_agg(action order by action) from public.moderation_actions where action like 'evidence%')
+    = array['evidence_hold', 'evidence_release'], 'evidence decisions not audited';
 end $$;
 
 \echo 'photos_test: all assertions passed'

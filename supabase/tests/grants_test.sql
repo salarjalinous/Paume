@@ -23,9 +23,10 @@ begin
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('authenticated', p.oid, 'execute');
   -- can_view_photo_object and photo_upload_allowed are the court-photos storage policy checks.
+  -- mod_photo_evidence and mod_evidence_decide check for a moderator inside.
   assert got = 'accept_terms,block_user,can_view_photo_object,court_busyness,court_gallery,court_summary,courts_live,'
     'delete_photo,end_follow,find_user,friends_activity,friends_photos,gallery_object_visible,is_moderator,mod_act,'
-    'mod_reports,my_connections,my_photos,photo_upload_allowed,rate_court,report_busyness,report_content,report_user,'
+    'mod_evidence_decide,mod_photo_evidence,mod_reports,my_connections,my_photos,photo_upload_allowed,rate_court,report_busyness,report_content,report_user,'
     'request_follow,respond_follow,save_ranking,set_age_band,set_photo_sharing,start_photo,unblock_user,username_available',
     format('authenticated can call security definer functions: %s', got);
 
@@ -40,7 +41,7 @@ begin
   foreach t in array array['checkin_location', 'checkin_sessions', 'device_attest_keys', 'review_queue',
                            'moderators', 'moderation_removals', 'content_reports', 'moderation_actions',
                            'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
-                           'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep',
+                           'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence',
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
@@ -89,6 +90,21 @@ begin
     'clients can write photos';
   assert not has_column_privilege('authenticated', 'public.checkin_photos', 'screen', 'select'),
     'clients can read photo screening results';
+  -- Release times would date a photo; nobody but the service role reads them.
+  assert not has_column_privilege('authenticated', 'public.checkin_photos', 'released_at', 'select'),
+    'clients can read photo release times';
+  assert not has_column_privilege('anon', 'public.court_gallery', 'copied_at', 'select')
+    and not has_column_privilege('authenticated', 'public.court_gallery', 'copied_at', 'select'),
+    'clients can read gallery copy times';
+  -- photo-sweeper, delete-account and the purge run as the service role; the time-travel
+  -- variants of the due lists are for tests only.
+  foreach t in array array['photo_releases_due(integer)', 'mark_photo_released(uuid)', 'gallery_copies_due(integer)',
+                           'mark_gallery_copied(uuid)', 'account_evidence_paths(uuid)', 'purge_photo_evidence()'] loop
+    assert has_function_privilege('service_role', format('public.%s', t), 'execute'), format('service role cannot call %s', t);
+  end loop;
+  assert not has_function_privilege('service_role', 'public.photo_releases_due_at(timestamptz, integer)', 'execute')
+    and not has_function_privilege('service_role', 'public.gallery_copies_due_at(timestamptz, integer)', 'execute'),
+    'service role can ask for copies due at a chosen time';
 
   -- Busyness: no client role may call a busyness helper or the nightly job; anon gets
   -- court_busyness only (typical, never live), signed-in clients also report and read badges.

@@ -80,6 +80,8 @@ A small `app_flags (key text primary key, enabled boolean not null)` table, writ
 | `gallery_state` | text not null default 'none' check in ('none', 'queued', 'approved', 'rejected') | |
 | `created_at` | timestamptz not null default now() | Used for limits and windows; never shown to anyone |
 | `removed_at`, `removed_reason` | timestamptz, text | Set by moderation |
+| `friends_full_path`, `friends_thumb_path` | text not null unique | Friends copies in `court-photos`: `<user_id>/<id>-friends-full.jpg`, `-friends-thumb.jpg`. Added by `20261218000000_photo_evidence_release.sql` (S3) |
+| `released_at` | timestamptz | When `mark_photo_released` checked both friends copies; never shown to clients |
 
 RLS: owner can `select` their own rows (all columns except `screen`). No client `insert`, `update` or `delete`: writes go through the functions in section 5. Moderators read through `mod_reports` and a new `mod_photos`.
 
@@ -96,6 +98,7 @@ RLS: owner can `select` their own rows (all columns except `screen`). No client 
 | `width`, `height` | integer | |
 | `approved_by` | uuid references `moderators` | |
 | `approved_at` | timestamptz not null | |
+| `copied_at` | timestamptz | When `mark_gallery_copied` checked the monthly batch copies (S3); nothing shows before it |
 
 No client access to the table. Readable only through `court_gallery(p_court_id)`.
 
@@ -103,8 +106,10 @@ No client access to the table. Readable only through `court_gallery(p_court_id)`
 
 | Bucket | Public | Limits | Path | Read | Write |
 | --- | --- | --- | --- | --- | --- |
-| `court-photos` | no | 2 MB, `image/jpeg` only | `<user_id>/<photo_id>-full.jpg`, `<user_id>/<photo_id>-thumb.jpg` (flat, so the existing `delete-account` sweep of `<user_id>/` finds every file) | `select` policy: `public.can_view_photo_object(name)` = owner, moderator, or a viewer for whom the photo is visible (section 4.5) | `insert` policy: first folder is `auth.uid()` and `public.photo_upload_allowed(name)` (an `uploading` row of the caller's, under 15 minutes old, whose id matches the file name). No client `update` or `delete` |
-| `court-gallery` | no | 1 MB, `image/jpeg` | `<court_id>/<gallery_id>-full.jpg`, `-thumb.jpg` | `select` for anon and authenticated when `public.gallery_object_visible(name)` (approved, released, not removed, `gallery_enabled`) | Service role only |
+| `court-photos` | no | 2 MB, `image/jpeg` only | Originals `<user_id>/<photo_id>-full.jpg`, `-thumb.jpg`; friends copies `<user_id>/<photo_id>-friends-full.jpg`, `-friends-thumb.jpg` (flat, so the `delete-account` sweep of `<user_id>/` finds every file) | `select` policy: `public.can_view_photo_object(name)`. Originals: owner (unless removed) and moderators. Friends copies: once released, a viewer for whom the photo is visible (section 4.5). Evidence originals of deleted accounts (section 4.6): moderators only | `insert` policy: first folder is `auth.uid()` and `public.photo_upload_allowed(name)` (an `uploading` row of the caller's, under 15 minutes old, whose id matches the file name). No client `update` or `delete` |
+| `court-gallery` | no | 1 MB, `image/jpeg` | `<court_id>/<gallery_id>-full.jpg`, `-thumb.jpg` | `select` for anon and authenticated when `public.gallery_object_visible(name)` (approved, released, batch copy checked, not removed, `gallery_enabled`) | Service role only, in the monthly batch |
+
+**Files carry no hour (S3).** Hosted Storage shows `created_at`, `updated_at`, `last_accessed_at` and metadata through `list()`, and `Last-Modified` on download. So friends never read an original: photo-sweeper writes the friends copies only between 00:00 and 03:00 New York time on or after the check-in's friends release, and gallery copies only on the 8th of each month for earlier months. `mark_photo_released` and `mark_gallery_copied` read the objects' timestamps from `storage.objects` and refuse a copy written outside its window, before the release, or (gallery) in the photo's own month. A friend learns only a day they already see; a gallery viewer only the batch, never more than the month shown.
 
 Signed URLs last 1 hour. Private buckets with signed URLs, not a public bucket, so a takedown works within the hour instead of waiting on a CDN cache. Supabase image transformations are a Pro plan feature billed per image, so thumbnails are made on the device (section 6) and none are needed.
 
@@ -118,6 +123,20 @@ Sizes: full image 1600 px on the long edge, JPEG quality 0.8 (about 250 to 500 K
 
 A SQL test asserts, over every fixture, that a friend can see a photo only if they can see its check-in.
 
+### 4.6 `photo_evidence` (S2, founder approved 2026-12-15)
+
+When a `checkin_photos` row is deleted (in practice, by account deletion) while the photo is held, has an open report, has an open `photo_held` review item, or is in `moderation_removals`, a `before delete` trigger keeps it here, and its two original files stay in `court-photos`.
+
+| Column | Notes |
+| --- | --- |
+| `photo_id` uuid pk | The original id, so `content_reports` and `moderation_removals` still point at it |
+| `former_user_id` uuid | No foreign key and no username: only groups one account's items |
+| `court_id`, `played_on`, `kind`, `source`, `state_at_hold`, `hold_reasons` (held, reported, review, removed), `screen`, `uploaded_at`, `removed_at`, `removed_reason` | What a moderator or a CyberTipline report needs. No location, no check-in time |
+| `full_path`, `thumb_path` | The originals, left in place |
+| `held_at`, `keep_until` (default 90 days), `legal_hold_at`, `legal_hold_by` | Retention |
+
+Read by the service role, and by moderators through `mod_photo_evidence()` and the `court-photos` policy. No client table privilege. Retention: 90 days from the hold (the appeal window in section 9 item 6); `mod_evidence_decide(id, 'legal_hold')` keeps it at least 1 year from then (18 U.S.C. 2258A(h), 1 year since the REPORT Act of 2024) and cannot be released early; `mod_evidence_decide(id, 'release')` ends an ordinary hold at once. `purge_photo_evidence()` runs daily (pg_cron) and queues the files of expired rows. general-counsel confirms the periods.
+
 ## 5. API contract
 
 All SQL functions are `security definer`, `set search_path = ''`, signed-in only unless noted, and rate limited with `bump_rate`.
@@ -130,11 +149,13 @@ All SQL functions are `security definer`, `set search_path = ''`, signed-in only
 | `my_photos(p_checkin_ids uuid[])` | Owner | Own photos with state, kind, source, switches |
 | `set_photo_sharing(p_photo_id, p_share_friends boolean, p_gallery boolean)` | Owner | Can always turn either off; can turn gallery on only if still eligible. Turning gallery off after approval deletes the gallery row and files |
 | `delete_photo(p_photo_id)` | Owner | Marks `removed` with reason `owner`, deletes gallery row, enqueues files for the sweeper |
-| `friends_photos(p_checkin_ids uuid[])` | Friend | Returns `photo_id, checkin_id, kind, thumb_path, full_path, width, height` for photos where `photo_visible_to` holds. The app then calls `createSignedUrls`, which the storage policy checks again |
+| `friends_photos(p_checkin_ids uuid[])` | Friend | Returns `photo_id, checkin_id, kind, thumb_path, full_path, width, height` for photos where `photo_visible_to` holds and the friends copies are released; the paths are the copies. The app then calls `createSignedUrls`, which the storage policy checks again |
 | `court_gallery(p_court_id uuid, p_limit int default 30)` | anon and authenticated | `gallery_id, month, thumb_path, full_path, width, height`, newest month first. Nothing else |
 | `report_content('photo', p_photo_id, reason, details)` | Signed in | Existing function, extended. Gallery reports take the `gallery_id` and map it to the photo inside the function. Reasons `sexual`, `child_safety`, `privacy` hide the photo at once (`held`); any other reason hides it after 2 distinct reporters |
 | `mod_photos()`, `mod_photo_decide(p_photo_id, p_action)` | Moderators | Queue of `photo_held` and `photo_gallery` items with a signed URL; actions `approve_gallery`, `reject_gallery`, `release` (back to ready), `remove`, `remove_and_suspend` |
-| `photo-sweeper` | pg_cron every 10 minutes through pg_net | Deletes files of removed photos and gallery rows; processes `screening` rows stuck over 10 minutes; deletes `uploading` rows over 1 hour old with their files |
+| `photo-sweeper` | pg_cron every 10 minutes through pg_net | Writes friends copies (`photo_releases_due`, `mark_photo_released`) and monthly gallery copies (`gallery_copies_due`, `mark_gallery_copied`); deletes `storage_sweep` files, never an evidence path; processes `screening` rows stuck over 10 minutes; deletes `uploading` rows over 1 hour old with their files. Contract in section 16 and the header of `20261218000000_photo_evidence_release.sql` |
+| `mod_photo_evidence()`, `mod_evidence_decide(p_photo_id, p_action, p_note)` | Moderators | Evidence of deleted accounts; actions `legal_hold`, `release` |
+| `account_evidence_paths(p_user_id)`, `purge_photo_evidence()` | Service role | Paths `delete-account` keeps; daily purge |
 
 Error codes the app maps to copy: `photos_off`, `not_eligible` (age or terms), `window_closed`, `venue_forbids`, `already_has_photo`, `rate_limited`.
 
@@ -151,7 +172,7 @@ Error codes the app maps to copy: `photos_off`, `not_eligible` (age or terms), `
    - Otherwise `ready`.
    - Court photo with `face_count > 0`: still `ready` for the owner and friends, but `gallery_opt_in` is cleared and the owner sees "We spotted a person, so this stays off the public gallery."
    - Gallery candidate passing everything: `gallery_state = 'queued'`, review item `photo_gallery`.
-7. **Gallery approval.** A moderator approves: the service copies both files to `court-gallery` under a new random id and inserts `court_gallery` with `release_at`. The gallery is visible after `release_at`.
+7. **Gallery approval.** A moderator approves: the service inserts `court_gallery` with `release_at` and a new random id. photo-sweeper writes both files to `court-gallery` in the next monthly batch (the 8th, New York, for photos from earlier months) and marks the row copied. The gallery shows it after that.
 8. **If screening is down** (Vision error or no key), photos go to `held`, never to `ready`. The owner still sees their photo.
 
 ## 7. Moderation
@@ -182,8 +203,8 @@ Error codes the app maps to copy: `photos_off`, `not_eligible` (age or terms), `
 3. **Privacy policy** (`site/privacy/index.html`): what photos we keep, who sees each kind, the gallery is anonymous, screening by Google, deletion. Founder approval before it goes live.
 4. **Permissions** (`app.json`, `expo-image-picker` plugin): `cameraPermission`: "Paume uses the camera when you choose to take a photo of the court or of yourself at a check-in."; `photosPermission`: "Paume shows your photo library only when you choose a photo to add to a check-in."; `microphonePermission: false`. No video.
 5. **Analytics**: `photo_added` with `kind`, `source`, `result` only. No court, no check-in id, no photo id. Added to the scrubber test.
-6. **Retention**: live photos until the owner deletes them or the account; removed photos' files deleted within 10 minutes by the sweeper, rows kept 90 days for appeals then deleted (except a legal hold under section 7); orphaned uploads deleted after 1 hour; backups 7 days on Pro.
-7. **Account deletion**: `delete-account` must, before deleting the auth user, list the user's `court_gallery` paths (the cascade erases that mapping) and remove them from `court-gallery`, then sweep `court-photos/<user_id>/` as it does today. The comment in `supabase/functions/delete-account/index.ts` pointing to `checkin.md` section 8 moves to this spec.
+6. **Retention**: live photos until the owner deletes them or the account; removed photos' files deleted within 10 minutes by the sweeper, rows kept 90 days for appeals then deleted (except a legal hold under section 7); orphaned uploads deleted after 1 hour; evidence of a deleted account (section 4.6) 90 days, or at least 1 year under a legal hold; backups 7 days on Pro.
+7. **Account deletion**: `delete-account` asks `account_evidence_paths(user_id)`, lists `court-photos/<user_id>/` in pages of 1000, and removes every file except those paths, then deletes the auth user and sweeps once more. The cascade moves held, reported and removed photos into `photo_evidence` (section 4.6) and queues their friends copies; every other row goes and its files are queued too. Gallery rows cascade and the database queues their `court-gallery` files in `storage_sweep`, which photo-sweeper removes.
 
 ## 10. App Store
 
@@ -221,11 +242,12 @@ Error codes the app maps to copy: `photos_off`, `not_eligible` (age or terms), `
 6. No gallery photo has a username, user id, photo id, or exact day in any response or path.
 7. Gallery photos only come from camera court photos on verified check-ins within 3 hours, with no face, after a moderator approval, at courts whose policy is allowed, after `release_at`.
 8. `sexual`, `child_safety` and `privacy` reports hide the photo before the report call returns.
-9. Deleting the account removes every file in both buckets for that user; Edge Function test.
+9. Deleting the account removes every photo row and file of that user in both buckets, except photos that are held, have an open report or review item, or were removed by moderation: those rows move to `photo_evidence` (no username, no link to the account, moderators and service role only, 90 days or a 1 year legal hold) and their original files stay. SQL test (`photos_test.sql`) and Edge Function test (skip and paging past 1000 files).
 10. Under-18, unaccepted-terms, and suspended accounts cannot start a photo.
 11. Analytics events carry no court, check-in or photo id (existing leak test extended).
 12. Data map, privacy policy and App Privacy label updated together and approved by Salar.
 13. `photo-process` builds the thumbnail on the server from the screened full image and overwrites the client's thumbnail before anything is visible, so friends and the gallery never see an unscreened file; Edge Function test with a mismatched client thumbnail.
+14. No file a friend or gallery viewer can read reveals more than the day (friends) or the month (gallery): friends read only copies written between 00:00 and 03:00 New York time on or after the friends release, never an original; gallery viewers read only copies from the monthly batch on the 8th; the database refuses to release a copy whose timestamps break this. SQL tests: a friend cannot read an original, no copy is released before release, gallery reads only batch copies.
 
 ## 13. Founder approvals
 
@@ -239,6 +261,8 @@ Approved as written by the founder on 2026-12-15, all eight lines, together with
 6. Add `courts.photo_policy` (allowed, own only, forbidden), defaulting to own only at members clubs and schools.
 7. Only 18+ players with accepted terms can add photos, and an under-13 age band leads to account deletion within 7 days.
 8. Add `photo` to reports and removals, and add the report reasons "I'm in this photo" and "child safety".
+
+Later the same day the founder approved both security fixes from section 17 ("Yes, both fixes"): S2, keep held, reported and removed photos in a locked evidence hold after account deletion (section 4.6), and S3, friends and gallery viewers read only files written at release time (section 4.4).
 
 ## 14. Dated plan for all three launch features
 
@@ -299,6 +323,8 @@ The dated table in section 14 is the order. Each task below is self-contained fo
 | --- | --- | --- | --- | --- |
 | P1 | Photos migration (section 4, 5 SQL functions) | `supabase/migrations/20261217000000_photos.sql` | `supabase/tests/photos_test.sql`; `social_test.sql`, `grants_test.sql` updated | with B1 |
 | P2 | `photo-process` and `photo-sweeper` Edge Functions; `_shared/jpeg.ts` segment stripper | `supabase/functions/photo-process/`, `supabase/functions/photo-sweeper/`, `supabase/functions/_shared/jpeg.ts` | Deno tests with GPS and XMP fixtures, mocked Vision responses for each decision branch | after P1 |
+| P2a | `photo-sweeper` release-time copies (S3), per the contract below | `supabase/functions/photo-sweeper/` | Deno tests: copies written as fresh uploads (never Storage `copy()` or `move()`), existing copy removed first, mark called after both uploads, both copies removed on `copy_outside_window`, `copy_before_release` or a false mark, nothing written outside the windows, evidence paths never removed | after P1, P12 |
+| P12 | Evidence hold and release-time files (S2, S3) | `supabase/migrations/20261218000000_photo_evidence_release.sql`, `supabase/functions/delete-account/` | `photos_test.sql`, `grants_test.sql`, delete-account handler tests | done |
 | P3 | `delete-account` gallery sweep | `supabase/functions/delete-account/` | handler test: gallery paths removed before user deletion | after P1 |
 | P4 | Native deps and permission primer | `app/app.json`, `app/package.json`, `app/src/app/camera-primer.tsx` | Jest | yes |
 | P5 | Photo sheet and own photos (also fixes the dead `next === 'camera'` route left from Fuit in `sign-in.tsx` and `choose-username.tsx`) | `app/src/lib/photos/`, `app/src/components/photo-sheet.tsx`, `app/src/app/checkin.tsx`, Stadium | Jest: `assertCleanJpeg`, upload client, sheet states | after P4 |
@@ -309,6 +335,13 @@ The dated table in section 14 is the order. Each task below is self-contained fo
 | P10 | `photo_policy` for curated venues | `seed/data/nyc-indoor.json`, loader | seed tests | yes |
 | P11 | Reviews: trust-safety-moderator, privacy-engineer, platform-policy-reviewer | read-only | findings | after P1 to P7 |
 
+**photo-sweeper contract (S3, S2).** Service role, pg_cron every 10 minutes.
+
+1. Friends copies: `photo_releases_due(limit)` returns `photo_id, source_full, source_thumb, copy_full, copy_thumb`, only between 00:00 and 03:00 New York time and in random order. For each: download both originals, remove any object at the copy names, upload the bytes as new objects (`upsert: false`, `image/jpeg`), then `mark_photo_released(photo_id)`. On `copy_outside_window` or `copy_before_release`, or a `false` result, remove both copies; the next window retries.
+2. Gallery copies: `gallery_copies_due(limit)` returns `gallery_id, source_full, source_thumb, dest_full, dest_thumb`, only on the 8th in New York. Same steps into `court-gallery`, then `mark_gallery_copied(gallery_id)`.
+3. Deletions: remove each `storage_sweep` object, then its row; skip a `court-photos` name that `photo_evidence` holds.
+4. Never use Storage `copy()` or `move()` for copies: they may carry the source's timestamps or metadata.
+
 ## 17. Security review follow-ups (2026-12-15)
 
 appsec-engineer reviewed PRs 29 and 30 together: no blockers to merging, because photos and the gallery ship switched off (`app_flags`) and typical busyness counts nothing before `busyness_since`. These must be done before `photos_enabled` is turned on or the external beta starts.
@@ -316,10 +349,10 @@ appsec-engineer reviewed PRs 29 and 30 together: no blockers to merging, because
 | # | Finding | Fix | Owner | When |
 | --- | --- | --- | --- | --- |
 | S1 | The client uploads its own thumbnail and only the full image is screened | Acceptance 13: server-built thumbnail in `photo-process` | backend-engineer (task 7) | before photos on |
-| S2 | Deleting an account cascades away held, reported or removed photos and their files, losing evidence section 7 says to keep | `delete-account` keeps those files in an evidence hold and moves the rows to a table with no cascade; changes acceptance 9. Data model change, needs Salar | backend-engineer | before photos on |
-| S3 | Hosted Storage returns object timestamps and `Last-Modified`, which reveal the hour played to friends and roughly the day for gallery copies (Rule 1) | Write the files friends and the gallery read at or after `release_at` (sweeper), or Salar accepts the risk | backend-engineer, privacy-engineer | before photos on |
+| S2 | Deleting an account cascades away held, reported or removed photos and their files, losing evidence section 7 says to keep | Done (founder approved 2026-12-15): a `before delete` trigger moves those rows to `photo_evidence` (section 4.6: no foreign key to the account, no username, moderators and service role only, 90 days or a 1 year legal hold, daily purge); their originals stay in place and `delete-account` skips `account_evidence_paths` and pages its listing; acceptance 9 | backend-engineer | done |
+| S3 | Hosted Storage returns object timestamps and `Last-Modified`, which reveal the hour played to friends and roughly the day for gallery copies (Rule 1) | Done in the database (founder approved 2026-12-15): friends read only copies written 00:00 to 03:00 New York on or after the release, never originals; the gallery reads only copies from a monthly batch on the 8th; the mark functions refuse copies whose timestamps break this (section 4.4, acceptance 14). photo-sweeper must write them (task P2a); staging check on hosted Storage | backend-engineer, privacy-engineer | database done; P2a before photos on |
 | S4 | Typical busyness used a denylist for court access, so unknown-access courts counted | Done in PR 29: allowlist public, permit, pay and play, with a test | backend-engineer | done |
-| S5 | Gallery files are only removed by the `storage_sweep` worker, which does not exist yet; `delete-account` lists 1000 files with no paging | Ship `photo-sweeper` with photos; page the list | backend-engineer (task 7) | before photos on |
+| S5 | Gallery files are only removed by the `storage_sweep` worker, which does not exist yet; `delete-account` lists 1000 files with no paging | Paging done with S2; ship `photo-sweeper` with photos | backend-engineer (task 7) | sweeper before photos on |
 | S6 | Polling `courts_live` and exact typical counts can narrow a friend's hour | Round counts or show reports as a range | backend-engineer, privacy-engineer | before beta |
 | S7 | A quarantined reporter can see their report did not count | Return `live` as it was before the insert | backend-engineer | before beta |
 | S8 | Any signed-in account can take a gallery photo down with one privacy report | Consider requiring `social_eligible` to report | trust-safety-moderator | before launch |
