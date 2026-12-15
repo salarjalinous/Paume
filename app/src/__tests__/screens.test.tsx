@@ -37,6 +37,11 @@ jest.mock('@/lib/checkin/attest-native', () => ({
   checkinAttester: () => undefined,
 }));
 
+const mockSummary: { value: unknown } = { value: null };
+jest.mock('@/hooks/use-court-summary', () => ({
+  useCourtSummary: () => mockSummary.value ?? jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY,
+}));
+
 const auth: { session: unknown; profile: unknown } = { session: null, profile: null };
 jest.mock('@/lib/auth/session', () => ({ useSession: () => auth.session }));
 jest.mock('@/lib/auth/profile', () => ({ useProfile: () => ({ profile: auth.profile, reload: () => {} }) }));
@@ -181,6 +186,27 @@ it('a court page offers a check-in and promises counts with ratings, never facts
   expect(screen.getByText('McCarren Park tennis courts')).toBeTruthy();
   expect(screen.getByTestId('court-checkin')).toBeTruthy();
   expect(screen.getByTestId('court-ratings')).toHaveTextContent(/how\s+many players rated it and when/);
+});
+
+it("a court page shows players' meters with counts, and hides thin ones (Rule 2)", async () => {
+  mockSummary.value = {
+    score: 8.4,
+    scorePlayers: 312,
+    lastRatedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
+    yourRank: 2,
+    meters: [
+      { id: 'surface', label: 'Surface', mean: 4.3, n: 198 },
+      { id: 'value', label: 'Value', mean: 5, n: 2 },
+    ],
+    live: { free: 4, total: 26, reports: 9, minutes: 30 },
+    typical: null,
+  };
+  await open('/court/sample-mccarren');
+  expect(screen.getByText('8.4')).toBeTruthy();
+  expect(screen.getByLabelText('Surface 4.3 of 5 from 198 players')).toBeTruthy();
+  expect(screen.queryByText('Value')).toBeNull();
+  expect(screen.getByTestId('court-busy')).toHaveTextContent(/About 4 of 26 courts free/);
+  mockSummary.value = null;
 });
 
 it('a court outside the public catalog is refused', async () => {
