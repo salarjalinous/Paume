@@ -444,10 +444,10 @@
       "name": "Queens College Tennis Center",
       "address": "65-30 Kissena Boulevard, Flushing, NY 11367",
       "borough": "Queens",
-      "latitude": null,
-      "longitude": null,
-      "coordinate_source": null,
-      "geocode_queries": ["Queens College Tennis Center, Queens", "65-30 Kissena Boulevard, Flushing, NY 11367"],
+      "latitude": 40.737546,
+      "longitude": -73.821664,
+      "coordinate_source": "osm",
+      "geocode_queries": ["Queens College", "Queens College, City University of New York", "Queens College, Queens"],
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": 6,
@@ -458,10 +458,16 @@
       "operator": "Queens College Athletics",
       "booking_url": "https://queensknights.com/sports/2018/12/19/TennisCenter.aspx?id=23",
       "source_url": "https://queensknights.com/sports/2018/12/19/TennisCenter-FAQ-Tennis.aspx?id=165",
-      "source_license": "facts",
+      "source_license": "ODbL-1.0",
       "confirmed": true,
       "confirmed_on": "2026-12-15",
-      "notes": "Six indoor cushioned Deco Turf courts under the campus bubble, indoor hours listed for every season; community memberships and private rental by contract, so access is members. 65-30 Kissena Blvd is the athletics office: check the pin sits on the bubble. TODO coordinates."
+      "notes": "Six indoor cushioned Deco Turf courts under the campus bubble, indoor hours listed for every season; community memberships and private rental by contract, so access is members. 65-30 Kissena Blvd is the athletics office: check the pin sits on the bubble.",
+      "geocode_match": {
+        "query": "nearest OSM tennis courts to the Queens College campus geocode (259 m), checked by hand",
+        "osm_type": "way",
+        "osm_id": 1283046930,
+        "display_name": "Tennis courts"
+      }
     },
     {
       "id": "west-side-tennis-club",
