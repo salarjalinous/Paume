@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LusiHicStamp } from '@/components/checkin/stamp';
+import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Section } from '@/components/ui/section';
@@ -47,6 +48,9 @@ export function HomeActivity({
   if (!signedIn) {
     return (
       <Section title="Activity" testID="home-activity-signed-out">
+        <View style={styles.art}>
+          <Sketch name="tennis-bag" size="small" testID="home-activity-bag" />
+        </View>
         <ThemedText type="default" themeColor="textSecondary" style={styles.body}>
           Sign in to keep a record of where you play: a stamp for every check-in, your weekly streak, and the courts
           your friends played, two days later.
@@ -119,9 +123,12 @@ export function HomeActivity({
             </Pressable>
           </Link>
         ) : record.error ? null : (
-          <ThemedText type="small" themeColor="textSecondary" testID="home-no-checkins">
-            No check-ins yet. Your first one starts your record and your streak.
-          </ThemedText>
+          <View style={styles.firstCheckin}>
+            <Sketch name="ball-can" size="small" testID="home-no-checkins-can" />
+            <ThemedText type="small" themeColor="textSecondary" testID="home-no-checkins">
+              No check-ins yet. Your first one starts your record and your streak.
+            </ThemedText>
+          </View>
         )
       ) : null}
     </Section>
@@ -130,6 +137,8 @@ export function HomeActivity({
 
 const styles = StyleSheet.create({
   body: { maxWidth: 360 },
+  art: { marginBottom: Spacing.three },
+  firstCheckin: { gap: Spacing.three },
   block: { gap: Spacing.three, marginBottom: Spacing.four },
   friendRow: { minHeight: 44, justifyContent: 'center' },
   stamp: { gap: Spacing.three },

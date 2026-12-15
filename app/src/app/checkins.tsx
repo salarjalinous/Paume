@@ -1,6 +1,7 @@
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 
+import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
@@ -28,7 +29,11 @@ export default function CheckinsScreen() {
   return (
     <Screen underHeader testID="checkins-screen">
       {!record.checkins.length ? (
-        <ThemedText type="default">No check-ins yet.</ThemedText>
+        <View style={styles.empty} testID="checkins-empty">
+          {/* A can still to open: the first check-in opens it. */}
+          <Sketch name="ball-can" testID="checkins-empty-can" />
+          <ThemedText type="default">No check-ins yet.</ThemedText>
+        </View>
       ) : (
         <View style={styles.rows}>
           {record.checkins.map((c) => {
@@ -60,6 +65,7 @@ export default function CheckinsScreen() {
 }
 
 const styles = StyleSheet.create({
+  empty: { gap: Spacing.four, marginTop: Spacing.three },
   rows: { gap: Spacing.four, marginTop: Spacing.three },
   item: { gap: Spacing.one },
 });

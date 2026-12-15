@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
+import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -143,9 +144,15 @@ export default function RankScreen() {
           </View>
         </>
       ) : (
-        <ThemedText type="title" accessibilityRole="header" style={styles.question}>
-          {state.skipped ? 'Left unranked for now' : `#${(placedAt(state) ?? 0) + 1} on your list`}
-        </ThemedText>
+        <>
+          {/* Towel over the net: the session is over. */}
+          <View style={styles.doneArt}>
+            <Sketch name="towel" testID="rank-done-towel" />
+          </View>
+          <ThemedText type="title" accessibilityRole="header" style={styles.question}>
+            {state.skipped ? 'Left unranked for now' : `#${(placedAt(state) ?? 0) + 1} on your list`}
+          </ThemedText>
+        </>
       )}
 
       <View style={styles.list} testID="rank-list">
@@ -229,6 +236,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two, padding: Spacing.four },
   content: { paddingHorizontal: Spacing.gutter, gap: Spacing.three },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  doneArt: { marginTop: Spacing.four },
   close: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   steps: { flexDirection: 'row', gap: 4 },
   step: { flex: 1, height: 3 },

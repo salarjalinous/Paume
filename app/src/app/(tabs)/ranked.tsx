@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CourtPair } from '@/components/illustrations/drawings';
+import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LinkRow } from '@/components/ui/link-row';
@@ -78,9 +79,14 @@ export default function RankedScreen() {
             ))}
           </View>
         ) : top ? (
-          <ThemedText type="caption" themeColor="textSecondary" testID="ranked-top-empty">
-            A court gets a players&apos; score once 10 players have ranked it. Scores update every night.
-          </ThemedText>
+          <View style={styles.topEmpty}>
+            {/* A hopper filling one ball at a time, as scores wait for 10 players. CourtPair carries the
+                screen alone when your list is empty too. */}
+            {mine && mine.length ? <Sketch name="ball-hopper" size="small" testID="ranked-top-hopper" /> : null}
+            <ThemedText type="caption" themeColor="textSecondary" testID="ranked-top-empty">
+              A court gets a players&apos; score once 10 players have ranked it. Scores update every night.
+            </ThemedText>
+          </View>
         ) : null}
       </Section>
     </Screen>
@@ -89,4 +95,5 @@ export default function RankedScreen() {
 
 const styles = StyleSheet.create({
   rows: { gap: Spacing.three },
+  topEmpty: { gap: Spacing.three },
 });

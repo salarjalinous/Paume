@@ -20,6 +20,9 @@ import type { MyCheckin, MyRecord } from '@/lib/checkin/mine';
 import { clearCourtCacheForTests } from '@/lib/courts/cache';
 import type { Court } from '@/lib/courts/types';
 
+/** Drawings are hidden from screen readers, so queries for them include hidden elements. */
+const HIDDEN = { includeHiddenElements: true };
+
 const perm: { value: unknown } = { value: null };
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'undetermined' }),
@@ -309,11 +312,16 @@ it('Explore filters and searches the list', async () => {
   const all = (await screen.findAllByTestId(/^explore-court-/)).length;
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
+  expect(screen.getByTestId('map-list-empty')).toHaveTextContent(/Try fewer filters/);
+  // Filters that match nothing get no drawing, so it does not pop in and out with each tap.
+  expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(all);
   await fireEvent.changeText(screen.getByTestId('explore-search'), 'zzzz no such court');
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
   expect(await screen.findByText(/No courts by that name/)).toBeTruthy();
+  // Never while typing, so it does not flicker on each keystroke.
+  expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
 });
 
 it('Explore search finds a court in the catalog and opens it', async () => {
@@ -664,4 +672,81 @@ it('signed in with no check-ins, Stadium shows its empty state', async () => {
   await open('/profile');
   expect(screen.getByTestId('profile-empty')).toBeTruthy();
   expect(screen.queryByTestId('profile-stadium')).toBeNull();
+});
+
+describe('tennis kit drawings sit in empty, waiting and finished moments, one per view', () => {
+  it('Ranked shows the ball hopper while scores wait for 10 players, only once you have a list', async () => {
+    mockRanking.value = ['sample-mccarren'];
+    await open('/ranked');
+    expect(await screen.findByTestId('ranked-top-hopper', HIDDEN)).toBeTruthy();
+    mockRanking.value = [];
+    await open('/ranked');
+    expect(await screen.findByTestId('ranked-mine-empty')).toBeTruthy();
+    expect(screen.queryByTestId('ranked-top-hopper', HIDDEN)).toBeNull();
+  });
+
+  it('Ranked has no hopper once players have scored courts', async () => {
+    mockRanking.value = ['sample-mccarren'];
+    mockTop.value = [
+      { courtId: 'sample-riverside-96', name: 'Riverside Clay', surfaces: ['clay'], borough: null, score: 8, players: 11 },
+    ];
+    await open('/ranked');
+    expect(await screen.findByText(/8\.0 from 11 players/)).toBeTruthy();
+    expect(screen.queryByTestId('ranked-top-hopper', HIDDEN)).toBeNull();
+    mockRanking.value = [];
+    mockTop.value = [];
+  });
+
+  it('the check-in flow draws a racket when ready and the court with a player on the location primer', async () => {
+    perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'full' } };
+    await open('/checkin');
+    expect(screen.getByTestId('checkin-ready-racket', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('checkin-primer-court', HIDDEN)).toBeNull();
+    perm.value = { granted: false, canAskAgain: true, ios: { accuracy: 'none' } };
+    await open('/checkin');
+    expect(screen.getByTestId('checkin-primer-court', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('checkin-ready-racket', HIDDEN)).toBeNull();
+    perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'reduced' } };
+    await open('/checkin');
+    expect(screen.getByTestId('checkin-primer-court', HIDDEN)).toBeTruthy();
+  });
+
+  it('the Friends gates show the net; denials and the feed do not get a new drawing', async () => {
+    for (const gate of ['needs_username', 'needs_age', 'needs_terms']) {
+      social.gate = gate;
+      await open('/social');
+      expect(screen.getByTestId(`social-${gate.replace('_', '-')}-net`, HIDDEN)).toBeTruthy();
+    }
+    social.gate = 'under_18';
+    await open('/social');
+    expect(screen.getByTestId('social-under-18')).toBeTruthy();
+    expect(screen.queryAllByTestId(/-net$/, HIDDEN)).toHaveLength(0);
+    social.gate = 'ready';
+    await open('/social');
+    expect(screen.queryByTestId(/social-needs-.*-net/, HIDDEN)).toBeNull();
+  });
+
+  it('a court outside the public catalog gets a court corner; the load error stays plain', async () => {
+    await open('/court/does-not-exist');
+    expect(await screen.findByTestId('court-missing-corner', HIDDEN)).toBeTruthy();
+    mockServerCourts.fail = true;
+    await open(`/court/${UNCACHED_ID}`);
+    expect(await screen.findByText(/Could not load this court/)).toBeTruthy();
+    expect(screen.queryByTestId('court-missing-corner', HIDDEN)).toBeNull();
+  });
+
+  it('a court page with a court has no court corner', async () => {
+    await open(`/court/${UNCACHED_ID}`);
+    expect(await screen.findByTestId('court-screen')).toBeTruthy();
+    expect(screen.queryByTestId('court-missing-corner', HIDDEN)).toBeNull();
+  });
+
+  it('an empty check-in list shows the ball can; a list with check-ins does not', async () => {
+    await open('/checkins');
+    expect(screen.queryByTestId('checkins-empty-can', HIDDEN)).toBeNull();
+    mine.checkins = [];
+    await open('/checkins');
+    expect(screen.getByTestId('checkins-empty')).toHaveTextContent('No check-ins yet.');
+    expect(screen.getByTestId('checkins-empty-can', HIDDEN)).toBeTruthy();
+  });
 });

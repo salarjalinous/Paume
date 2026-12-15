@@ -13,6 +13,9 @@ import type { AreaWeather } from '@/lib/home/briefs';
 import { newYorkDowHour } from '@/lib/home/courts';
 import type { ActivityRow } from '@/lib/social/api';
 
+/** Drawings are hidden from screen readers, so queries for them include hidden elements. */
+const HIDDEN = { includeHiddenElements: true };
+
 // The player stands near Union Square. Their exact position must never leave the phone.
 const HERE = { latitude: 40.735912, longitude: -73.991134 };
 
@@ -404,4 +407,22 @@ it('without location: never prompts on its own, explains why, and labels the fal
   expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
   // Distances from Central Park would mislead, so rows show none.
   expect(screen.queryByText(/\d mi$/)).toBeNull();
+});
+
+it('Activity draws a tennis bag signed out, a ball can before your first check-in, and neither beside a stamp', async () => {
+  await openHome();
+  expect(screen.getByTestId('home-activity-bag', HIDDEN)).toBeTruthy();
+  expect(screen.queryByTestId('home-no-checkins-can', HIDDEN)).toBeNull();
+
+  signIn();
+  await openHome();
+  expect(await screen.findByTestId('home-last-checkin')).toBeTruthy();
+  expect(screen.queryByTestId('home-activity-bag', HIDDEN)).toBeNull();
+  expect(screen.queryByTestId('home-no-checkins-can', HIDDEN)).toBeNull();
+
+  mine.checkins = [];
+  await openHome();
+  expect(await screen.findByTestId('home-no-checkins')).toBeTruthy();
+  expect(screen.getByTestId('home-no-checkins-can', HIDDEN)).toBeTruthy();
+  expect(screen.queryByTestId('home-activity-bag', HIDDEN)).toBeNull();
 });

@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, TextInput
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CourtsMap, hasMapboxToken, type CameraTarget } from '@/components/courts-map';
+import { Sketch } from '@/components/illustrations/sketch';
 import { CourtSheet } from '@/components/map/court-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -185,15 +186,24 @@ export default function MapScreen() {
           keyboardShouldPersistTaps="handled"
           ItemSeparatorComponent={() => <View style={{ height: Spacing.three }} />}
           ListEmptyComponent={
-            <ThemedText type="caption" themeColor="textSecondary">
-              {searching
-                ? search.searching
-                  ? 'Searching the catalog'
-                  : 'No courts by that name. Try a park, a neighborhood, or a borough.'
-                : map.courts.length
-                  ? 'No courts match. Try fewer filters.'
-                  : 'No courts mapped here yet. Paume is mapping New York first.'}
-            </ThemedText>
+            <View style={styles.listEmpty}>
+              {/* Chalk lines still to draw, where nothing is mapped yet. Not while typing or loading, and not
+                  for filters that match nothing, so it never pops in and out. */}
+              {!searching && !map.loading && !map.courts.length ? (
+                <Sketch name="court-corner" size="small" testID="map-list-empty-corner" />
+              ) : null}
+              <ThemedText type="caption" themeColor="textSecondary" testID="map-list-empty">
+                {searching
+                  ? search.searching
+                    ? 'Searching the catalog'
+                    : 'No courts by that name. Try a park, a neighborhood, or a borough.'
+                  : map.loading
+                    ? 'Finding courts'
+                    : map.courts.length
+                      ? 'No courts match. Try fewer filters.'
+                      : 'No courts mapped here yet. Paume is mapping New York first.'}
+              </ThemedText>
+            </View>
           }
           ListFooterComponent={
             <ThemedText type="caption" themeColor="textSecondary" style={{ marginTop: Spacing.four }}>
@@ -376,6 +386,7 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
+  listEmpty: { gap: Spacing.three, paddingTop: Spacing.two },
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: Spacing.gutter },

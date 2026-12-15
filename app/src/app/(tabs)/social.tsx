@@ -133,6 +133,9 @@ function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready'> }) {
   if (gate === 'needs_username') {
     return (
       <View style={styles.signedOut} testID="social-needs-username">
+        <View style={styles.gateNet}>
+          <NetDrawing testID="social-needs-username-net" />
+        </View>
         <ThemedText type="default">Choose a username first. It is the only name friends see.</ThemedText>
         <TextButton label="Choose a username" onPress={() => router.push('/choose-username')} />
       </View>
@@ -141,6 +144,9 @@ function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready'> }) {
   if (gate === 'needs_age') {
     return (
       <View style={styles.signedOut} testID="social-needs-age">
+        <View style={styles.gateNet}>
+          <NetDrawing testID="social-needs-age-net" />
+        </View>
         <ThemedText type="default">Social is for people 18 and over. Confirm your age to continue.</ThemedText>
         <TextButton label="Confirm age" testID="social-confirm-age" onPress={() => router.push('/friends/age')} />
       </View>
@@ -148,6 +154,9 @@ function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready'> }) {
   }
   return (
     <View style={styles.signedOut} testID="social-needs-terms">
+      <View style={styles.gateNet}>
+        <NetDrawing testID="social-needs-terms-net" />
+      </View>
       <ThemedText type="default">Before you follow anyone, read and accept the community terms.</ThemedText>
       <TextButton label="Read the terms" testID="social-read-terms" onPress={() => router.push('/friends/terms')} />
     </View>
@@ -213,6 +222,7 @@ function FeedItem({ item, now, onMore }: { item: ActivityItem; now: Date; onMore
 const styles = StyleSheet.create({
   rule: { marginTop: Spacing.two },
   signedOut: { marginTop: Spacing.five, gap: Spacing.two },
+  gateNet: { marginBottom: Spacing.four },
   actions: { marginTop: Spacing.four },
   actionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actionRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

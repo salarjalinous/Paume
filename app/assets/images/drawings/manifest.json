@@ -1,0 +1,62 @@
+[
+  {
+    "name": "ball-can",
+    "width": 80,
+    "height": 99,
+    "accent": true,
+    "small": {
+      "width": 48,
+      "height": 59
+    }
+  },
+  {
+    "name": "ball-hopper",
+    "width": 83,
+    "height": 140,
+    "accent": true,
+    "small": {
+      "width": 50,
+      "height": 84
+    }
+  },
+  {
+    "name": "court-corner",
+    "width": 104,
+    "height": 80,
+    "accent": false,
+    "small": {
+      "width": 62,
+      "height": 48
+    }
+  },
+  {
+    "name": "racket",
+    "width": 122,
+    "height": 108,
+    "accent": false,
+    "small": {
+      "width": 73,
+      "height": 65
+    }
+  },
+  {
+    "name": "tennis-bag",
+    "width": 158,
+    "height": 77,
+    "accent": false,
+    "small": {
+      "width": 95,
+      "height": 46
+    }
+  },
+  {
+    "name": "towel",
+    "width": 149,
+    "height": 98,
+    "accent": false,
+    "small": {
+      "width": 89,
+      "height": 59
+    }
+  }
+]
