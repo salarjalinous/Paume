@@ -1,6 +1,6 @@
-# Ratings (next, proposed)
+# Ratings
 
-Status: proposed 2026-12-14, needs founder sign-off on the data model. Owner: courts-lead (design), backend-engineer (build). Target: Dec 31.
+Status: data model approved by the founder 2026-12-15; built in `supabase/migrations/20261215000000_ratings.sql`. Owner: courts-lead (design), backend-engineer (build). Target: Dec 31.
 
 ## 1. Goal and user story
 
@@ -24,13 +24,14 @@ After a verified check-in, a player rates the court in under ten seconds. Court 
 
 Every meter is skippable.
 
-## 3. Data model (proposed)
+## 3. Data model
 
 `court_ratings (id, user_id, court_id, checkin_id unique, meters jsonb, created_at, status)` with:
 
 - Insert only through `rate_court(p_checkin_id, p_meters)`: the check-in must be the caller's, verified, at most 48 hours old (Rule 3).
 - One rating per check-in; at most one counted rating per player per court per 7 days.
-- `court_rating_summary` view: per meter, mean or distribution, `n`, and `last_rated_at`, from the last 12 months, counted ratings only.
+- `court_summary(p_court_id)` function (anon and authenticated): per meter mean and `n` (3 or more), wait and amenity counts, total `ratings`, `last_rated_on` (a New York day, only with 3 ratings), plus the ranking `score`, `score_players` and the caller's `your_rank`. Last 12 months, counted ratings only. A function rather than a view: see `docs/decisions.md`.
+- Low rating: scale meters average 2 or less.
 - `status`: `counted`, `quarantined` (bombing suspect), `removed` (moderation). Businesses never change it.
 
 ## 4. Anti-gaming

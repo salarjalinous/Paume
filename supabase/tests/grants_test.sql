@@ -7,13 +7,13 @@ begin;
 do $$
 declare got text; t text;
 begin
-  -- Security definer functions a signed-out client may call. Trigger functions are left
-  -- out: Postgres refuses to call them outside a trigger.
+  -- Security definer functions a signed-out client may call: only aggregate readers of
+  -- public courts. Trigger functions are left out: Postgres refuses to call them outside a trigger.
   select coalesce(string_agg(p.proname, ',' order by p.proname), '') into got
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute');
-  assert got = '', format('anon can call security definer functions: %s', got);
+  assert got = 'court_summary', format('anon can call security definer functions: %s', got);
 
   -- Security definer functions a signed-in client may call. Each acts only as auth.uid().
   -- Adding one here is a reviewed decision; check-in functions stay service role only.
@@ -21,9 +21,9 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('authenticated', p.oid, 'execute');
-  assert got = 'accept_terms,block_user,end_follow,find_user,friends_activity,is_moderator,mod_act,mod_reports,'
-    'my_connections,report_content,report_user,request_follow,respond_follow,set_age_band,'
-    'unblock_user,username_available',
+  assert got = 'accept_terms,block_user,court_summary,end_follow,find_user,friends_activity,is_moderator,mod_act,'
+    'mod_reports,my_connections,rate_court,report_content,report_user,request_follow,respond_follow,save_ranking,'
+    'set_age_band,unblock_user,username_available',
     format('authenticated can call security definer functions: %s', got);
 
   -- Every security definer function pins its search_path.
@@ -36,7 +36,8 @@ begin
   -- Service-only tables: no client privilege of any kind, on the table or any column.
   foreach t in array array['checkin_location', 'checkin_sessions', 'device_attest_keys', 'review_queue',
                            'moderators', 'moderation_removals', 'content_reports', 'moderation_actions',
-                           'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames'] loop
+                           'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
+                           'ranking_comparisons'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
@@ -59,6 +60,23 @@ begin
   assert not has_table_privilege('authenticated', 'public.courts', 'insert, update, delete, truncate'),
     'clients can write courts';
   assert not has_column_privilege('anon', 'public.courts', 'source_record', 'select'), 'anon reads source_record';
+
+  -- Ratings: written only through rate_court; signed-out clients read nothing.
+  assert not has_any_column_privilege('anon', 'public.court_ratings', 'select, insert, update'), 'anon can touch ratings';
+  assert not has_table_privilege('authenticated', 'public.court_ratings', 'insert, update, delete, truncate'),
+    'clients can write ratings';
+  assert not has_any_column_privilege('authenticated', 'public.court_ratings', 'insert, update'),
+    'clients can write rating columns';
+  assert not has_column_privilege('authenticated', 'public.court_ratings', 'status', 'select'),
+    'clients can read rating status';
+
+  -- Rankings and scores: written only by save_ranking and the nightly job.
+  assert not has_any_column_privilege('anon', 'public.court_rankings', 'select, insert, update'), 'anon can touch rankings';
+  assert not has_table_privilege('authenticated', 'public.court_rankings', 'insert, update, delete, truncate'),
+    'clients can write rankings';
+  assert not has_table_privilege('authenticated', 'public.court_scores', 'insert, update, delete, truncate')
+    and not has_table_privilege('anon', 'public.court_scores', 'insert, update, delete, truncate'),
+    'clients can write court scores';
 
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),

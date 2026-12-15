@@ -50,6 +50,18 @@ Decision: `checkin_result` sends status, reason, points, and new-court only. `co
 
 Alternatives: `com.paume.app`. Reversibility: none after store release.
 
+## 2026-12-15 Ratings and ranking data model (founder approved)
+
+Decision: `court_ratings` (meters as validated jsonb, one per check-in, status counted, quarantined or removed) written only by `rate_court`; `court_rankings` plus `ranking_comparisons` written only by `save_ranking`; `court_scores` filled nightly by `compute_court_scores` (Bradley-Terry, last 12 months, latest answer per player and pair, one virtual win and loss against an average court). Alternatives: one row per meter (more rows, no gain at this size); scores from list positions instead of answers (loses ties and the answers players actually gave); Elo updated live (order dependent, easier to game). Why: Rule 3 is enforced in one function per write, and the aggregate is reproducible from raw answers. Reversibility: medium; tables are new and hold little data before launch.
+
+## 2026-12-15 Court summary is a function readable signed out
+
+Decision: `court_summary(court)` returns meters (3 ratings or more), wait and amenity counts, total ratings, the last rated day (New York date, only with 3 ratings), the score (10 players or more) and the caller's own rank, in one call. It is the one security definer function anon may call. Alternatives: a view over `court_ratings` (runs with the owner's rights anyway and cannot add the caller's rank), or signed-in only (hides public opinions from people browsing the map). Why: aggregates of public courts carry no personal data, and one round trip keeps the court page fast. Reversibility: high.
+
+## 2026-12-15 Ratings drop meters that do not apply, and the server cannot tell night
+
+Decision: `rate_court` refuses unknown meters or values but silently drops meters that do not apply to the court (lighting unless lit, wind and shade indoors, booking and value at free courts). Night is judged by the app from sunset; the server only requires a lit court for lighting. Alternatives: a server-side sunset check (more code for a low-risk meter). Reversibility: high.
+
 ## 2026-12-15 Tabs: Map, Ranked, Check in, Friends, Stadium (founder decision)
 
 Decision: the map moves to the index route so the app opens on it; a new Ranked tab shows your list and players' top courts; Social is labeled Friends and Profile is labeled Stadium (routes unchanged). Home is retired: courts near you live on the map, friends' courts on Friends, streak and recent check-ins on Stadium. Alternatives: keep Home first (a dashboard that repeats other tabs). Reversibility: high.
