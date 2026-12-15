@@ -1,6 +1,6 @@
-# Ranking (next, proposed)
+# Ranking
 
-Status: proposed 2026-12-14, needs founder sign-off. Owner: courts-lead (design), backend-engineer (build). Target: basic version Dec 31.
+Status: data model approved by the founder 2026-12-15; built in `supabase/migrations/20261215010000_ranking.sql`. Owner: courts-lead (design), backend-engineer (build). Target: basic version Dec 31.
 
 ## 1. Goal
 
