@@ -1,5 +1,5 @@
 import Mapbox, { Camera, Images, LocationPuck, MapView, ShapeSource, StyleURL, SymbolLayer } from '@rnmapbox/maps';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { MARKER_IMAGES } from '@/components/map/marker-images';
@@ -7,6 +7,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { courtsToGeoJSON } from '@/lib/courts/geojson';
 import type { NearbyCourt } from '@/lib/courts/nearby';
 import type { LatLng } from '@/lib/courts/types';
+import { viewportFromMapState, type Viewport } from '@/lib/courts/viewport';
 
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 if (token) Mapbox.setAccessToken(token);
@@ -16,24 +17,46 @@ Mapbox.setTelemetryEnabled(false);
 
 export const hasMapboxToken = Boolean(token);
 
+/**
+ * Where the camera should go. The camera moves only when `key` changes (first load,
+ * "my location", a search result), never because courts loaded, so browsing is never
+ * yanked back.
+ */
+export type CameraTarget = { center: LatLng; zoom: number; key: number };
+
 type Props = {
-  center: LatLng;
-  zoom?: number;
+  camera: CameraTarget;
   showUser: boolean;
   courts: readonly NearbyCourt[];
   selectedId?: string | null;
   onSelectCourt: (id: string) => void;
   /** Tap on the map away from a court. */
   onPressMap?: () => void;
+  /** The map came to rest: where it is looking now. */
+  onViewport?: (v: Viewport) => void;
 };
 
 /**
  * Courts as small line-drawn courts in their surface color. Courts that earn no
  * points today (closed, out of season) are drawn faint. The selected court is larger.
  */
-export function CourtsMap({ center, zoom = 13, showUser, courts, selectedId, onSelectCourt, onPressMap }: Props) {
+export function CourtsMap({ camera, showUser, courts, selectedId, onSelectCourt, onPressMap, onViewport }: Props) {
   const scheme = useColorScheme();
   const shape = useMemo(() => courtsToGeoJSON(courts), [courts]);
+  const ref = useRef<Camera>(null);
+  const firstKey = useRef(camera.key);
+
+  useEffect(() => {
+    if (camera.key === firstKey.current) return;
+    ref.current?.setCamera({
+      centerCoordinate: [camera.center.longitude, camera.center.latitude],
+      zoomLevel: camera.zoom,
+      animationDuration: 700,
+      animationMode: 'easeTo',
+    });
+    // Only a new key moves the camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.key]);
 
   return (
     <MapView
@@ -42,18 +65,25 @@ export function CourtsMap({ center, zoom = 13, showUser, courts, selectedId, onS
       scaleBarEnabled={false}
       logoEnabled
       attributionEnabled
-      onPress={onPressMap}>
+      onPress={onPressMap}
+      onMapIdle={(state) => {
+        const p = state?.properties;
+        if (!p?.center || !p.bounds) return;
+        onViewport?.(viewportFromMapState(p.center, p.bounds.ne, p.bounds.sw, p.zoom));
+      }}>
       <Camera
-        defaultSettings={{ centerCoordinate: [center.longitude, center.latitude], zoomLevel: zoom }}
-        centerCoordinate={[center.longitude, center.latitude]}
-        zoomLevel={zoom}
-        animationDuration={600}
+        ref={ref}
+        defaultSettings={{
+          centerCoordinate: [camera.center.longitude, camera.center.latitude],
+          zoomLevel: camera.zoom,
+        }}
       />
       {showUser && <LocationPuck puckBearingEnabled={false} />}
       <Images images={MARKER_IMAGES} />
       <ShapeSource
         id="courts"
         shape={shape}
+        hitbox={{ width: 44, height: 44 }}
         onPress={(e) => {
           const id = e.features[0]?.properties?.id;
           if (typeof id === 'string') onSelectCourt(id);
