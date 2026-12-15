@@ -447,7 +447,7 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["Queens College Tennis Center, Queens", "65-30 Kissena Boulevard, Flushing, NY 11367"],
+      "geocode_queries": ["Queens College, Flushing, Queens", "Queens College Tennis Center, Queens"],
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": 6,
