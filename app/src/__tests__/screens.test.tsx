@@ -37,6 +37,11 @@ jest.mock('@/lib/checkin/attest-native', () => ({
   checkinAttester: () => undefined,
 }));
 
+const mockRanking: { value: string[] } = { value: [] };
+jest.mock('@/lib/ranking/store', () => ({
+  loadRanking: async () => mockRanking.value,
+  saveRanking: async () => {},
+}));
 const mockSummary: { value: unknown } = { value: null };
 jest.mock('@/hooks/use-court-summary', () => ({
   useCourtSummary: () => mockSummary.value ?? jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY,
@@ -318,6 +323,17 @@ it('Profile Stadium counts courts, boroughs, and surfaces from verified check-in
   expect(screen.getByTestId('profile-courts')).toHaveTextContent(/2 times/);
   // Pending check-ins stay out of Stadium.
   expect(screen.getByTestId('profile-courts')).not.toHaveTextContent(/Fort Greene/);
+});
+
+it('Stadium draws surfaces played and not yet, and shows your ranked list', async () => {
+  mockRanking.value = ['sample-riverside-96', 'sample-mccarren'];
+  await open('/profile');
+  expect(screen.getByTestId('profile-header')).toHaveTextContent(/salar's Stadium/);
+  expect(screen.getByTestId('profile-figures')).toHaveTextContent(/2courts/);
+  expect(screen.getByLabelText('Hard: 2 courts')).toBeTruthy();
+  expect(screen.getByLabelText('Carpet: not yet')).toBeTruthy();
+  expect(await screen.findByTestId('profile-ranking')).toHaveTextContent(/1Riverside/);
+  mockRanking.value = [];
 });
 
 it('the check-in list labels pending check-ins and offers hide from friends', async () => {
