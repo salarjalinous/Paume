@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { loadProfile, signOut } from '@/lib/auth/profile';
+import { deleteAccount, loadProfile, signOut } from '@/lib/auth/profile';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -8,9 +8,16 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 const mockQuery: { result: { data: unknown; error: unknown } } = { result: { data: null, error: null } };
 const mockSignOut = jest.fn(async () => ({ error: null }));
+const mockInvoke = jest.fn(async () => ({ error: null }));
 jest.mock('@/lib/supabase', () => {
   const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => mockQuery.result };
-  return { getSupabase: () => ({ from: () => chain, auth: { signOut: mockSignOut } }) };
+  return {
+    getSupabase: () => ({
+      from: () => chain,
+      auth: { signOut: mockSignOut, getSession: async () => ({ data: { session: null } }) },
+      functions: { invoke: mockInvoke },
+    }),
+  };
 });
 
 beforeEach(() => AsyncStorage.clear());
@@ -40,4 +47,19 @@ it('sign-out removes the cached profile from the phone', async () => {
   // The cache is gone: offline, nobody is remembered.
   mockQuery.result = { data: null, error: { message: 'offline' } };
   expect(await loadProfile('u1')).toBeNull();
+});
+
+it('sign-out removes the ranked list from the phone', async () => {
+  await AsyncStorage.setItem('paume.ranking.v1', JSON.stringify(['c1', 'c2']));
+  await signOut();
+  expect(await AsyncStorage.getItem('paume.ranking.v1')).toBeNull();
+});
+
+it('deleting the account removes the ranked list and the cached profile from the phone', async () => {
+  await AsyncStorage.setItem('paume.ranking.v1', JSON.stringify(['c1']));
+  await AsyncStorage.setItem('paume.profile.v1', JSON.stringify({ id: 'u1', username: 'salar' }));
+  await deleteAccount();
+  expect(mockInvoke).toHaveBeenCalledWith('delete-account', { method: 'POST' });
+  expect(await AsyncStorage.getItem('paume.ranking.v1')).toBeNull();
+  expect(await AsyncStorage.getItem('paume.profile.v1')).toBeNull();
 });

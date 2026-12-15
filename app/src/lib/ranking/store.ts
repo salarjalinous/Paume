@@ -70,6 +70,14 @@ export async function loadRanking(): Promise<string[]> {
   return remote;
 }
 
+/**
+ * Removes this phone's copy of the list. Called on sign-out and account deletion,
+ * so the next person on this phone does not see (or upload) someone else's courts.
+ */
+export async function clearRanking(): Promise<void> {
+  await AsyncStorage.removeItem(KEY).catch(() => undefined);
+}
+
 /** Saves the list here and, when signed in, on the server with the answers that placed a court. */
 export async function saveRanking(list: readonly string[], answers: readonly Comparison[] = []): Promise<void> {
   await saveLocal(list);

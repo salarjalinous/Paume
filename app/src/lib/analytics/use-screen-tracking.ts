@@ -1,12 +1,13 @@
-import { usePathname } from 'expo-router';
+import { useSegments } from 'expo-router';
 import { useEffect } from 'react';
 
 import { trackScreen } from './index';
+import { screenName } from './screen-name';
 
-/** Sends the route path (never its params) as a screen view. */
+/** Sends the route pattern (e.g. `court/[id]`), never the path with its params, as a screen view. */
 export function useScreenTracking(): void {
-  const pathname = usePathname();
+  const name = screenName(useSegments());
   useEffect(() => {
-    trackScreen(pathname);
-  }, [pathname]);
+    trackScreen(name);
+  }, [name]);
 }

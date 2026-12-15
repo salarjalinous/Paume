@@ -1,0 +1,144 @@
+import fs from 'fs';
+import path from 'path';
+
+import type PostHog from 'posthog-react-native';
+import { renderHook } from '@testing-library/react-native';
+
+import { setAnalyticsClientForTests, track, trackScreen, type AnalyticsEvents } from '@/lib/analytics';
+import { courtType } from '@/lib/analytics/court-type';
+import { screenName } from '@/lib/analytics/screen-name';
+import { COORDINATE_PAIR_PATTERN, scrubEvent, UUID_PATTERN, type CaptureEvent } from '@/lib/analytics/scrub';
+import { useScreenTracking } from '@/lib/analytics/use-screen-tracking';
+import { SAMPLE_COURTS } from '@/lib/courts/sample-courts';
+import type { Court } from '@/lib/courts/types';
+
+/**
+ * Privacy rule: analytics never carry coordinates, and check-in events never carry
+ * the court. Every event and screen name goes through the real wrapper and the
+ * `before_send` scrubber, and the output is scanned for ids and coordinates.
+ */
+const COURT_ID = '3f6c2b1e-8a4d-4c2e-9b7a-1d2e3f4a5b6c';
+const CHECKIN_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+
+const mockSegments: { value: string[] } = { value: [] };
+jest.mock('expo-router', () => ({
+  useSegments: () => mockSegments.value,
+  usePathname: () => `/court/${COURT_ID}`,
+}));
+
+const court: Court = { ...SAMPLE_COURTS[0], id: COURT_ID };
+
+/** One representative payload per event. Typed, so a new event must be added here. */
+const SAMPLES: { [E in keyof AnalyticsEvents]: AnalyticsEvents[E] } = {
+  onboarding_completed: {},
+  permission_location_result: { status: 'granted' },
+  court_opened: courtType(court),
+  checkin_started: {},
+  checkin_result: { status: 'verified', reason: null, points: 10, new_court: true },
+  streak_extended: { weeks: 3 },
+  account_deleted: {},
+};
+
+const fake = { capture: jest.fn(), screen: jest.fn() };
+
+function leaks(value: unknown): string[] {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  const found: string[] = [];
+  if (UUID_PATTERN.test(text)) found.push('uuid');
+  if (COORDINATE_PAIR_PATTERN.test(text)) found.push('coordinates');
+  if (text.includes(COURT_ID) || text.includes(court.id)) found.push('court id');
+  if (text.includes(CHECKIN_ID)) found.push('check-in id');
+  if (text.includes(String(court.location.latitude)) || text.includes(String(court.location.longitude)))
+    found.push('court location');
+  return found;
+}
+
+/** What PostHog would send: the captured call, passed through `before_send`. */
+function sent(event: string, properties: Record<string, unknown>): CaptureEvent {
+  return scrubEvent({ event, properties } as CaptureEvent);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  setAnalyticsClientForTests(fake as unknown as PostHog);
+});
+afterAll(() => setAnalyticsClientForTests(undefined));
+
+describe('events', () => {
+  it.each(Object.keys(SAMPLES) as (keyof AnalyticsEvents)[])('%s carries no id or coordinate', (name) => {
+    track(name, SAMPLES[name] as never);
+    const [event, props] = fake.capture.mock.calls[0];
+    expect(leaks(sent(event, props))).toEqual([]);
+  });
+
+  it('court_opened is the court type: surface family, access, indoor', () => {
+    expect(courtType({ surfaces: ['green_clay', 'hard'], access: 'permit', indoor: false })).toEqual({
+      surface: 'clay',
+      access: 'permit',
+      indoor: false,
+    });
+    expect(courtType({ surfaces: ['unknown'], access: 'unknown', indoor: null })).toEqual({
+      surface: 'unknown',
+      access: 'unknown',
+      indoor: null,
+    });
+  });
+
+  it('the scrubber drops ids and coordinates a careless call would add', () => {
+    const out = sent('court_opened', {
+      court_id: COURT_ID,
+      courtId: 'sample-mccarren',
+      checkin_ids: [CHECKIN_ID],
+      ref: `/rate/${CHECKIN_ID}`,
+      spot: '40.7208, -73.9507',
+      surface: 'hard',
+      distinct_id: 'user-1',
+    });
+    expect(out.properties).toEqual({ surface: 'hard', distinct_id: 'user-1' });
+    expect(leaks(out.properties)).toEqual([]);
+  });
+});
+
+describe('screen names', () => {
+  /** Every route file in src/app, as Expo Router segments (file names, groups included). */
+  function routeSegments(dir: string, prefix: string[] = []): string[][] {
+    const out: string[][] = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) out.push(...routeSegments(path.join(dir, entry.name), [...prefix, entry.name]));
+      else if (/\.tsx$/.test(entry.name) && !entry.name.startsWith('_')) {
+        const name = entry.name.replace(/\.tsx$/, '');
+        out.push(name === 'index' ? prefix : [...prefix, name]);
+      }
+    }
+    return out;
+  }
+  const routes = routeSegments(path.join(__dirname, '..', '..', 'app'));
+
+  it('covers the dynamic routes', () => {
+    const names = routes.map(screenName);
+    expect(names).toEqual(expect.arrayContaining(['court/[id]', 'rate/[checkinId]', 'rank/[courtId]', 'index']));
+  });
+
+  it.each(routes.map((r) => [r.join('/') || 'index', r]))('%s is sent as its route pattern', (_label, segments) => {
+    const name = screenName(segments as string[]);
+    expect(name).toBe((segments as string[]).filter((s) => !s.startsWith('(')).join('/') || 'index');
+    expect(leaks(name)).toEqual([]);
+  });
+
+  it('the screen hook sends the pattern, never the path with the court id', async () => {
+    mockSegments.value = ['court', '[id]'];
+    await renderHook(() => useScreenTracking());
+    expect(fake.screen).toHaveBeenCalledWith('court/[id]');
+    expect(leaks(fake.screen.mock.calls)).toEqual([]);
+  });
+
+  it('a path passed by mistake loses its values', () => {
+    trackScreen(`/court/${COURT_ID}`);
+    trackScreen(`/rate/${CHECKIN_ID}?courtId=${COURT_ID}`);
+    trackScreen('/checkin?courtId=sample-mccarren');
+    expect(fake.screen.mock.calls.map((c) => c[0])).toEqual(['court/[param]', 'rate/[param]', 'checkin']);
+    const out = sent('$screen', { $screen_name: `rank/${COURT_ID}` });
+    expect(out.properties?.$screen_name).toBe('rank/[param]');
+    expect(leaks(fake.screen.mock.calls)).toEqual([]);
+  });
+});

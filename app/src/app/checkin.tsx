@@ -14,6 +14,7 @@ import { checkinAttester, prepareAttestKey } from '@/lib/checkin/attest-native';
 import { CheckinError, startCheckinSession, submitCheckin } from '@/lib/checkin/client';
 import { LOCATION_PRIMER } from '@/lib/checkin/copy';
 import { FIX_MAX_AGE_MS, freshFix } from '@/lib/checkin/fix';
+import { withTimeout } from '@/lib/checkin/timeout';
 import type { CheckinSignals } from '@/lib/checkin/types';
 import { findCourt } from '@/lib/courts/cache';
 
@@ -53,19 +54,26 @@ export default function CheckinScreen() {
       router.replace({ pathname: '/choose-username', params: { next: 'checkin' } });
   }, [profile]);
 
-  const openSession = useCallback(async () => {
-    session.current = await startCheckinSession()
+  const openSession = useCallback(async (signal: AbortSignal) => {
+    const opened = await startCheckinSession(signal)
       .then((s) => ({ id: s.session_id, nonce: s.nonce, openedAt: Date.now() }))
       .catch((e: unknown) => {
         if (e instanceof CheckinError && !e.offline) setError(e.message);
         return null;
       });
+    // A request that timed out must not overwrite a newer session.
+    if (!signal.aborted) session.current = opened;
   }, []);
+
+  /** Opens a session ahead of the tap, giving up after the network timeout. */
+  const prepareSession = useCallback(() => {
+    withTimeout(openSession).catch(() => undefined);
+  }, [openSession]);
 
   useEffect(() => {
     if (!granted || !signedIn) return;
     let alive = true;
-    openSession();
+    prepareSession();
     // iOS App Attest: register this device's key ahead of the tap (no-op elsewhere or once registered).
     prepareAttestKey().catch(() => {});
     let sub: { remove(): void } | null = null;
@@ -77,7 +85,7 @@ export default function CheckinScreen() {
       alive = false;
       sub?.remove();
     };
-  }, [granted, signedIn, openSession]);
+  }, [granted, signedIn, prepareSession]);
 
   async function checkIn() {
     if (state?.kind === 'verifying') return;
@@ -90,23 +98,27 @@ export default function CheckinScreen() {
     }
     setError(null);
     setState({ kind: 'verifying' });
-    // Sessions last 5 minutes; open a fresh one if this one is about to lapse.
-    if (!session.current || Date.now() - session.current.openedAt > 4 * 60_000) await openSession();
-    const signals: CheckinSignals = {
-      session_id: session.current?.id ?? null,
-      court_id: courtId ?? null,
-      checked_in_at: new Date().toISOString(),
-      fix: {
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-        accuracy_m: position.coords.accuracy ?? 1000,
-        at: new Date(position.timestamp).toISOString(),
-        // Android: a mock location provider. iOS: CLLocation.sourceInformation.isSimulatedBySoftware.
-        mocked: position.mocked ?? false,
-      },
-    };
+    const checkedInAt = new Date().toISOString();
     try {
-      const result = await submitCheckin(signals, checkinAttester(session.current?.nonce ?? null));
+      // The network steps share one timeout; on a weak signal they fail as offline instead of spinning.
+      const result = await withTimeout(async (signal) => {
+        // Sessions last 5 minutes; open a fresh one if this one is about to lapse.
+        if (!session.current || Date.now() - session.current.openedAt > 4 * 60_000) await openSession(signal);
+        const signals: CheckinSignals = {
+          session_id: session.current?.id ?? null,
+          court_id: courtId ?? null,
+          checked_in_at: checkedInAt,
+          fix: {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+            accuracy_m: position.coords.accuracy ?? 1000,
+            at: new Date(position.timestamp).toISOString(),
+            // Android: a mock location provider. iOS: CLLocation.sourceInformation.isSimulatedBySoftware.
+            mocked: position.mocked ?? false,
+          },
+        };
+        return submitCheckin(signals, checkinAttester(session.current?.nonce ?? null), signal);
+      });
       // The session is spent either way.
       session.current = null;
       track('checkin_result', {
@@ -117,6 +129,8 @@ export default function CheckinScreen() {
       });
       setState({ kind: 'done', result });
     } catch (e) {
+      // The server may have used the session before the connection dropped.
+      session.current = null;
       const offline = e instanceof CheckinError && e.offline;
       setState({ kind: 'error', message: e instanceof Error ? e.message : String(e), offline });
     }
@@ -137,8 +151,11 @@ export default function CheckinScreen() {
           } as unknown as Href)
         }
         onRetry={() => {
+          // Start the flow over with a fresh session.
           setState(null);
-          openSession();
+          setError(null);
+          session.current = null;
+          prepareSession();
         }}
       />
     );
