@@ -43,7 +43,7 @@ begin
                            'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
                            'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence',
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings',
-                           'google_places_usage', 'area_weather_grid'] loop
+                           'google_places_usage', 'area_weather_grid', 'brief_runs'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
