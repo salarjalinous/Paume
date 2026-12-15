@@ -8,12 +8,13 @@ do $$
 declare got text; t text;
 begin
   -- Security definer functions a signed-out client may call: only aggregate readers of
-  -- public courts. Trigger functions are left out: Postgres refuses to call them outside a trigger.
+  -- public courts and the anonymous court gallery (its reader and its storage policy check).
+  -- Trigger functions are left out: Postgres refuses to call them outside a trigger.
   select coalesce(string_agg(p.proname, ',' order by p.proname), '') into got
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute');
-  assert got = 'court_summary', format('anon can call security definer functions: %s', got);
+  assert got = 'court_gallery,court_summary,gallery_object_visible', format('anon can call security definer functions: %s', got);
 
   -- Security definer functions a signed-in client may call. Each acts only as auth.uid().
   -- Adding one here is a reviewed decision; check-in functions stay service role only.
@@ -21,9 +22,11 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('authenticated', p.oid, 'execute');
-  assert got = 'accept_terms,block_user,court_summary,end_follow,find_user,friends_activity,is_moderator,mod_act,'
-    'mod_reports,my_connections,rate_court,report_content,report_user,request_follow,respond_follow,save_ranking,'
-    'set_age_band,unblock_user,username_available',
+  -- can_view_photo_object and photo_upload_allowed are the court-photos storage policy checks.
+  assert got = 'accept_terms,block_user,can_view_photo_object,court_gallery,court_summary,delete_photo,end_follow,'
+    'find_user,friends_activity,friends_photos,gallery_object_visible,is_moderator,mod_act,mod_reports,'
+    'my_connections,my_photos,photo_upload_allowed,rate_court,report_content,report_user,request_follow,'
+    'respond_follow,save_ranking,set_age_band,set_photo_sharing,start_photo,unblock_user,username_available',
     format('authenticated can call security definer functions: %s', got);
 
   -- Every security definer function pins its search_path.
@@ -37,7 +40,7 @@ begin
   foreach t in array array['checkin_location', 'checkin_sessions', 'device_attest_keys', 'review_queue',
                            'moderators', 'moderation_removals', 'content_reports', 'moderation_actions',
                            'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
-                           'ranking_comparisons'] loop
+                           'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
@@ -77,6 +80,14 @@ begin
   assert not has_table_privilege('authenticated', 'public.court_scores', 'insert, update, delete, truncate')
     and not has_table_privilege('anon', 'public.court_scores', 'insert, update, delete, truncate'),
     'clients can write court scores';
+
+  -- Photos: read own rows only (never the screening result), written only through functions.
+  assert not has_any_column_privilege('anon', 'public.checkin_photos', 'select, insert, update'), 'anon can touch photos';
+  assert not has_table_privilege('authenticated', 'public.checkin_photos', 'insert, update, delete, truncate')
+    and not has_any_column_privilege('authenticated', 'public.checkin_photos', 'insert, update'),
+    'clients can write photos';
+  assert not has_column_privilege('authenticated', 'public.checkin_photos', 'screen', 'select'),
+    'clients can read photo screening results';
 
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),
