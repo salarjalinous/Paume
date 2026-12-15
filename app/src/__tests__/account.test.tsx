@@ -6,17 +6,15 @@ import AccountScreen from '@/app/account';
 import { signOut } from '@/lib/auth/profile';
 import { getThemeName, resetThemeForTests } from '@/lib/theme/preference';
 
-jest.mock('expo-router', () => ({ router: { dismissAll: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { dismissAll: jest.fn(), push: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
 jest.mock('@/lib/analytics', () => ({
   analyticsOptedOut: () => false,
   setAnalyticsOptOut: jest.fn(),
 }));
+const mockAuth: { profile: unknown } = { profile: undefined };
 jest.mock('@/lib/auth/profile', () => ({
-  useProfile: () => ({
-    profile: { id: 'u1', username: 'salar', memberSince: '2026-12-13' },
-    reload: () => {},
-  }),
+  useProfile: () => ({ profile: mockAuth.profile, reload: () => {} }),
   signOut: jest.fn(async () => undefined),
   deleteAccount: jest.fn(),
 }));
@@ -26,6 +24,7 @@ jest.mock('@/lib/moderation/api', () => ({ isModerator: jest.fn(async () => mock
 beforeEach(() => {
   jest.clearAllMocks();
   mockMod.is = false;
+  mockAuth.profile = { id: 'u1', username: 'salar', memberSince: '2026-12-13' };
   resetThemeForTests();
 });
 
@@ -63,4 +62,27 @@ it('has a Theme setting that changes the theme', async () => {
   await waitFor(() => expect(getThemeName()).toBe('dark'));
   expect(screen.getByTestId('theme-dark').props.accessibilityState.checked).toBe(true);
   expect(screen.getByTestId('theme-clay').props.accessibilityState.checked).toBe(false);
+});
+
+it('opens signed out with theme and links, and hides the account rows', async () => {
+  mockAuth.profile = null;
+  await render(<AccountScreen />);
+  expect(screen.getByText('Settings')).toBeTruthy();
+  expect(screen.getByTestId('account-sign-in')).toBeTruthy();
+  expect(screen.getByTestId('account-analytics')).toBeTruthy();
+  expect(screen.getByTestId('theme-picker')).toBeTruthy();
+  expect(screen.getByTestId('account-contact')).toBeTruthy();
+  expect(screen.queryByTestId('account-sign-out')).toBeNull();
+  expect(screen.queryByTestId('account-delete')).toBeNull();
+  expect(screen.queryByTestId('account-moderation')).toBeNull();
+  await fireEvent.press(screen.getByTestId('account-sign-in'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/sign-in', params: { next: 'profile' } });
+});
+
+it('shows neither sign in nor sign out while the session is loading', async () => {
+  mockAuth.profile = undefined;
+  await render(<AccountScreen />);
+  expect(screen.queryByTestId('account-sign-in')).toBeNull();
+  expect(screen.queryByTestId('account-sign-out')).toBeNull();
+  expect(screen.queryByTestId('account-delete')).toBeNull();
 });

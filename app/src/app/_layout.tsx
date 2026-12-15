@@ -96,7 +96,7 @@ export default function RootLayout() {
             options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }}
           />
           <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
-          <Stack.Screen name="account" options={{ title: 'Account', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="account" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/index" options={{ title: 'Friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/find" options={{ title: 'Find friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/age" options={{ title: '', presentation: 'modal' }} />
