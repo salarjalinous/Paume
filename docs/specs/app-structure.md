@@ -7,7 +7,7 @@ Status: v1, 2026-12-14. Ported from Fuit's five-tab shell.
 | Tab | Route | What it does |
 | --- | --- | --- |
 | Home | `(tabs)/index` | Streak, courts near you, friends played, your recent check-ins |
-| Explore | `(tabs)/explore` | Courts map colored by surface, list fallback, data credit |
+| Explore | `(tabs)/explore` | Map of courts drawn as small courts in their surface color, search, surface, lights and indoor filters, selected-court sheet (Check in here, Court page), list mode, data credit |
 | Check in | `(tabs)/checkin` | Courts in range, "I played here" |
 | Social | `(tabs)/social` | Friends activity (court and day), find friends, requests; can be hidden by a PostHog flag |
 | Profile | `(tabs)/profile` | Username, streak, check-ins, points, Stadium, your courts |

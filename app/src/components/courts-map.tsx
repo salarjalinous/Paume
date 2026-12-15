@@ -1,8 +1,9 @@
-import Mapbox, { Camera, CircleLayer, LocationPuck, MapView, ShapeSource } from '@rnmapbox/maps';
+import Mapbox, { Camera, Images, LocationPuck, MapView, ShapeSource, StyleURL, SymbolLayer } from '@rnmapbox/maps';
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { SurfaceColors } from '@/constants/theme';
+import { MARKER_IMAGES } from '@/components/map/marker-images';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { courtsToGeoJSON } from '@/lib/courts/geojson';
 import type { NearbyCourt } from '@/lib/courts/nearby';
 import type { LatLng } from '@/lib/courts/types';
@@ -20,21 +21,28 @@ type Props = {
   zoom?: number;
   showUser: boolean;
   courts: readonly NearbyCourt[];
+  selectedId?: string | null;
   onSelectCourt: (id: string) => void;
+  /** Tap on the map away from a court. */
+  onPressMap?: () => void;
 };
 
-const surfaceColor = [
-  'match',
-  ['get', 'surface'],
-  ...Object.entries(SurfaceColors).flat(),
-  SurfaceColors.unknown,
-] as const;
-
-export function CourtsMap({ center, zoom = 13, showUser, courts, onSelectCourt }: Props) {
+/**
+ * Courts as small line-drawn courts in their surface color. Courts that earn no
+ * points today (closed, out of season) are drawn faint. The selected court is larger.
+ */
+export function CourtsMap({ center, zoom = 13, showUser, courts, selectedId, onSelectCourt, onPressMap }: Props) {
+  const scheme = useColorScheme();
   const shape = useMemo(() => courtsToGeoJSON(courts), [courts]);
 
   return (
-    <MapView style={StyleSheet.absoluteFill} scaleBarEnabled={false} logoEnabled attributionEnabled>
+    <MapView
+      style={StyleSheet.absoluteFill}
+      styleURL={scheme === 'dark' ? StyleURL.Dark : StyleURL.Light}
+      scaleBarEnabled={false}
+      logoEnabled
+      attributionEnabled
+      onPress={onPressMap}>
       <Camera
         defaultSettings={{ centerCoordinate: [center.longitude, center.latitude], zoomLevel: zoom }}
         centerCoordinate={[center.longitude, center.latitude]}
@@ -42,6 +50,7 @@ export function CourtsMap({ center, zoom = 13, showUser, courts, onSelectCourt }
         animationDuration={600}
       />
       {showUser && <LocationPuck puckBearingEnabled={false} />}
+      <Images images={MARKER_IMAGES} />
       <ShapeSource
         id="courts"
         shape={shape}
@@ -49,14 +58,15 @@ export function CourtsMap({ center, zoom = 13, showUser, courts, onSelectCourt }
           const id = e.features[0]?.properties?.id;
           if (typeof id === 'string') onSelectCourt(id);
         }}>
-        <CircleLayer
-          id="courts-circle"
+        <SymbolLayer
+          id="courts-glyph"
           style={{
-            circleRadius: ['interpolate', ['linear'], ['get', 'count'], 1, 7, 20, 13],
-            circleColor: surfaceColor as unknown as string,
-            circleOpacity: ['case', ['get', 'scores'], 1, 0.45],
-            circleStrokeColor: '#F6F3EC',
-            circleStrokeWidth: 2,
+            iconImage: ['concat', 'court-', ['get', 'surface']],
+            iconSize: ['case', ['==', ['get', 'id'], selectedId ?? ''], 1.7, 1],
+            iconOpacity: ['case', ['get', 'scores'], 1, 0.5],
+            iconAllowOverlap: true,
+            iconIgnorePlacement: true,
+            symbolSortKey: ['case', ['==', ['get', 'id'], selectedId ?? ''], 1, 0],
           }}
         />
       </ShapeSource>

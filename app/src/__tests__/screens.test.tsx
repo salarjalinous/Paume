@@ -32,7 +32,10 @@ jest.mock('@/lib/checkin/client', () => ({
   ...jest.requireActual('@/lib/checkin/client'),
   startCheckinSession: () => new Promise(() => {}),
 }));
-jest.mock('@/lib/checkin/attest-native', () => ({ prepareAttestKey: async () => {}, checkinAttester: () => undefined }));
+jest.mock('@/lib/checkin/attest-native', () => ({
+  prepareAttestKey: async () => {},
+  checkinAttester: () => undefined,
+}));
 
 const auth: { session: unknown; profile: unknown } = { session: null, profile: null };
 jest.mock('@/lib/auth/session', () => ({ useSession: () => auth.session }));
@@ -64,7 +67,13 @@ jest.mock('@/lib/social/api', () => {
   };
 });
 
-const checkin = (id: string, courtId: string, courtName: string, playedOn: string, extra: Partial<MyCheckin> = {}): MyCheckin => ({
+const checkin = (
+  id: string,
+  courtId: string,
+  courtName: string,
+  playedOn: string,
+  extra: Partial<MyCheckin> = {},
+): MyCheckin => ({
   id,
   courtId,
   courtName,
@@ -146,6 +155,18 @@ it('Explore lists courts with the data credit', async () => {
   await open('/explore');
   expect((await screen.findAllByTestId(/^explore-court-/)).length).toBeGreaterThan(0);
   expect(screen.getByText(/OpenStreetMap contributors \(ODbL\)/)).toBeTruthy();
+});
+
+it('Explore filters and searches the list', async () => {
+  await open('/explore');
+  const all = (await screen.findAllByTestId(/^explore-court-/)).length;
+  await fireEvent.press(screen.getByTestId('explore-filter-grass'));
+  expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
+  await fireEvent.press(screen.getByTestId('explore-filter-grass'));
+  expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(all);
+  await fireEvent.changeText(screen.getByTestId('explore-search'), 'zzzz no such court');
+  expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
+  expect(screen.getByText(/No courts match/)).toBeTruthy();
 });
 
 it('Explore rows open the court page', async () => {
