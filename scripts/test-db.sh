@@ -46,6 +46,36 @@ create or replace function auth.uid() returns uuid language sql stable as $f$
 $f$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
+
+-- Minimal stand-in for Supabase Storage: the two tables migrations and policies touch,
+-- with the columns they use, RLS on, and the client grants hosted Supabase gives. The
+-- Storage API authorizes an upload as an insert and a signed URL as a select on
+-- storage.objects under the caller's role, which tests reproduce directly.
+create schema if not exists storage;
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null unique,
+  owner uuid,
+  public boolean default false,
+  file_size_limit bigint,
+  allowed_mime_types text[],
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets (id),
+  name text,
+  owner uuid,
+  metadata jsonb,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  unique (bucket_id, name)
+);
+alter table storage.buckets enable row level security;
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
 SQL
 
 for f in supabase/migrations/*.sql; do
