@@ -13,7 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { csvCell } from './csv.ts';
 import { geocodeMissing } from './curated/geocode.ts';
 import { type CuratedFile, fileErrors, mapCurated } from './curated/map.ts';
-import { NYC_BBOX } from './geo.ts';
+import { haversineM, NYC_BBOX } from './geo.ts';
 import { combine } from './merge.ts';
 import { FACILITIES_URL, type FacilityRecord, mapParks, PROPERTIES_URL, type PropertyRecord, TENNIS_WHERE } from './nycparks/map.ts';
 import { mapOsmSites, type OsmElement, overpassQuery } from './osm/map.ts';
@@ -104,6 +104,20 @@ const curated = only('--curated-only') ? await loadCurated() : [];
 const { courts, dropped, duplicates } = combine(parks, osm, curated);
 const hidden = courts.filter((c) => c.reviewStatus === 'rejected').length;
 console.log(`combined: ${courts.length} courts (${dropped} private OSM sites dropped; ${duplicates} OSM duplicates and ${hidden - duplicates} risky OSM sites hidden as rejected)`);
+
+// For each curated venue, the nearest other tennis sites within 1 km, so a reviewer can
+// check or move a geocoded pin from the run log (venue and court locations only).
+for (const v of courts.filter((c) => c.sourceName === 'paume_curated')) {
+  const near = courts
+    .filter((c) => c.sourceName !== 'paume_curated')
+    .map((c) => ({ c, d: haversineM(v.latitude, v.longitude, c.latitude, c.longitude) }))
+    .filter((x) => x.d <= 1000)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 4);
+  for (const { c, d } of near) {
+    console.log(`curated near: ${v.sourceId} <- ${c.sourceName}:${c.sourceId} "${c.name ?? ''}" ${c.latitude},${c.longitude} ${Math.round(d)} m`);
+  }
+}
 
 await mkdir('out', { recursive: true });
 await writeFile('out/courts.ndjson', courts.map((c) => JSON.stringify(c)).join('\n') + '\n');
