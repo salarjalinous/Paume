@@ -18,9 +18,11 @@ import { track } from '@/lib/analytics';
 import { findCourt } from '@/lib/courts/cache';
 import { courtStatusLine, sourceCredit } from '@/lib/courts/describe';
 import { markerSurface } from '@/lib/courts/geojson';
-import { shownMeters } from '@/lib/courts/summary';
+import { ratingsLine, shownMeters } from '@/lib/courts/summary';
+import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { courtSummary } from '@/lib/courts/types';
 import { openCheckin } from '@/lib/navigation';
+import { WAIT_LABELS } from '@/lib/ratings/meters';
 
 /**
  * Court page (docs/specs/ui-build.md, Court page): the court drawn from above, what it
@@ -32,7 +34,7 @@ export default function CourtScreen() {
   const court = id ? findCourt(id) : null;
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const summary = useCourtSummary(court?.id ?? null);
+  const summary = useCourtSummary(court?.id ?? null, loadCourtSummary);
 
   useEffect(() => {
     if (court) track('court_opened', { court_id: court.id });
@@ -111,8 +113,21 @@ export default function CourtScreen() {
             <ThemedText type="smallBold" accessibilityRole="header" style={styles.h2}>
               What players say
             </ThemedText>
-            {meters.length ? (
-              meters.map((m) => <MeterBar key={m.id} mode="read" label={m.label} value={m.mean} n={m.n} />)
+            {meters.length || summary.wait ? (
+              <>
+                {summary.wait ? (
+                  <ThemedText type="small" testID="court-wait">
+                    Wait: {WAIT_LABELS[summary.wait.top].toLowerCase()}, say {summary.wait.count} of {summary.wait.n}{' '}
+                    players
+                  </ThemedText>
+                ) : null}
+                {meters.map((m) => (
+                  <MeterBar key={m.id} mode="read" label={m.label} value={m.mean} n={m.n} />
+                ))}
+                <ThemedText type="caption" themeColor="textSecondary" testID="court-ratings-count">
+                  {ratingsLine(summary.ratings, summary.lastRatedAt)}
+                </ThemedText>
+              </>
             ) : (
               <ThemedText type="caption" themeColor="textSecondary">
                 Ratings for surface, nets, lights, and how busy it gets appear here after players check in. Each one

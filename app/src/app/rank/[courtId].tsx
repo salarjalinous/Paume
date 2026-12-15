@@ -13,6 +13,7 @@ import { markerSurface } from '@/lib/courts/geojson';
 import { courtSummary, type Court } from '@/lib/courts/types';
 import {
   answer,
+  comparisons,
   isDone,
   nextOpponent,
   progress,
@@ -48,7 +49,7 @@ export default function RankScreen() {
   }, [courtId]);
 
   useEffect(() => {
-    if (state && state.position !== null) saveRanking(resultList(state));
+    if (state && state.position !== null) saveRanking(resultList(state), comparisons(state));
   }, [state]);
 
   if (!state || !courtId) {

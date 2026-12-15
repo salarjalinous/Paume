@@ -199,10 +199,12 @@ it("a court page shows players' meters with counts, and hides thin ones (Rule 2)
     scorePlayers: 312,
     lastRatedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
     yourRank: 2,
+    ratings: 204,
     meters: [
       { id: 'surface', label: 'Surface', mean: 4.3, n: 198 },
       { id: 'value', label: 'Value', mean: 5, n: 2 },
     ],
+    wait: { top: 'walked_on', count: 120, n: 180 },
     live: { free: 4, total: 26, reports: 9, minutes: 30 },
     typical: null,
   };
@@ -210,6 +212,10 @@ it("a court page shows players' meters with counts, and hides thin ones (Rule 2)
   expect(screen.getByText('8.4')).toBeTruthy();
   expect(screen.getByLabelText('Surface 4.3 of 5 from 198 players')).toBeTruthy();
   expect(screen.queryByText('Value')).toBeNull();
+  expect(screen.getByTestId('court-wait')).toHaveTextContent(/walked on, say 120 of 180 players/);
+  expect(screen.getByTestId('court-ratings-count')).toHaveTextContent(
+    '204 ratings in the last year, latest 2 days ago',
+  );
   expect(screen.getByTestId('court-busy')).toHaveTextContent(/About 4 of 26 courts free/);
   mockSummary.value = null;
 });

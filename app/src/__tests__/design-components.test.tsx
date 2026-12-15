@@ -48,8 +48,8 @@ describe('ScoreFigure (Rule 2)', () => {
   it('shows the score only beside its count and recency', async () => {
     await render(<ScoreFigure score={8.43} n={312} lastRatedAt="2026-06-11T10:00:00Z" yourRank={2} now={NOW} />);
     expect(screen.getByText('8.4')).toBeTruthy();
-    expect(screen.getByText(/312 ratings, latest 2 days ago/)).toBeTruthy();
-    expect(screen.getByLabelText(/Players' score 8.4 out of 10, 312 ratings/)).toBeTruthy();
+    expect(screen.getByText(/from 312 players, latest 2 days ago/)).toBeTruthy();
+    expect(screen.getByLabelText(/Players' score 8.4 out of 10, from 312 players/)).toBeTruthy();
   });
 
   it('hides the number below the minimum count', async () => {

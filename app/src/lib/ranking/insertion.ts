@@ -20,7 +20,12 @@ export type Insertion = {
   /** Final index in the new list, or null while placing or when skipped. */
   readonly position: number | null;
   readonly skipped: boolean;
+  /** Every answer so far, in order: the opponent and how the candidate compared. */
+  readonly answers: readonly { opponent: string; verdict: Verdict }[];
 };
+
+/** One answer as the server stores it (`save_ranking`). */
+export type Comparison = { winner: string; loser: string; tie: boolean };
 
 export function maxQuestions(listLength: number): number {
   return listLength <= 0 ? 0 : Math.ceil(Math.log2(listLength + 1));
@@ -37,6 +42,7 @@ export function startInsertion(list: readonly string[], candidate: string): Inse
     asked: 0,
     position: rest.length === 0 ? 0 : null,
     skipped: false,
+    answers: [],
   };
 }
 
@@ -55,10 +61,11 @@ export function answer(s: Insertion, verdict: Verdict): Insertion {
   if (isDone(s)) return s;
   const mid = Math.floor((s.lo + s.hi) / 2);
   const asked = s.asked + 1;
-  if (verdict === 'same') return { ...s, asked, position: mid + 1 };
+  const answers = [...s.answers, { opponent: s.list[mid], verdict }];
+  if (verdict === 'same') return { ...s, asked, answers, position: mid + 1 };
   const lo = verdict === 'worse' ? mid + 1 : s.lo;
   const hi = verdict === 'better' ? mid : s.hi;
-  return { ...s, asked, lo, hi, position: lo >= hi ? lo : null };
+  return { ...s, asked, answers, lo, hi, position: lo >= hi ? lo : null };
 }
 
 export function skip(s: Insertion): Insertion {
@@ -69,6 +76,16 @@ export function skip(s: Insertion): Insertion {
 export function resultList(s: Insertion): string[] {
   if (s.position === null) return [...s.list];
   return [...s.list.slice(0, s.position), s.candidate, ...s.list.slice(s.position)];
+}
+
+/** The answers as pairwise comparisons for the aggregate score. Empty when skipped. */
+export function comparisons(s: Insertion): Comparison[] {
+  if (s.skipped) return [];
+  return s.answers.map(({ opponent, verdict }) =>
+    verdict === 'worse'
+      ? { winner: opponent, loser: s.candidate, tie: false }
+      : { winner: s.candidate, loser: opponent, tie: verdict === 'same' },
+  );
 }
 
 /** Progress for the header: "3 of about 5". */
