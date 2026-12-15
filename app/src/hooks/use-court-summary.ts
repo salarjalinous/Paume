@@ -8,18 +8,25 @@ import { EMPTY_SUMMARY, type CourtSummaryData } from '@/lib/courts/summary';
  * busyness.md); the page renders its empty states meanwhile.
  */
 export function useCourtSummary(courtId: string | null, load?: (id: string) => Promise<CourtSummaryData | null>) {
-  const [data, setData] = useState<CourtSummaryData>(EMPTY_SUMMARY);
+  return useCourtSummaryState(courtId, load).data;
+}
+
+/** The summary plus `loaded`: true once the load for this court finished (or there is none). */
+export function useCourtSummaryState(
+  courtId: string | null,
+  load?: (id: string) => Promise<CourtSummaryData | null>,
+): { data: CourtSummaryData; loaded: boolean } {
+  const [state, setState] = useState<{ id: string; data: CourtSummaryData } | null>(null);
   useEffect(() => {
     if (!courtId || !load) return;
     let live = true;
     load(courtId)
-      .then((d) => {
-        if (live && d) setData(d);
-      })
-      .catch(() => {});
+      .then((d) => live && setState({ id: courtId, data: d ?? EMPTY_SUMMARY }))
+      .catch(() => live && setState({ id: courtId, data: EMPTY_SUMMARY }));
     return () => {
       live = false;
     };
   }, [courtId, load]);
-  return data;
+  const done = !!courtId && state?.id === courtId;
+  return { data: done ? state.data : EMPTY_SUMMARY, loaded: done || !load };
 }

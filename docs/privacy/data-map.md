@@ -73,6 +73,7 @@ Risk review, not legal advice. Confirm with a licensed attorney before relying o
 | PostHog anonymous distinct id, device model, OS, app version, locale | PostHog | Team | 1 year | Device ID? Declared under Product interaction; confirm |
 | IP address at PostHog | Discarded (project setting "Discard client IP data"); `disableGeoip: true` in `POSTHOG_OPTIONS` | Nobody | Not stored | Not collected |
 | Map tile requests (viewport, IP, SDK and device details) | Mapbox | Mapbox | Mapbox's terms. Telemetry off (`setTelemetryEnabled(false)`) | Not declared by Paume (no location sent by Paume) |
+| Court Google lookups (court name and location from our server; photo loads from the device with IP and device details) | Google Maps Platform (Places API) | Google | Nothing stored except the court's place ID; Google's terms for photo requests | Not declared by Paume (no user data sent by Paume) |
 | Update checks (IP, platform, runtime version, EAS client id) | Expo | Expo | Expo's terms | Not declared (confirm) |
 | Moderator alert email | Resend, then moderators' inboxes | Moderators | Inbox retention | Covered by reports row |
 | Support email | Google Workspace (`hello@playpaume.com`) | Team | As needed | Outside the app (mailto) |

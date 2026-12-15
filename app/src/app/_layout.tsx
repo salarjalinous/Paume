@@ -5,6 +5,7 @@ import { EBGaramond_500Medium } from '@expo-google-fonts/eb-garamond/500Medium';
 import { HankenGrotesk_400Regular } from '@expo-google-fonts/hanken-grotesk/400Regular';
 import { HankenGrotesk_500Medium } from '@expo-google-fonts/hanken-grotesk/500Medium';
 import { HankenGrotesk_600SemiBold } from '@expo-google-fonts/hanken-grotesk/600SemiBold';
+import { Roboto_400Regular } from '@expo-google-fonts/roboto/400Regular';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -53,6 +54,8 @@ export default function RootLayout() {
     HankenGrotesk_400Regular,
     HankenGrotesk_500Medium,
     HankenGrotesk_600SemiBold,
+    // Google Maps attribution text must be Roboto (docs/specs/google-places.md).
+    Roboto_400Regular,
   });
   const ready = (fontsLoaded || fontError != null) && themeLoaded;
   useEffect(() => {

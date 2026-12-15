@@ -81,8 +81,17 @@ jest.mock('@/lib/ranking/store', () => ({
 const mockTop: { value: unknown[] } = { value: [] };
 jest.mock('@/lib/ranking/top', () => ({ loadTopCourts: async () => mockTop.value }));
 const mockSummary: { value: unknown } = { value: null };
-jest.mock('@/hooks/use-court-summary', () => ({
-  useCourtSummary: () => mockSummary.value ?? jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY,
+jest.mock('@/hooks/use-court-summary', () => {
+  const summary = () => mockSummary.value ?? jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY;
+  return {
+    useCourtSummary: summary,
+    useCourtSummaryState: () => ({ data: summary(), loaded: true }),
+  };
+});
+const mockGoogle = jest.fn(async (_id: string): Promise<unknown> => null);
+jest.mock('@/lib/google/places', () => ({
+  ...jest.requireActual('@/lib/google/places'),
+  loadGooglePlace: (id: string) => mockGoogle(id),
 }));
 
 const auth: { session: unknown; profile: unknown } = { session: null, profile: null };
@@ -335,6 +344,33 @@ it("a court page shows players' meters with counts, and hides thin ones (Rule 2)
     '204 ratings in the last year, latest 2 days ago',
   );
   expect(screen.getByTestId('court-busy')).toHaveTextContent(/About 4 of 26 courts free/);
+  mockSummary.value = null;
+});
+
+it('a new court shows its Google Maps rating and photos under players, with attribution', async () => {
+  mockGoogle.mockClear();
+  mockGoogle.mockResolvedValueOnce({
+    name: 'McCarren Park Tennis Courts',
+    rating: 4.3,
+    ratingCount: 212,
+    mapsUri: 'https://maps.google.com/?cid=1',
+    photos: [{ uri: 'https://lh3.googleusercontent.com/p1', width: 1200, height: 800, authors: [{ name: 'Ana', uri: null }], mapsUri: null }],
+  });
+  await open('/court/sample-mccarren');
+  expect(await screen.findByTestId('google-place')).toBeTruthy();
+  expect(screen.getByTestId('google-attribution')).toHaveTextContent('Google Maps');
+  expect(screen.getByTestId('google-rating')).toHaveTextContent('4.3 out of 5 from 212 reviews');
+  expect(screen.getByText('Ana')).toBeTruthy();
+  expect(mockGoogle).toHaveBeenCalledWith('sample-mccarren');
+});
+
+it('a court players have rated well enough skips the live Google call and keeps a plain link', async () => {
+  mockGoogle.mockClear();
+  mockSummary.value = { ...jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY, ratings: 40, scorePlayers: 25 };
+  await open('/court/sample-mccarren');
+  expect(screen.getByText('Look it up on Google Maps')).toBeTruthy();
+  expect(screen.queryByTestId('google-place')).toBeNull();
+  expect(mockGoogle).not.toHaveBeenCalled();
   mockSummary.value = null;
 });
 

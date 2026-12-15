@@ -7,13 +7,15 @@ import { BusyHistogram } from '@/components/busyness/busy-histogram';
 import { BusyTicks } from '@/components/busyness/busy-ticks';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
+import { GooglePlaceSection } from '@/components/google/google-place-section';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { COURT_M } from '@/lib/courts/geometry';
-import { useCourtSummary } from '@/hooks/use-court-summary';
+import { useCourtSummaryState } from '@/hooks/use-court-summary';
+import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
@@ -23,6 +25,7 @@ import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { courtSummary } from '@/lib/courts/types';
+import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { openCheckin } from '@/lib/navigation';
 import { WAIT_LABELS } from '@/lib/ratings/meters';
 
@@ -37,7 +40,9 @@ export default function CourtScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const summary = useCourtSummary(court?.id ?? null, loadCourtSummary);
+  const { data: summary, loaded: summaryLoaded } = useCourtSummaryState(court?.id ?? null, loadCourtSummary);
+  // Google content fills in while Paume players have little to say (docs/specs/google-places.md).
+  const google = useGooglePlace(court?.id ?? null, summaryLoaded && wantsGoogle(summary));
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -167,6 +172,17 @@ export default function CourtScreen() {
                 shows how many players rated it and when.
               </ThemedText>
             )}
+          </View>
+
+          <View style={styles.block} testID="court-google">
+            {summaryLoaded && wantsGoogle(summary) ? (
+              <GooglePlaceSection place={google.place} loading={google.loading} searchUrl={googleMapsSearchUrl(court)} />
+            ) : summaryLoaded ? (
+              <TextButton
+                label="Look it up on Google Maps"
+                onPress={() => Linking.openURL(googleMapsSearchUrl(court))}
+              />
+            ) : null}
           </View>
 
           {court.bookingUrl ? (
