@@ -60,6 +60,43 @@ end $$;
 drop schema net cascade;
 drop schema vault cascade;
 
+-- ensure_area_weather_vault (20261221100000): clients cannot call it; without Vault it does
+-- nothing; with a stand-in shaped like hosted Supabase (create_secret has a fourth argument)
+-- it creates both secrets once and never replaces them.
+do $$
+begin
+  assert not has_function_privilege('anon', 'public.ensure_area_weather_vault()', 'execute')
+    and not has_function_privilege('authenticated', 'public.ensure_area_weather_vault()', 'execute'),
+    'clients can create Vault secrets';
+  assert public.ensure_area_weather_vault() = 0, 'created secrets without Vault';
+end $$;
+create schema vault;
+create table vault.secrets (name text unique, secret text, description text);
+create function vault.create_secret(new_secret text, new_name text default null, new_description text default '',
+                                    new_key_id uuid default null)
+returns uuid language sql as $f$
+  insert into vault.secrets values (new_name, new_secret, new_description);
+  select gen_random_uuid();
+$f$;
+do $$
+declare v_secret text;
+begin
+  insert into vault.secrets values ('project_url', 'https://kept.example', 'set by hand');
+  assert public.ensure_area_weather_vault() = 1, 'expected only the cron secret to be created';
+  select secret into v_secret from vault.secrets where name = 'area_weather_cron_secret';
+  assert v_secret ~ '^[0-9a-f]{64}$', format('cron secret is not 64 hex characters: %s', length(v_secret));
+  assert (select secret from vault.secrets where name = 'project_url') = 'https://kept.example',
+    'an existing project_url was replaced';
+  assert public.ensure_area_weather_vault() = 0, 'a second run created secrets';
+  assert (select secret from vault.secrets where name = 'area_weather_cron_secret') = v_secret,
+    'a second run replaced the cron secret';
+  delete from vault.secrets;
+  assert public.ensure_area_weather_vault() = 2, 'expected both secrets on an empty Vault';
+  assert (select secret from vault.secrets where name = 'project_url') = 'https://zlysnuawurjepyfkcpwc.supabase.co',
+    'wrong project_url';
+end $$;
+drop schema vault cascade;
+
 -- The service role (the area-weather Edge Function) upserts rows, idempotently.
 set local role service_role;
 insert into public.area_weather (area, label, latitude, longitude, fetched_at, valid_from, valid_until,

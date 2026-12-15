@@ -93,7 +93,7 @@ The Home page shows the National Weather Service forecast for each borough. The 
 1. **Deploy database** with "Apply" checked (creates `area_weather`, the two Vault secrets and the hourly pg_cron job), then **Deploy Edge Functions** (deploys `area-weather` without JWT verification; it accepts only the Vault secret header).
 2. Check it: in the SQL Editor run `select public.request_area_weather_refresh();` (it returns a request id), wait a few seconds, then `select area, temp_f, short_forecast, fetched_at from public.area_weather;` shows five rows. If not, `select status_code, content from net._http_response order by created desc limit 1;` shows the function's answer, and the function's logs say which borough failed.
 
-To rotate the secret, run `select vault.update_secret((select id from vault.secrets where name = 'area_weather_cron_secret'), replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''));`. Nothing else changes, because the function reads the same Vault value.
+If the weather brief never appears, `select name from vault.secrets;` should list `area_weather_cron_secret` and `project_url`; `select public.ensure_area_weather_vault();` creates any that are missing and keeps the rest. To rotate the secret, run `select vault.update_secret((select id from vault.secrets where name = 'area_weather_cron_secret'), replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''));`. Nothing else changes, because the function reads the same Vault value.
 
 ## Google sign-in
 
