@@ -130,7 +130,12 @@ export function checkBrief(model: ModelBrief, seen: ReadonlySet<string>, paumeRa
 
   let summary = String(model.summary ?? '').replace(/\s+/g, ' ').trim();
   if (!summary) summary = THIN_TEXT;
-  if (summary.length > MAX_SUMMARY) problems.push(`summary is ${summary.length} characters`);
+  if (summary.length > MAX_SUMMARY) {
+    // Keep whole sentences: cut at the last sentence end that fits, else hold.
+    const cut = summary.slice(0, MAX_SUMMARY).match(/^.*[.!?](?=\s|$)/s)?.[0];
+    if (cut && cut.length >= 80) summary = cut;
+    else problems.push(`summary is ${summary.length} characters`);
+  }
   for (const [re, what] of PERSONAL) if (re.test(summary)) problems.push(`summary has a ${what}`);
   if (RULE_BREAKING.test(summary)) problems.push('summary rewards breaking venue rules');
 

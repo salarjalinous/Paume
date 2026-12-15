@@ -4,7 +4,7 @@ Founder approved the data model and cadence on 2026-12-15. Full spec with cost t
 
 ## Goal
 
-Every court page in all five boroughs shows a short brief of what people say about the court online and on Paume, with its sources and the date it was researched. About $38 a month in AI research at the approved cadence.
+Every court page in all five boroughs shows a short brief of what people say about the court online and on Paume, with its sources and the date it was researched. The run covers every court players can see (156 on 2026-12-15; the catalog's other rows are merged duplicates or hidden OSM sites, which get briefs once approved). The 10-court trial cost $0.026 a court, so the approved cadence costs well under the $38 a month estimated for 840 courts.
 
 ## Sources
 

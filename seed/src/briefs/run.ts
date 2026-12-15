@@ -63,6 +63,16 @@ const courtsRaw = await all<CourtRow>((a, b) =>
 // The same filter clients see (RLS): never private, opted out, removed or rejected courts.
 const visible = courtsRaw.filter((c) => !c.opted_out && c.access !== 'private' && c.status !== 'removed' && c.review_status !== 'rejected');
 
+// Pins come from courts_by_id (lat/lng as numbers), to tell apart generic names like "Tennis Courts".
+const pins = new Map<string, { latitude: number; longitude: number }>();
+for (let i = 0; i < visible.length; i += 200) {
+  const { data, error } = await db.rpc('courts_by_id', { p_ids: visible.slice(i, i + 200).map((c) => c.id) });
+  if (error) throw error;
+  for (const r of (data ?? []) as Array<{ id: string; latitude: number; longitude: number }>) {
+    pins.set(r.id, { latitude: r.latitude, longitude: r.longitude });
+  }
+}
+
 const since12m = new Date(Date.now() - 365 * 86_400_000).toISOString();
 const ratings = await all<{ court_id: string }>((a, b) =>
   db.from('court_ratings').select('court_id').eq('status', 'counted').gte('created_at', since12m).order('id').range(a, b));
@@ -89,6 +99,7 @@ const courts: CourtForBrief[] = visible.map((c) => {
   const last = newest.get(c.id);
   return {
     id: c.id, name: c.name, borough: c.borough, address: c.address, operator: c.operator, access: c.access,
+    latitude: pins.get(c.id)?.latitude ?? null, longitude: pins.get(c.id)?.longitude ?? null,
     status: c.status, surfaces: c.surfaces ?? [], indoor: c.indoor, websiteUrl: c.website_url,
     curated: c.source_name === CURATED_SOURCE,
     paumeRatings: ratingCount.get(c.id) ?? 0, checkins90d: checkin90.get(c.id) ?? 0, checkins30d: checkin30.get(c.id) ?? 0,
