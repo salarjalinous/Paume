@@ -95,6 +95,16 @@ The Home page shows the National Weather Service forecast for each borough. The 
 
 If the weather brief never appears, `select name from vault.secrets;` should list `area_weather_cron_secret` and `project_url`; `select public.ensure_area_weather_vault();` creates any that are missing and keeps the rest. To rotate the secret, run `select vault.update_secret((select id from vault.secrets where name = 'area_weather_cron_secret'), replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''));`. Nothing else changes, because the function reads the same Vault value.
 
+## Word on the court (weekly court briefs)
+
+A Monday job researches courts and writes the "Word on the court" brief on each court page (`docs/specs/court-briefs.md`). It needs an Anthropic API key.
+
+1. Create a key in the Anthropic Console: https://console.anthropic.com/settings/keys (name it `paume-court-briefs`). Set a monthly spend limit of $60 under https://console.anthropic.com/settings/limits as a backstop.
+2. Add it as the GitHub repository secret `ANTHROPIC_API_KEY`: https://github.com/salarjalinous/Paume/settings/secrets/actions/new
+3. **Deploy database** with "Apply" checked (creates `court_briefs` and `brief_runs`).
+4. Trial: Actions > Court briefs > Run workflow, kind `backfill`, limit `10`, dry run on. Read the printed briefs. Then run again with dry run off and limit blank for the first full backfill (about $19). After that it runs itself every Monday.
+5. Optional: repository variable `BRIEF_MONTHLY_CAP_USD` changes the $60 cap.
+
 ## Google sign-in
 
 One Google OAuth client of type Web application in a new Google Cloud project `Paume`. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client id and secret into Supabase > Authentication > Providers > Google yourself. Publish the consent screen before launch (needs the privacy policy URL).
