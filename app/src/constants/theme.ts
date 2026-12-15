@@ -8,10 +8,10 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 /**
- * "Chalk" palette (default direction from the project brief until the founder picks one):
- * chalk-white paper, ink text, clay orange as the one accent. Grass green, hard-court
- * blue and ball yellow appear only as surface markers on the map and in Stadium.
- * Dark mode is a night session: dark court, chalk lines, lifted clay.
+ * Light mode is "Chalk" (founder pick, 2026-12-15): chalk-white paper, ink text, clay
+ * orange as the one accent. Dark mode is "Night session": dark court green, chalk
+ * lines, ball yellow for actions. Grass green, hard-court blue and the other surface
+ * colors appear only as court drawings and map markers.
  * Contrast is tested in lib/__tests__/theme.test.ts.
  */
 export const Colors = {
@@ -23,17 +23,29 @@ export const Colors = {
     backgroundSelected: '#E2DCCF',
     drawing: '#8A8F86',
     accent: '#A4471F',
+    /** Text and icons on an accent fill. */
+    onAccent: '#F6F3EC',
+    /** Hairlines between sections. */
+    rule: '#DCD5C7',
+    /** Unfilled steps of a meter, empty busyness ticks. */
+    meterEmpty: '#DED7C9',
   },
   dark: {
-    text: '#EEECE5',
-    textSecondary: '#B4B7AE',
-    background: '#141816',
-    backgroundElement: '#1E2320',
-    backgroundSelected: '#2A302C',
-    drawing: '#6E746B',
-    accent: '#E58A5C',
+    text: '#EEF0E8',
+    textSecondary: '#A6B1A5',
+    background: '#0F1A15',
+    backgroundElement: '#1A2A22',
+    backgroundSelected: '#24372D',
+    drawing: '#6F8A78',
+    accent: '#D9E14B',
+    onAccent: '#0F1A15',
+    rule: '#24372D',
+    meterEmpty: '#2C4236',
   },
 } as const;
+
+/** Corner radius for buttons, cards, sheets and choice blocks. Never pill shaped. */
+export const Radius = { control: 10, sheet: 22 } as const;
 
 /** Court surface colors: markers only, never large fills (docs/design/brand-direction.md). */
 export const SurfaceColors = {
@@ -45,6 +57,21 @@ export const SurfaceColors = {
   carpet: '#6B4F7A',
   other: '#6E746B',
   unknown: '#8A8F86',
+} as const;
+
+/** Surface colors for line drawings (court glyphs), readable on each background. */
+export const SurfaceLineColors = {
+  light: { ...SurfaceColors, unknown: '#737970' },
+  dark: {
+    clay: '#E08A63',
+    green_clay: '#8DB27A',
+    grass: '#7DB46A',
+    artificial_grass: '#8FB873',
+    hard: '#77A6DA',
+    carpet: '#B497C4',
+    other: '#93A396',
+    unknown: '#93A396',
+  },
 } as const;
 
 /** Ball yellow: sparing accent for a single highlight (a new court, a streak week). */

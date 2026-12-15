@@ -1,4 +1,4 @@
-import { Colors, SurfaceColors } from '@/constants/theme';
+import { Colors, Radius, SurfaceColors, SurfaceLineColors } from '@/constants/theme';
 import { contrastRatio } from '@/lib/color/contrast';
 
 // babel-jest hoists this above the imports; theme.ts pulls in a CSS file.
@@ -22,5 +22,26 @@ describe('Chalk palette', () => {
     for (const color of Object.values(SurfaceColors)) {
       expect(contrastRatio('#FFFFFF', color)).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe('Chalk and Night tokens', () => {
+  it.each(['light', 'dark'] as const)('%s text on an accent fill is readable', (mode) => {
+    expect(contrastRatio(Colors[mode].onAccent, Colors[mode].accent)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['light', 'dark'] as const)('%s court drawings stand out from the background and cards', (mode) => {
+    for (const color of Object.values(SurfaceLineColors[mode])) {
+      expect(contrastRatio(color, Colors[mode].background)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(color, Colors[mode].backgroundElement)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.each(['light', 'dark'] as const)('%s filled meter steps stand out from empty ones', (mode) => {
+    expect(contrastRatio(Colors[mode].accent, Colors[mode].meterEmpty)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('corners are rounded but never pill shaped', () => {
+    expect(Radius.control).toBeLessThan(16);
   });
 });
