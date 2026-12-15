@@ -17,7 +17,21 @@ Turn the six mockup screens (map, court page, check-in result, rating, pairwise 
 | Pairwise ranking | `rank/[courtId]` (new modal) | no | Progress, two court cards, too close to call, skip, list so far |
 | Stadium | `(tabs)/profile` | partial | Title, three figures, surfaces played, top courts, cities |
 
-Tab bar stays native (`NativeTabs`, system look on iOS); only the tint follows the theme. Tabs, approved by the founder 2026-12-15: Map (the index route, so the app opens on it), Ranked, Check in, Friends, Stadium. Home's content moved to the map, Friends and Stadium.
+Tab bar stays native (`NativeTabs`, system look on iOS); only the tint follows the theme. Tabs, approved by the founder 2026-12-15: Map (the index route, so the app opens on it), Ranked, Check in, Friends, Stadium. Update 2026-12-15, pending founder confirmation: Home replaces Check in and comes first (Home, Map, Ranked, Friends, Stadium), and the app opens on it (section 2a). The arrangement lives in `TAB_ORDER` in `components/app-tabs.tsx`.
+
+### 2a. Home (`(tabs)/home`, first tab)
+
+The founder asked for a landing page with activity and the closest courts with their ratings and conditions. One column, top to bottom, no cards or dividers:
+
+| Block | Shows | From |
+| --- | --- | --- |
+| Title | Today's date ("Tuesday, December 15") | the phone |
+| Check in | Primary button; "You're at [court]" when a court is within 150 m of the coarse fix, else "Check in when you're on court. No photo needed." | `nearby_courts`, `courtsInRange`, `openCheckin` |
+| Courts near you | 4 courts, open ones nearest first, then unconfirmed, then closed. Per court: court drawing (dashed when closed today), name, distance, "6 hard courts, indoor" in a heavier line, access in plain words plus today's condition from `courtStatusLine`, players' score (10 players or more) and surface meter (3 ratings or more) with counts and the latest rating, typical busyness for this New York hour (or live reports) with check-in and player counts. Then "6 closer courts are closed for the season" and the OSM credit when an OSM row is listed. Without location: courts near Central Park, labelled, with a primer and "Use my location"; no distances | `nearby_courts` (10 km, point rounded to 3 decimals), `court_summary`, `court_busyness` |
+| Before you play | Weather for the nearest court's borough with a plain wind line ("Wind 14 mph, gusts 25: expect a tough toss outdoors"), hidden without a row or when over 3 hours old; sunset at the nearest court and how many open courts above are indoor or lit; off-season only, when NYC Parks outdoor courts reopen and how many indoor and bubble venues within the loaded radius are open; the weekly streak line (signed in) | `area_weather` by borough name, `sunTimes`, loaded courts, `streakLine` |
+| Activity | Signed in: up to 3 friends' check-ins from `friends_activity` (court and day only) and a link to Friends, only when the Friends tab is on and its gate is passed; then your last stamp, linking to your check-ins. Signed out: an invitation to sign in | `friends_activity`, `useMyRecord` |
+
+Every row is one tappable element with a spoken label. Tests: `app/src/__tests__/home.test.tsx`, `app/src/lib/__tests__/home.test.ts`. Screenshots (fixture data): `design/home/` in the project files.
 
 ## 3. Tokens
 

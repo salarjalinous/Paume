@@ -4,16 +4,33 @@ import { useEffect, useState } from 'react';
 import { useTheme } from '@/hooks/use-theme';
 import { onSocialFlagChange, readSocialTabVisible } from '@/lib/flags/social';
 
+/** Every tab the app can show: its route in `app/(tabs)`, label and icons. */
+export const TABS = {
+  home: { label: 'Home', sf: 'tennisball', md: 'sports_tennis' },
+  index: { label: 'Map', sf: 'map', md: 'map' },
+  ranked: { label: 'Ranked', sf: 'list.number', md: 'format_list_numbered' },
+  social: { label: 'Friends', sf: 'person.2', md: 'group' },
+  profile: { label: 'Stadium', sf: 'building.columns', md: 'stadium' },
+} as const;
+
+export type TabName = keyof typeof TABS;
+
 /**
- * Five native tabs (docs/specs/ui-build.md, founder OK 2026-12-15): Map, Ranked,
- * Check in, Friends, Stadium. Map is the index route, so the app opens on it.
- * Friends can be hidden remotely.
+ * The tab bar, in order (docs/decisions.md, Home replaces the Check in tab, pending the
+ * founder's confirmation). Home comes first and the app opens on it (`app/+native-intent.tsx`
+ * sends a plain launch to `/home`, since the map keeps the index route). Another
+ * arrangement, such as Home in place of Ranked or six tabs, is a change to this list
+ * (plus a route file for any new tab).
  */
-export const TAB_ORDER = ['index', 'ranked', 'checkin', 'social', 'profile'] as const;
+export const TAB_ORDER: readonly TabName[] = ['home', 'index', 'ranked', 'social', 'profile'];
+
+/** Where Android's back button and a hidden tab lead: the first tab. */
+export const FIRST_TAB: TabName = TAB_ORDER[0];
 
 export default function AppTabs() {
   // Follows the theme picked in settings, not the phone's appearance.
   const colors = useTheme();
+  // Friends can be hidden remotely.
   const [socialVisible, setSocialVisible] = useState(readSocialTabVisible);
   useEffect(() => onSocialFlagChange(setSocialVisible), []);
 
@@ -26,30 +43,12 @@ export default function AppTabs() {
       indicatorColor={colors.background}
       tintColor={colors.accent}
       labelStyle={{ selected: { color: colors.accent } }}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="map" md="map" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="ranked">
-        <NativeTabs.Trigger.Label>Ranked</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="list.number" md="format_list_numbered" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="checkin">
-        <NativeTabs.Trigger.Label>Check in</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="tennisball" md="sports_tennis" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="social" hidden={!socialVisible}>
-        <NativeTabs.Trigger.Label>Friends</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="person.2" md="group" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Stadium</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="building.columns" md="stadium" />
-      </NativeTabs.Trigger>
+      {TAB_ORDER.map((name) => (
+        <NativeTabs.Trigger key={name} name={name} hidden={name === 'social' && !socialVisible}>
+          <NativeTabs.Trigger.Label>{TABS[name].label}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={TABS[name].sf} md={TABS[name].md} />
+        </NativeTabs.Trigger>
+      ))}
     </NativeTabs>
   );
 }

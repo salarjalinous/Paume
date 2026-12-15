@@ -1,0 +1,407 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { renderRouter } from 'expo-router/testing-library';
+import { createElement } from 'react';
+import { Text } from 'react-native';
+
+import HomeScreen from '@/app/(tabs)/home';
+import { setAnalyticsClientForTests } from '@/lib/analytics';
+import type { MyCheckin, MyRecord } from '@/lib/checkin/mine';
+import { clearCourtCacheForTests } from '@/lib/courts/cache';
+import type { NearbyCourtRow } from '@/lib/courts/repository';
+import type { AreaWeather } from '@/lib/home/briefs';
+import { newYorkDowHour } from '@/lib/home/courts';
+import type { ActivityRow } from '@/lib/social/api';
+
+// The player stands near Union Square. Their exact position must never leave the phone.
+const HERE = { latitude: 40.735912, longitude: -73.991134 };
+
+jest.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: jest.fn(),
+  requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'denied' }),
+  getCurrentPositionAsync: jest.fn(),
+  Accuracy: { Balanced: 3 },
+}));
+jest.mock('@/components/checkin/stamp', () => {
+  const { createElement: h } = jest.requireActual('react');
+  const { Text: T } = jest.requireActual('react-native');
+  return {
+    LusiHicStamp: (p: { username: string | null; isoDate: string; court: string }) =>
+      h(T, { testID: 'lusi-hic-stamp' }, `${p.username} lusi hic, ${p.isoDate}, ${p.court}`),
+  };
+});
+
+// A stand-in Supabase client that answers like the server and records every request.
+type Call = { kind: 'rpc' | 'from'; name: string; args: unknown };
+const mockDb = {
+  calls: [] as Call[],
+  courts: [] as NearbyCourtRow[],
+  summaries: {} as Record<string, unknown>,
+  busyness: {} as Record<string, unknown>,
+  weather: null as AreaWeather | null,
+  friends: [] as ActivityRow[],
+};
+jest.mock('@/lib/supabase', () => {
+  const client = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      mockDb.calls.push({ kind: 'rpc', name, args });
+      const id = args.p_court_id as string;
+      if (name === 'nearby_courts') return { data: mockDb.courts, error: null };
+      if (name === 'court_summary') return { data: mockDb.summaries[id] ?? null, error: null };
+      if (name === 'court_busyness') return { data: mockDb.busyness[id] ?? null, error: null };
+      if (name === 'friends_activity') return { data: mockDb.friends, error: null };
+      return { data: null, error: { message: `unexpected ${name}` } };
+    },
+    from: (table: string) => {
+      const query: unknown[] = [];
+      const builder = {
+        select: (cols: string) => (query.push(['select', cols]), builder),
+        eq: (col: string, value: unknown) => (query.push(['eq', col, value]), builder),
+        maybeSingle: async () => {
+          mockDb.calls.push({ kind: 'from', name: table, args: query });
+          if (table === 'area_weather') {
+            const area = query.find((q) => Array.isArray(q) && q[0] === 'eq' && q[1] === 'area') as unknown[];
+            return { data: mockDb.weather && mockDb.weather.area === area?.[2] ? mockDb.weather : null, error: null };
+          }
+          return { data: null, error: null };
+        },
+      };
+      return builder;
+    },
+  };
+  return { getSupabase: () => client };
+});
+
+const auth: { session: unknown; profile: unknown } = { session: null, profile: null };
+jest.mock('@/lib/auth/session', () => ({ useSession: () => auth.session }));
+jest.mock('@/lib/auth/profile', () => ({ useProfile: () => ({ profile: auth.profile, reload: () => {} }) }));
+const mine: { checkins: MyCheckin[] } = { checkins: [] };
+jest.mock('@/lib/checkin/mine', () => ({
+  ...jest.requireActual('@/lib/checkin/mine'),
+  useMyRecord: (): MyRecord =>
+    auth.session ? { mode: 'mine', checkins: mine.checkins, points: 0, error: null } : { mode: 'signed-out' },
+}));
+const social: { gate: string } = { gate: 'ready' };
+jest.mock('@/lib/social/api', () => ({
+  ...jest.requireActual('@/lib/social/api'),
+  useSocialGate: () => ({ gate: auth.session ? social.gate : undefined, reload: async () => {} }),
+}));
+
+const Location = jest.requireMock('expo-location') as {
+  getForegroundPermissionsAsync: jest.Mock;
+  requestForegroundPermissionsAsync: jest.Mock;
+  getCurrentPositionAsync: jest.Mock;
+};
+
+/** A court row `m` meters north of the player. */
+let n = 0;
+function row(m: number, extra: Partial<NearbyCourtRow> = {}): NearbyCourtRow {
+  n++;
+  return {
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    name: `Court ${n}`,
+    latitude: HERE.latitude + m / 111_195,
+    longitude: HERE.longitude,
+    court_count: 6,
+    surfaces: ['hard'],
+    indoor: false,
+    lit: false,
+    access: 'permit',
+    status: 'open',
+    review_status: 'approved',
+    in_season: true,
+    borough: 'Manhattan',
+    booking_url: null,
+    source_name: 'nyc_parks',
+    source_url: null,
+    source_license: 'NYC Open Data',
+    distance_m: m,
+    ...extra,
+  };
+}
+
+let courts: Record<string, NearbyCourtRow>;
+const daysAgo = (d: number) => {
+  const t = new Date(Date.now() - d * 86_400_000);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+};
+
+beforeEach(() => {
+  n = 0;
+  clearCourtCacheForTests();
+  setAnalyticsClientForTests(undefined);
+  Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
+  Location.getCurrentPositionAsync.mockResolvedValue({ coords: HERE, timestamp: Date.now() });
+  Location.requestForegroundPermissionsAsync.mockClear();
+  courts = {
+    parksNear: row(250, { name: 'Union Square Park courts', in_season: false }),
+    closed: row(400, { name: 'Closed courts', status: 'closed' }),
+    parksMid: row(600, { name: 'Stuyvesant courts', in_season: false }),
+    indoor: row(900, {
+      name: 'Manhattan Plaza Racquet Club',
+      indoor: true,
+      lit: true,
+      access: 'pay_and_play',
+      court_count: 5,
+      source_name: 'paume_curated',
+    }),
+    bubble: row(1500, { name: 'Sutton East', indoor: true, access: 'pay_and_play', court_count: 8 }),
+    club: row(2000, { name: 'Hudson River Tennis Club', indoor: true, access: 'members', court_count: 4 }),
+    hidden: row(50, { name: 'Condo rooftop', access: 'private' }),
+    farParks: row(5000, { name: 'Riverside courts', in_season: false }),
+  };
+  mockDb.calls = [];
+  mockDb.courts = Object.values(courts);
+  const { dow, hour } = newYorkDowHour(new Date());
+  mockDb.summaries = {
+    [courts.indoor.id]: {
+      ratings: 20,
+      last_rated_on: daysAgo(3),
+      meters: [{ id: 'surface', mean: 4.2, n: 12 }],
+      score: 8.4,
+      score_players: 14,
+    },
+    [courts.bubble.id]: { ratings: 2, meters: [{ id: 'surface', mean: 5, n: 2 }], score: 9.9, score_players: 3 },
+  };
+  mockDb.busyness = {
+    [courts.indoor.id]: {
+      live_supported: false,
+      live: null,
+      typical: [{ dow, hour, share: 0.9 }],
+      typical_checkins: 41,
+      typical_players: 17,
+      typical_weeks: 8,
+      in_season: true,
+    },
+  };
+  mockDb.weather = {
+    area: 'manhattan',
+    fetched_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+    temp_f: 41,
+    wind_mph: 14,
+    gust_mph: 25,
+    precip_pct: 10,
+    short_forecast: 'Mostly Cloudy',
+    is_daytime: true,
+  };
+  mockDb.friends = [
+    {
+      checkin_id: 'f1',
+      username: 'ben',
+      played_on: daysAgo(3),
+      court_id: courts.indoor.id,
+      court_name: 'Manhattan Plaza Racquet Club',
+      borough: 'Manhattan',
+      surfaces: ['hard'],
+    },
+  ];
+  social.gate = 'ready';
+  auth.session = null;
+  auth.profile = null;
+  mine.checkins = [];
+});
+
+function CheckinFlowStub() {
+  const { courtId } = useLocalSearchParams<{ courtId?: string }>();
+  return createElement(Text, { testID: 'checkin-flow' }, `flow ${courtId ?? 'no court'}`);
+}
+
+async function openHome() {
+  await renderRouter(
+    {
+      home: HomeScreen,
+      index: () => null,
+      social: () => null,
+      checkin: CheckinFlowStub,
+      checkins: () => null,
+      'court/[id]': () => null,
+      'sign-in': () => null,
+    },
+    { initialUrl: '/home' },
+  );
+  await act(async () => {});
+  await act(async () => {});
+}
+
+const signIn = () => {
+  auth.session = { user: { id: 'u1' } };
+  auth.profile = { id: 'u1', username: 'salar', memberSince: '2026-12-01T00:00:00Z' };
+  mine.checkins = [
+    {
+      id: 'k1',
+      courtId: courts.indoor.id,
+      courtName: 'Manhattan Plaza Racquet Club',
+      surfaces: ['hard'],
+      borough: 'Manhattan',
+      playedOn: daysAgo(1),
+      checkedInAt: new Date(Date.now() - 86_400_000),
+      status: 'verified',
+      hidden: false,
+    },
+  ];
+};
+
+it('signed out: check in, courts near you, briefs, and an invitation to keep a record', async () => {
+  await openHome();
+  expect(screen.getByTestId('home-open-checkin')).toHaveTextContent('Check in');
+  expect(await screen.findByTestId(`home-court-${courts.indoor.id}`)).toBeTruthy();
+  expect(screen.getByTestId('home-activity-signed-out')).toHaveTextContent(/keep a record of where you play/);
+  expect(screen.getByTestId('home-sign-in')).toBeTruthy();
+  expect(screen.queryByTestId('home-streak')).toBeNull();
+  expect(screen.queryByTestId('home-friends')).toBeNull();
+  // Signed out, nobody's friends are asked for.
+  expect(mockDb.calls.some((c) => c.name === 'friends_activity')).toBe(false);
+});
+
+it('lists the nearest open courts before closer closed ones, with the facts players ask first', async () => {
+  await openHome();
+  const rows = await screen.findAllByTestId(/^home-court-[0-9a-f-]+$/);
+  expect(rows.map((r) => r.props.testID.replace('home-court-', ''))).toEqual([
+    courts.indoor.id,
+    courts.bubble.id,
+    courts.club.id,
+    courts.parksNear.id,
+  ]);
+  expect(screen.queryByText('Condo rooftop')).toBeNull();
+  expect(screen.getByTestId(`home-court-${courts.indoor.id}-facts`)).toHaveTextContent('5 hard courts, indoor');
+  expect(screen.getByTestId(`home-court-${courts.indoor.id}-condition`)).toHaveTextContent('Pay and play');
+  expect(screen.getByTestId(`home-court-${courts.club.id}-condition`)).toHaveTextContent('Members club');
+  expect(screen.getByTestId(`home-court-${courts.parksNear.id}-condition`)).toHaveTextContent(
+    'Permit needed. Out of season, nets may be down',
+  );
+  expect(screen.getByTestId('home-closer')).toHaveTextContent('2 closer courts are closed or out of season');
+  expect(
+    screen.getByLabelText(/^Manhattan Plaza Racquet Club\. 0\.6 mi\. 5 hard courts, indoor\. Pay and play\. /),
+  ).toBeTruthy();
+});
+
+it('shows ratings only above the thresholds, always with a count (Rule 2), and typical busyness for this hour', async () => {
+  await openHome();
+  expect(await screen.findByTestId(`home-court-${courts.indoor.id}-rating`)).toHaveTextContent(
+    "Players' score 8.4 from 14 players, surface 4.2 of 5 from 12 players. Latest rating 3 days ago",
+  );
+  expect(screen.queryByTestId(`home-court-${courts.bubble.id}-rating`)).toBeNull();
+  expect(screen.queryByText(/9\.9/)).toBeNull();
+  expect(screen.getByTestId(`home-court-${courts.indoor.id}-busy`)).toHaveTextContent(
+    'Around now is usually one of its busiest hours (41 check-ins by 17 players, last 8 weeks)',
+  );
+  // Busyness is asked for open walk-on or pay-and-play courts only, never a members club.
+  const busyIds = mockDb.calls
+    .filter((c) => c.name === 'court_busyness')
+    .map((c) => (c.args as { p_court_id: string }).p_court_id);
+  expect(busyIds).toContain(courts.indoor.id);
+  expect(busyIds).not.toContain(courts.club.id);
+  expect(busyIds).not.toContain(courts.parksNear.id);
+});
+
+it('shows fresh weather for the nearest borough with the wind line, plus sunset and the season', async () => {
+  await openHome();
+  expect(await screen.findByTestId('home-weather')).toHaveTextContent(/Manhattan: 41°F, mostly cloudy/);
+  expect(screen.getByTestId('home-wind')).toHaveTextContent('Wind 14 mph, gusts 25: expect a tough toss outdoors');
+  expect(screen.getByTestId('home-sunset')).toHaveTextContent(
+    /^(Sunset|Dark since) \d{1,2}:\d{2} [ap]m\. 3 open courts above are indoor$/,
+  );
+  expect(screen.getByTestId('home-season')).toHaveTextContent(
+    /^NYC Parks outdoor courts reopen in April\. 3 indoor and bubble venues within [\d.]+ mi are open$/,
+  );
+});
+
+it('hides the weather when it is stale or missing', async () => {
+  mockDb.weather = { ...mockDb.weather!, fetched_at: new Date(Date.now() - 4 * 3_600_000).toISOString() };
+  await openHome();
+  expect(await screen.findByTestId('home-sunset')).toBeTruthy();
+  expect(screen.queryByTestId('home-weather')).toBeNull();
+  mockDb.weather = null;
+  await openHome();
+  expect(await screen.findByTestId('home-sunset')).toBeTruthy();
+  expect(screen.queryByTestId('home-weather')).toBeNull();
+});
+
+it('never sends a coordinate finer than 3 decimals, and the weather query carries none at all', async () => {
+  signIn();
+  await openHome();
+  await screen.findByTestId('home-weather');
+  expect(mockDb.calls.length).toBeGreaterThan(3);
+  const numbers: number[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === 'number') numbers.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  mockDb.calls.forEach((c) => walk(c.args));
+  for (const x of numbers) expect(Math.abs(x * 1000 - Math.round(x * 1000))).toBeLessThan(1e-6);
+  const nearby = mockDb.calls.find((c) => c.name === 'nearby_courts')!.args as { lat: number; lng: number };
+  expect(nearby).toMatchObject({ lat: 40.736, lng: -73.991 });
+  const weather = mockDb.calls.filter((c) => c.name === 'area_weather');
+  expect(weather).toHaveLength(1);
+  expect(weather[0].args).toEqual([
+    ['select', '*'],
+    ['eq', 'area', 'manhattan'],
+  ]);
+  expect(JSON.stringify(weather[0].args)).not.toMatch(/\d+\.\d+|lat|lng|lon/);
+  expect(JSON.stringify(mockDb.calls)).not.toMatch(/40\.7359|73\.9911/);
+});
+
+it('signed in: friends as the Friends tab gets them, your streak, and your last stamp', async () => {
+  signIn();
+  await openHome();
+  expect(await screen.findByTestId('home-friend-f1')).toHaveTextContent(
+    /ben.*lusi hic at Manhattan Plaza Racquet Club/,
+  );
+  // Court and day only, never a time (Rule 1).
+  expect(screen.getByTestId('home-friend-f1')).not.toHaveTextContent(/\d{1,2}:\d{2}/);
+  expect(screen.getByTestId('home-see-friends')).toBeTruthy();
+  expect(screen.getByTestId('home-streak')).toHaveTextContent(/1-week streak/);
+  expect(screen.getByTestId('lusi-hic-stamp')).toHaveTextContent(/salar lusi hic, .*Manhattan Plaza Racquet Club/);
+  expect(screen.getByLabelText(/^Your last check-in: salar lusi hic/)).toBeTruthy();
+  expect(mockDb.calls.find((c) => c.name === 'friends_activity')?.args).toEqual({ p_limit: 10 });
+});
+
+it('hides friends when the Friends tab is switched off, and asks nothing', async () => {
+  signIn();
+  setAnalyticsClientForTests({
+    getFeatureFlag: () => true,
+    onFeatureFlags: () => () => {},
+    screen: jest.fn(),
+    capture: jest.fn(),
+  } as never);
+  await openHome();
+  expect(await screen.findByTestId('home-activity')).toBeTruthy();
+  expect(screen.queryByTestId('home-friends')).toBeNull();
+  expect(screen.getByTestId('home-last-checkin')).toBeTruthy();
+  expect(mockDb.calls.some((c) => c.name === 'friends_activity')).toBe(false);
+});
+
+it('hides friends until the age and terms gate is passed, keeping your own record', async () => {
+  signIn();
+  for (const gate of ['needs_age', 'needs_terms', 'under_18', 'suspended']) {
+    social.gate = gate;
+    mockDb.calls = [];
+    await openHome();
+    expect(await screen.findByTestId('home-activity')).toBeTruthy();
+    expect(screen.queryByTestId('home-friends')).toBeNull();
+    expect(screen.getByTestId('home-last-checkin')).toBeTruthy();
+    expect(mockDb.calls.some((c) => c.name === 'friends_activity')).toBe(false);
+  }
+});
+
+it('Check in opens the check-in flow with the court in range as a hint', async () => {
+  mockDb.courts = [row(80, { name: 'Courts right here', access: 'public' }), ...mockDb.courts];
+  await openHome();
+  expect(await screen.findByTestId('home-checkin-hint')).toHaveTextContent("You're at Courts right here");
+  await fireEvent.press(screen.getByTestId('home-open-checkin'));
+  expect(await screen.findByTestId('checkin-flow')).toHaveTextContent(`flow ${mockDb.courts[0].id}`);
+});
+
+it('without location: never prompts on its own, explains why, and labels the fallback courts', async () => {
+  Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'undetermined' });
+  await openHome();
+  expect(await screen.findByTestId('home-location')).toHaveTextContent(/Showing courts near Central Park/);
+  expect(screen.getByTestId('home-location')).toHaveTextContent(/only while the app is open/);
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(screen.getByTestId('home-checkin-hint')).toHaveTextContent(/No photo needed/);
+  await fireEvent.press(screen.getByTestId('home-use-location'));
+  expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  // Distances from Central Park would mislead, so rows show none.
+  expect(screen.queryByText(/\d mi$/)).toBeNull();
+});
