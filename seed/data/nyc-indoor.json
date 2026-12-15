@@ -33,7 +33,11 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["196-00 Union Turnpike, Fresh Meadows, Queens, NY"],
+      "geocode_queries": [
+        "196-00 Union Turnpike, Fresh Meadows, Queens, NY",
+        "Union Turnpike, Fresh Meadows, Queens",
+        "Cunningham Park, Queens"
+      ],
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": 10,
@@ -57,7 +61,11 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["McCarren Tennis Center, Brooklyn", "McCarren Park Tennis Courts, Brooklyn"],
+      "geocode_queries": [
+        "McCarren Tennis Center, Brooklyn",
+        "McCarren Park Tennis Courts, Brooklyn",
+        "McCarren Park, Brooklyn"
+      ],
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": 7,
@@ -129,7 +137,12 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["725 Gateway Center Boulevard, Bronx, NY 10451", "Stadium Tennis Center, Bronx"],
+      "geocode_queries": [
+        "725 Gateway Center Boulevard, Bronx, NY 10451",
+        "Stadium Tennis Center, Bronx",
+        "Mill Pond Park, Bronx",
+        "Exterior Street, Bronx"
+      ],
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": 12,
@@ -177,7 +190,12 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["SPORTIME Randall's Island, New York", "Randall's Island Tennis Center, New York"],
+      "geocode_queries": [
+        "SPORTIME Randall's Island, New York",
+        "Randall's Island Tennis Center, New York",
+        "Randall's Island Park, New York",
+        "Randalls Island, Manhattan"
+      ],
       "indoor": true,
       "surfaces": ["green_clay", "hard"],
       "court_count": 20,
@@ -393,7 +411,11 @@
       "latitude": null,
       "longitude": null,
       "coordinate_source": null,
-      "geocode_queries": ["43-34 32nd Place, Long Island City, NY 11101"],
+      "geocode_queries": [
+        "43-34 32nd Place, Long Island City, NY 11101",
+        "43-34 32nd Place, Queens",
+        "32nd Place, Long Island City, Queens"
+      ],
       "indoor": true,
       "surfaces": ["green_clay"],
       "court_count": 4,

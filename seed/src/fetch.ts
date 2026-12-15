@@ -84,6 +84,12 @@ async function loadCurated(): Promise<SeedCourt[]> {
     await writeFile('out/nyc-indoor.json', JSON.stringify({ ...file, venues }, null, 2) + '\n');
     console.log(`curated: geocoded ${r.geocoded.length} venues (check the pins, then commit out/nyc-indoor.json to seed/data/)`);
     if (r.failed.length) console.warn(`curated: no geocode match for ${r.failed.join(', ')}`);
+    // One line per new pin so a reviewer can check it from the run log (venue locations only).
+    for (const v of r.venues) {
+      if (!r.geocoded.includes(v.id)) continue;
+      const m = v.geocode_match;
+      console.log(`curated pin: ${v.id} ${v.latitude},${v.longitude} via "${m?.query}" -> ${m?.display_name}`);
+    }
   }
   const { courts, skipped } = mapCurated(venues, { pendingPins: pending });
   if (skipped.length) console.warn(`curated: skipped ${skipped.length} venues without coordinates: ${skipped.join(', ')}`);
