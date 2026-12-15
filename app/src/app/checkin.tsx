@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,7 +37,11 @@ export default function CheckinScreen() {
   const { profile } = useProfile();
 
   // Check-ins need precise location: with iOS approximate location the geofence proves nothing.
-  const precise = locPerm?.ios ? locPerm.ios.accuracy === 'full' : locPerm?.android ? locPerm.android.accuracy === 'fine' : true;
+  const precise = locPerm?.ios
+    ? locPerm.ios.accuracy === 'full'
+    : locPerm?.android
+      ? locPerm.android.accuracy === 'fine'
+      : true;
   const granted = !!locPerm?.granted && precise;
   const signedIn = !!profile?.username;
   const hinted = courtId ? findCourt(courtId) : null;
@@ -45,7 +49,8 @@ export default function CheckinScreen() {
   // Check-ins belong to an account: sign in, then pick the name for the stamp.
   useEffect(() => {
     if (profile === null) router.replace({ pathname: '/sign-in', params: { next: 'checkin' } });
-    else if (profile && !profile.username) router.replace({ pathname: '/choose-username', params: { next: 'checkin' } });
+    else if (profile && !profile.username)
+      router.replace({ pathname: '/choose-username', params: { next: 'checkin' } });
   }, [profile]);
 
   const openSession = useCallback(async () => {
@@ -125,6 +130,12 @@ export default function CheckinScreen() {
         state={state}
         username={profile?.username ?? null}
         onDone={() => router.back()}
+        onRate={(checkinId, courtId) =>
+          router.replace({
+            pathname: '/rate/[checkinId]',
+            params: { checkinId, courtId, at: new Date().toISOString() },
+          } as unknown as Href)
+        }
         onRetry={() => {
           setState(null);
           openSession();

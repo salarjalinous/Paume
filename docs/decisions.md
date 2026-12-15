@@ -2,6 +2,10 @@
 
 Every architectural choice: decision, alternatives, why, reversibility. Newest first. Entries marked "inherited" were decided for Fuit and carried into the fork unchanged in substance.
 
+## 2026-12-15 Visual direction: Chalk in light mode, Night session as dark mode (founder decision)
+
+Decision: keep the Chalk sketchbook look (chalk paper, ink line drawings, EB Garamond court names, Hanken Grotesk UI, clay accent) and take the Night session palette (dark court green, chalk lines, ball yellow actions) as dark mode. Court drawings are built from Views, not SVG, so no new native module. The tab bar stays native. Alternatives: Baseline (hard-court blue, condensed sans), Ledger (clay paper, Caslon, double rules), Night session alone; all four mocked up in the design canvas linked from `docs/specs/ui-build.md`. Reversibility: high; tokens live in `constants/theme.ts`.
+
 ## 2026-12-14 Fork Fuit by copying, with new projects and keys
 
 Decision: copy the Fuit repository (agent team, CI, docs layout, Expo app, Supabase schema patterns, Edge Functions, seed pipeline) into Paume and adapt it. Paume gets its own Supabase, Expo, Mapbox, and PostHog projects. Fuit's keys were removed from `eas.json`; public keys now live in EAS environment variables. Dropped: image embedder, Met seed, Theatrum exhibits, daily briefs, events feed, provenance, field notes, camera capture, offline photo queue. Alternatives: a shared backend with a `product` column (rejected by the project rules: fork, do not share a live backend); a monorepo with shared packages (more coupling than a solo founder needs now). Reversibility: high; shared code can be extracted later.
@@ -57,6 +61,10 @@ Decision: `court_summary(court)` returns meters (3 ratings or more), wait and am
 ## 2026-12-15 Ratings drop meters that do not apply, and the server cannot tell night
 
 Decision: `rate_court` refuses unknown meters or values but silently drops meters that do not apply to the court (lighting unless lit, wind and shade indoors, booking and value at free courts). Night is judged by the app from sunset; the server only requires a lit court for lighting. Alternatives: a server-side sunset check (more code for a low-risk meter). Reversibility: high.
+
+## 2026-12-15 Tabs: Map, Ranked, Check in, Friends, Stadium (founder decision)
+
+Decision: the map moves to the index route so the app opens on it; a new Ranked tab shows your list and players' top courts; Social is labeled Friends and Profile is labeled Stadium (routes unchanged). Home is retired: courts near you live on the map, friends' courts on Friends, streak and recent check-ins on Stadium. Alternatives: keep Home first (a dashboard that repeats other tabs). Reversibility: high.
 
 ## Inherited from Fuit
 

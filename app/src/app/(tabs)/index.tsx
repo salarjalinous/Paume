@@ -1,137 +1,215 @@
-import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { WeekMarks } from '@/components/home/week-marks';
+import { CourtsMap, hasMapboxToken } from '@/components/courts-map';
+import { CourtSheet } from '@/components/map/court-sheet';
 import { ThemedText } from '@/components/themed-text';
-import { TextButton } from '@/components/ui/button';
+import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
-import { Screen } from '@/components/ui/screen';
-import { Section } from '@/components/ui/section';
-import { Spacing, SurfaceColors } from '@/constants/theme';
+import { BottomTabInset, BrandFonts, Radius, Spacing, SurfaceColors } from '@/constants/theme';
 import { useMapCenter } from '@/hooks/use-map-center';
 import { useNearbyCourts } from '@/hooks/use-nearby-courts';
-import { checkinSubtitle } from '@/lib/checkin/describe';
-import { useMyRecord } from '@/lib/checkin/mine';
-import { courtStatusLine } from '@/lib/courts/describe';
+import { useTheme } from '@/hooks/use-theme';
+import { CATALOG_CREDIT, courtSubtitle } from '@/lib/courts/describe';
+import { applyCourtFilters, FILTERS, toggleFilter, type CourtFilter } from '@/lib/courts/filters';
 import { markerSurface } from '@/lib/courts/geojson';
-import { todayTitle } from '@/lib/dates';
-import { readSocialTabVisible } from '@/lib/flags/social';
 import { formatDistance } from '@/lib/geo/format';
-import { courtHref } from '@/lib/navigation';
-import { useSocialData, useSocialGate } from '@/lib/social/api';
-import { activityDay, visibleActivity } from '@/lib/social/activity';
-import { streakLine, weekMarks } from '@/lib/streak/weekly';
+import { openCheckin } from '@/lib/navigation';
+
+type Mode = 'map' | 'list';
 
 /**
- * Home: streak, courts near you, friends' recent courts, and your recent
- * check-ins. Location is never requested here unless the player taps
- * "Use my location".
+ * Map: find courts (docs/specs/ui-build.md, Map). Search and surface filters over the
+ * nearby catalog; tapping a court on the map opens its sheet, tapping a row opens
+ * the court page. Works signed out and without location (falls back to New York).
  */
-export default function HomeScreen() {
-  const now = useMemo(() => new Date(), []);
-  const location = useMapCenter({ ask: false });
-  const { courts } = useNearbyCourts(location.center);
-  const located = location.origin === 'device';
-  const record = useMyRecord();
-  const checkins = record.mode === 'mine' ? record.checkins : [];
-  const dates = checkins.filter((c) => c.status === 'verified').map((c) => c.checkedInAt);
-  const { gate } = useSocialGate();
-  const social = useSocialData(gate === 'ready');
-  const friends = useMemo(() => visibleActivity(social.activity ?? [], now).slice(0, 3), [now, social.activity]);
-  const socialVisible = readSocialTabVisible();
-  const near = courts.slice(0, 3);
+export default function MapScreen() {
+  const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const router = useRouter();
+  const { center, origin, loading } = useMapCenter();
+  const { courts, source, scope, focus, error } = useNearbyCourts(center);
+  const [mode, setMode] = useState<Mode>(hasMapboxToken ? 'map' : 'list');
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<ReadonlySet<CourtFilter>>(new Set());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const shown = useMemo(() => applyCourtFilters(courts, filters, query), [courts, filters, query]);
+  const selected = selectedId ? (shown.find((c) => c.id === selectedId) ?? null) : null;
+  const distanceFor = (m: number) => (origin === 'device' ? formatDistance(m) : null);
+  const open = (id: string) => router.push({ pathname: '/court/[id]', params: { id } });
+
+  if (loading) {
+    return (
+      <ThemedView style={styles.center}>
+        <ActivityIndicator />
+      </ThemedView>
+    );
+  }
+
+  const notes = [
+    source === 'sample' ? 'Sample courts' : null,
+    scope === 'city' && origin === 'device' ? 'No courts mapped near you yet. Showing New York' : null,
+    error ? `Could not load courts: ${error}` : null,
+    mode === 'map' && !hasMapboxToken ? 'The map needs the development build. Showing the list' : null,
+  ].filter(Boolean);
+  const showMap = mode === 'map' && hasMapboxToken;
+  const bottom = insets.bottom + BottomTabInset;
 
   return (
-    <Screen title={todayTitle(now)} testID="home-screen">
-      {record.mode === 'mine' ? (
-        <Section title="Streak" testID="home-streak">
-          <ThemedText type="default" style={styles.streakLine}>
-            {streakLine(dates, now)}
-          </ThemedText>
-          <WeekMarks marks={weekMarks(dates, now)} />
-        </Section>
-      ) : null}
-
-      <Section title="Near you" seeAll="/explore" testID="home-near">
-        {!located ? (
-          <View style={styles.locate}>
+    <ThemedView style={styles.container} testID="explore-screen">
+      {showMap ? (
+        <CourtsMap
+          center={focus}
+          zoom={scope === 'city' ? 11 : 13}
+          showUser={origin === 'device'}
+          courts={shown}
+          selectedId={selectedId}
+          onSelectCourt={setSelectedId}
+          onPressMap={() => setSelectedId(null)}
+        />
+      ) : (
+        <FlatList
+          style={{ backgroundColor: theme.background }}
+          contentContainerStyle={[styles.list, { paddingTop: insets.top + 150, paddingBottom: bottom + Spacing.five }]}
+          data={shown}
+          keyExtractor={(c) => c.id}
+          keyboardDismissMode="on-drag"
+          ItemSeparatorComponent={() => <View style={{ height: Spacing.three }} />}
+          ListEmptyComponent={
             <ThemedText type="caption" themeColor="textSecondary">
-              {location.permission === 'denied'
-                ? 'Location is off, so these are in Manhattan. You can turn it on in Settings.'
-                : 'Showing Manhattan. Share your location to see the closest courts.'}
+              {courts.length
+                ? 'No courts match. Try fewer filters.'
+                : 'No courts mapped here yet. Paume is mapping New York first.'}
             </ThemedText>
-            {location.permission !== 'denied' ? (
-              <TextButton label="Use my location" onPress={location.request} testID="home-use-location" />
-            ) : null}
-          </View>
-        ) : null}
-        <View style={styles.rows}>
-          {near.map((c) => (
+          }
+          ListFooterComponent={
+            <ThemedText type="caption" themeColor="textSecondary" style={{ marginTop: Spacing.four }}>
+              {CATALOG_CREDIT}
+            </ThemedText>
+          }
+          renderItem={({ item }) => (
             <LinkRow
-              key={c.id}
-              href={courtHref(c.id)}
-              marker={SurfaceColors[markerSurface(c.surfaces)]}
-              title={c.name}
-              subtitle={[courtStatusLine(c), located ? formatDistance(c.distanceM) : null].filter(Boolean).join(' · ')}
+              onPress={() => open(item.id)}
+              marker={SurfaceColors[markerSurface(item.surfaces)]}
+              title={item.name}
+              subtitle={courtSubtitle(item, distanceFor(item.distanceM))}
+              testID={`explore-court-${item.id}`}
             />
-          ))}
+          )}
+        />
+      )}
+
+      <View style={[styles.top, { paddingTop: insets.top + Spacing.two, backgroundColor: theme.background }]}>
+        <View style={styles.searchRow}>
+          <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
+            <Icon name="magnifyingglass" size={18} color={theme.textSecondary} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search courts or a neighborhood"
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel="Search courts"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              style={[styles.input, { color: theme.text }]}
+              testID="explore-search"
+            />
+          </View>
+          <Pressable
+            onPress={() => setMode(mode === 'map' ? 'list' : 'map')}
+            accessibilityRole="button"
+            accessibilityLabel={mode === 'map' ? 'Show list' : 'Show map'}
+            hitSlop={8}
+            style={styles.modeButton}
+            testID={mode === 'map' ? 'explore-list' : 'explore-map'}>
+            <ThemedText type="smallBold" style={{ fontSize: 15 }}>
+              {mode === 'map' ? 'List' : 'Map'}
+            </ThemedText>
+          </Pressable>
         </View>
-      </Section>
+        <View style={styles.filters} accessibilityLabel="Filters">
+          {FILTERS.map((f) => {
+            const on = filters.has(f.id);
+            return (
+              <Pressable
+                key={f.id}
+                onPress={() => setFilters((s) => toggleFilter(s, f.id))}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                hitSlop={{ top: 8, bottom: 8 }}
+                testID={`explore-filter-${f.id}`}
+                style={[styles.filter, { borderBottomColor: on ? theme.text : 'transparent' }]}>
+                <ThemedText
+                  type={on ? 'smallBold' : 'small'}
+                  style={{
+                    color: on ? theme.text : theme.textSecondary,
+                    fontFamily: on ? BrandFonts.uiSemiBold : BrandFonts.ui,
+                  }}>
+                  {f.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+        {notes.length ? (
+          <ThemedText type="caption" themeColor="textSecondary">
+            {notes.join('. ')}
+          </ThemedText>
+        ) : null}
+        {showMap ? (
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.credit}>
+            {CATALOG_CREDIT}
+          </ThemedText>
+        ) : null}
+      </View>
 
-      {socialVisible && friends.length ? (
-        <Section title="Friends played" seeAll="/social" testID="home-friends">
-          <View style={styles.rows}>
-            {friends.map((a) => (
-              <LinkRow
-                key={a.id}
-                href={courtHref(a.courtId!)}
-                marker={SurfaceColors[markerSurface(a.surfaces)]}
-                title={a.courtName ?? ''}
-                subtitle={`${a.username} · ${activityDay(a.happenedAt, now)}`}
-              />
-            ))}
-          </View>
-        </Section>
+      {showMap && selected ? (
+        <View style={[styles.sheetWrap, { bottom }]}>
+          <CourtSheet
+            court={selected}
+            distance={distanceFor(selected.distanceM)}
+            onCheckIn={() => openCheckin(selected.id)}
+            onOpen={() => open(selected.id)}
+            onClose={() => setSelectedId(null)}
+          />
+        </View>
       ) : null}
-
-      <Section
-        title="Your recent check-ins"
-        seeAll={checkins.length ? '/checkins' : undefined}
-        testID="home-recent">
-        {record.mode === 'signed-out' ? (
-          <View style={styles.locate} testID="home-recent-signed-out">
-            <ThemedText type="default">Sign in and every court you play collects here, stamped with the day.</ThemedText>
-            <TextButton
-              label="Sign in"
-              onPress={() => router.push({ pathname: '/sign-in', params: { next: 'profile' } })}
-            />
-          </View>
-        ) : record.mode === 'mine' && !checkins.length ? (
-          <View style={styles.locate} testID="home-recent-empty">
-            <ThemedText type="default">Your check-ins will collect here, each one stamped with the day and court.</ThemedText>
-            <TextButton label="Find a court" onPress={() => router.navigate('/explore')} />
-          </View>
-        ) : (
-          <View style={styles.rows}>
-            {checkins.slice(0, 3).map((c) => (
-              <LinkRow
-                key={c.id}
-                href={c.courtId ? courtHref(c.courtId) : undefined}
-                marker={SurfaceColors[markerSurface(c.surfaces)]}
-                title={c.courtName}
-                subtitle={checkinSubtitle(c)}
-              />
-            ))}
-          </View>
-        )}
-      </Section>
-    </Screen>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  streakLine: { marginBottom: Spacing.three },
-  locate: { marginBottom: Spacing.two, gap: Spacing.two },
-  rows: { gap: Spacing.three },
+  container: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  list: { paddingHorizontal: Spacing.four },
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: Spacing.four - 4,
+    paddingBottom: Spacing.two,
+    gap: Spacing.two,
+  },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  search: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.control,
+  },
+  input: { flex: 1, fontFamily: BrandFonts.ui, fontSize: 15, height: 44 },
+  modeButton: { minHeight: 44, justifyContent: 'center' },
+  filters: { flexDirection: 'row', gap: 18 },
+  filter: { paddingVertical: 4, borderBottomWidth: 2 },
+  credit: { fontSize: 11, lineHeight: 15 },
+  sheetWrap: { position: 'absolute', left: 0, right: 0 },
 });

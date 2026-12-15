@@ -32,11 +32,11 @@ export default function SocialScreen() {
 
   if (session === null) {
     return (
-      <Screen title="Social" testID="social-screen">
+      <Screen title="Friends" testID="social-screen">
         <View style={styles.signedOut} testID="social-signed-out">
           <ThemedText type="default">
-            Follow friends and see where they play. Only people you approve see your check-ins, two days later, by
-            court and day.
+            Follow friends and see where they play. Only people you approve see your check-ins, two days later, by court
+            and day.
           </ThemedText>
           <TextButton
             label="Sign in"
@@ -50,16 +50,17 @@ export default function SocialScreen() {
 
   if (gate && gate !== 'ready') {
     return (
-      <Screen title="Social" testID="social-screen">
+      <Screen title="Friends" testID="social-screen">
         <GateNotice gate={gate} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="Social" testID="social-screen">
+    <Screen title="Friends" testID="social-screen">
       <ThemedText type="caption" themeColor="textSecondary" style={styles.rule}>
-        Only people you approve see your check-ins, two days later, by court and day. Club and school courts, and courts you mute, never show.
+        Only people you approve see your check-ins, two days later, by court and day. Club and school courts, and courts
+        you mute, never show.
       </ThemedText>
 
       <View style={styles.actions}>
@@ -72,7 +73,7 @@ export default function SocialScreen() {
         />
       </View>
 
-      <Section title="Friends" testID="social-feed">
+      <Section title="Where friends played" testID="social-feed">
         {activity === undefined ? (
           <ThemedText type="caption" themeColor="textSecondary">
             Opening

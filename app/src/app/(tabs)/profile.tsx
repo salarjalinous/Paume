@@ -1,25 +1,39 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CourtGlyph } from '@/components/court/court-glyph';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
-import { Spacing, SurfaceColors } from '@/constants/theme';
+import { BrandFonts, Radius, Spacing, SurfaceColors } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '@/lib/auth/profile';
-import { stadiumLine, surfacesLine } from '@/lib/checkin/describe';
+import { FAMILY_LABELS, stadiumLine, surfaceCourtCounts, surfacesLine } from '@/lib/checkin/describe';
 import { buildStadium, useMyRecord } from '@/lib/checkin/mine';
+import { findCourt } from '@/lib/courts/cache';
 import { markerSurface } from '@/lib/courts/geojson';
+import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
 import { checkinsHref, courtHref } from '@/lib/navigation';
+import { loadRanking } from '@/lib/ranking/store';
 import { streakWeeks } from '@/lib/streak/weekly';
 
+const TILE_SURFACE: Record<SurfaceFamily, CourtSurface> = {
+  clay: 'clay',
+  hard: 'hard',
+  grass: 'grass',
+  carpet: 'carpet',
+};
+const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
+
 /**
- * Profile: header, Stadium (courts, boroughs, surfaces played), your courts by
- * how often you play them, and a link to every check-in. Only you see this page.
+ * Stadium (docs/specs/ui-build.md): your figures, the surfaces you have played drawn as
+ * courts, your ranked list, your courts by how often you play them, and a link to every
+ * check-in. Only you see this page.
  */
 export default function ProfileScreen() {
   const now = useMemo(() => new Date(), []);
@@ -34,6 +48,16 @@ export default function ProfileScreen() {
     now,
   );
   const points = record.mode === 'mine' ? record.points : 0;
+  const theme = useTheme();
+  const counts = surfaceCourtCounts(stadium.favorites);
+  const [ranking, setRanking] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadRanking().then((l) => live && setRanking(l));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   return (
     <Screen
@@ -52,7 +76,7 @@ export default function ProfileScreen() {
       {profile ? (
         <View testID="profile-header">
           <ThemedText type="title" accessibilityRole="header" style={styles.name}>
-            {profile.username ?? 'Choose a username'}
+            {profile.username ? `${profile.username}'s Stadium` : 'Choose a username'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             lusi hic since {memberSinceLabel(profile.memberSince)}
@@ -72,6 +96,13 @@ export default function ProfileScreen() {
         </View>
       )}
 
+      {signedIn && stadium.courts ? (
+        <View style={styles.figures} testID="profile-figures">
+          <Figure n={stadium.courts} label={stadium.courts === 1 ? 'court' : 'courts'} />
+          <Figure n={stadium.boroughs.length} label={stadium.boroughs.length === 1 ? 'borough' : 'boroughs'} />
+          <Figure n={weeks} label="week streak" color={theme.accent} />
+        </View>
+      ) : null}
       {signedIn ? (
         <ThemedText type="caption" themeColor="textSecondary" style={styles.stats} testID="profile-stats">
           {weeks}-week streak · {verified.length} {verified.length === 1 ? 'check-in' : 'check-ins'} ·{' '}
@@ -90,11 +121,41 @@ export default function ProfileScreen() {
       ) : null}
 
       {stadium.courts ? (
-        <Section title="Stadium" testID="profile-stadium">
-          <ThemedText type="default">{stadiumLine(stadium)}</ThemedText>
-          <ThemedText type="default" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
-            {surfacesLine(stadium.surfaces)}
+        <Section title="Surfaces played" testID="profile-stadium">
+          <View style={styles.tiles}>
+            {TILE_ORDER.map((fam) => {
+              const n = counts[fam];
+              return (
+                <View
+                  key={fam}
+                  style={[styles.tile, { backgroundColor: theme.backgroundElement }]}
+                  accessible
+                  accessibilityLabel={`${FAMILY_LABELS[fam]}: ${n ? `${n} ${n === 1 ? 'court' : 'courts'}` : 'not yet'}`}>
+                  <CourtGlyph surface={TILE_SURFACE[fam]} size="row" faint={n === 0} />
+                  <ThemedText type="smallBold">{FAMILY_LABELS[fam]}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {n ? `${n} ${n === 1 ? 'court' : 'courts'}` : 'Not yet'}
+                  </ThemedText>
+                </View>
+              );
+            })}
+          </View>
+          <ThemedText type="caption" themeColor="textSecondary" style={{ marginTop: Spacing.two }}>
+            {stadiumLine(stadium)}. {surfacesLine(stadium.surfaces)}
           </ThemedText>
+        </Section>
+      ) : null}
+
+      {ranking.length ? (
+        <Section title="Your top courts" testID="profile-ranking">
+          {ranking.slice(0, 5).map((id, i) => (
+            <View key={id} style={[styles.rankRow, { borderBottomColor: theme.rule }]}>
+              <ThemedText style={[styles.rankNum, { color: theme.textSecondary }]}>{i + 1}</ThemedText>
+              <ThemedText type="small" style={styles.flex} numberOfLines={1}>
+                {findCourt(id)?.name ?? 'A court you played'}
+              </ThemedText>
+            </View>
+          ))}
         </Section>
       ) : null}
 
@@ -121,8 +182,33 @@ export default function ProfileScreen() {
   );
 }
 
+function Figure({ n, label, color }: { n: number; label: string; color?: string }) {
+  return (
+    <View style={styles.figure}>
+      <ThemedText style={[styles.figureN, color ? { color } : null]}>{n}</ThemedText>
+      <ThemedText type="caption" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   gear: { padding: Spacing.one },
+  flex: { flex: 1 },
+  figures: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.four },
+  figure: { flex: 1 },
+  figureN: { fontFamily: BrandFonts.display, fontSize: 36, lineHeight: 40 },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10, borderRadius: Radius.control },
+  rankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 44,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rankNum: { width: 18, fontFamily: BrandFonts.display, fontSize: 18 },
   name: { fontSize: 32, lineHeight: 38 },
   stats: { marginTop: Spacing.two },
   rows: { gap: Spacing.three },

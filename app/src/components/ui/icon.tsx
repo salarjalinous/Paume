@@ -12,18 +12,11 @@ const FALLBACK: Partial<Record<string, string>> = {
   'chevron.down': '↓',
   xmark: '×',
   checkmark: '✓',
+  magnifyingglass: '⌕',
 };
 
 /** Thin SF Symbol in a theme color, with a plain text fallback off iOS. */
-export function Icon({
-  name,
-  size = 18,
-  color,
-}: {
-  name: SymbolViewProps['name'];
-  size?: number;
-  color?: string;
-}) {
+export function Icon({ name, size = 18, color }: { name: SymbolViewProps['name']; size?: number; color?: string }) {
   const theme = useTheme();
   const tint = color ?? theme.textSecondary;
   const key = typeof name === 'string' ? name : '';

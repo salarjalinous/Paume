@@ -60,6 +60,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="court/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
           <Stack.Screen name="checkin" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="rate/[checkinId]" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="rank/[courtId]" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="sign-in" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen
             name="choose-username"
