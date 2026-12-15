@@ -294,7 +294,16 @@ it('Explore filters and searches the list', async () => {
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(all);
   await fireEvent.changeText(screen.getByTestId('explore-search'), 'zzzz no such court');
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
-  expect(screen.getByText(/No courts match/)).toBeTruthy();
+  expect(await screen.findByText(/No courts by that name/)).toBeTruthy();
+});
+
+it('Explore search finds a court in the catalog and opens it', async () => {
+  await open('/');
+  await screen.findAllByTestId(/^explore-court-/);
+  await fireEvent.changeText(screen.getByTestId('explore-search'), 'mccarren');
+  await fireEvent.press(await screen.findByTestId('explore-court-sample-mccarren'));
+  expect(await screen.findByTestId('court-screen')).toBeTruthy();
+  expect(screen.getByText('McCarren Park tennis courts')).toBeTruthy();
 });
 
 it('Explore rows open the court page', async () => {

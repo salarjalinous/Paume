@@ -8,10 +8,11 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 /**
- * Light mode is "Chalk" (founder pick, 2026-12-15): chalk-white paper, ink text, clay
- * orange as the one accent. Dark mode is "Night session": dark court green, chalk
- * lines, ball yellow for actions. Grass green, hard-court blue and the other surface
- * colors appear only as court drawings and map markers.
+ * Light is "Chalk" (founder pick, 2026-12-15): chalk-white paper, ink text, one accent.
+ * Dark is "Night session": dark court green, chalk lines, ball yellow for actions.
+ * The app always opens in light; the player picks Clay, Grass, Hard court or Dark in
+ * settings (founder decision 2026-12-15, see `Themes` below). Grass green, hard-court
+ * blue and the other surface colors also appear as court drawings and map markers.
  * Contrast is tested in lib/__tests__/theme.test.ts.
  */
 export const Colors = {
@@ -43,6 +44,26 @@ export const Colors = {
     meterEmpty: '#2C4236',
   },
 } as const;
+
+export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type ThemeColors = Record<ThemeColor, string>;
+
+/** The themes a player can pick in settings. Clay is the default and the app's first look. */
+export const ThemeNames = ['clay', 'grass', 'hardcourt', 'dark'] as const;
+export type ThemeName = (typeof ThemeNames)[number];
+export const DEFAULT_THEME: ThemeName = 'clay';
+
+/**
+ * Clay, Grass and Hard court share the chalk paper and ink and differ only in the accent.
+ * Grass is a step darker than the grass marker, as the clay accent is beside the clay
+ * marker, so text and filled buttons stay readable on every chalk surface.
+ */
+export const Themes: Record<ThemeName, { label: string; scheme: 'light' | 'dark'; colors: ThemeColors }> = {
+  clay: { label: 'Clay', scheme: 'light', colors: Colors.light },
+  grass: { label: 'Grass', scheme: 'light', colors: { ...Colors.light, accent: '#36622F' } },
+  hardcourt: { label: 'Hard court', scheme: 'light', colors: { ...Colors.light, accent: '#2F5D8A' } },
+  dark: { label: 'Dark', scheme: 'dark', colors: Colors.dark },
+};
 
 /** Corner radius for buttons, cards, sheets and choice blocks. Never pill shaped. */
 export const Radius = { control: 10, sheet: 22 } as const;
@@ -89,8 +110,6 @@ export const BrandFonts = {
   uiMedium: 'HankenGrotesk_500Medium',
   uiSemiBold: 'HankenGrotesk_600SemiBold',
 } as const;
-
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
   ios: {
