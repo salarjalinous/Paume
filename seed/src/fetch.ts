@@ -25,9 +25,19 @@ const UA = 'paume-seed/1.0 (court catalog import)';
 
 const args = new Set(process.argv.slice(2));
 
+// NYC Open Data and Overpass return the odd 502/503/504; retry those twice, slowly.
+async function fetchRetry(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.ok || attempt === 3 || ![429, 502, 503, 504].includes(res.status)) return res;
+    console.warn(`HTTP ${res.status} from ${new URL(url).host}, retrying in ${attempt * 20} s`);
+    await new Promise((r) => setTimeout(r, attempt * 20_000));
+  }
+}
+
 async function getJson<T>(base: string, params: Record<string, string>, label: string): Promise<T> {
   const url = `${base}?${new URLSearchParams(params)}`;
-  const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } });
+  const res = await fetchRetry(url, { headers: { 'user-agent': UA, accept: 'application/json' } });
   if (!res.ok) throw new Error(`${label}: HTTP ${res.status} for ${url}`);
   return (await res.json()) as T;
 }
@@ -58,7 +68,7 @@ async function fetchParks(): Promise<SeedCourt[]> {
 }
 
 async function fetchOsm(): Promise<SeedCourt[]> {
-  const res = await fetch(OVERPASS_URL, {
+  const res = await fetchRetry(OVERPASS_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA },
     body: new URLSearchParams({ data: overpassQuery(NYC_BBOX) }),
