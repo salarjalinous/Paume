@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BusyHistogram } from '@/components/busyness/busy-histogram';
 import { BusyTicks } from '@/components/busyness/busy-ticks';
+import { CourtBrief } from '@/components/court/court-brief';
 import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
@@ -17,6 +18,7 @@ import { Screen } from '@/components/ui/screen';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { COURT_M } from '@/lib/courts/geometry';
 import { useCourtAccess } from '@/hooks/use-court-access';
+import { useCourtBrief } from '@/hooks/use-court-brief';
 import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
@@ -24,6 +26,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 import { courtType } from '@/lib/analytics/court-type';
 import { loadCourtAccess } from '@/lib/courts/access';
+import { loadCourtBrief } from '@/lib/courts/brief';
 import { courtOpenLine, sourceCredit } from '@/lib/courts/describe';
 import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
@@ -47,6 +50,8 @@ export default function CourtScreen() {
   // Google content fills in while Paume players have little to say (docs/specs/google-places.md).
   const google = useGooglePlace(court?.id ?? null, summaryLoaded && wantsGoogle(summary));
   const access = useCourtAccess(court?.id ?? null, loadCourtAccess);
+  // What public pages and players say, as reports with sources (Rule 2). Court page only, never the map.
+  const brief = useCourtBrief(court?.id ?? null, loadCourtBrief);
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -186,6 +191,8 @@ export default function CourtScreen() {
               </ThemedText>
             )}
           </View>
+
+          <CourtBrief brief={brief.data} />
 
           <View style={styles.block} testID="court-google">
             {summaryLoaded && wantsGoogle(summary) ? (

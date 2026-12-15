@@ -221,7 +221,8 @@ export const setAgeBand = (band: AgeBand) => rpc<void>('set_age_band', { p_band:
 
 // Sheets ----------------------------------------------------------------------
 
-function sheet(title: string, options: string[], destructive: number | undefined, onPick: (i: number) => void) {
+/** A short list to pick from: an action sheet on iOS, an alert on Android. Cancel picks nothing. */
+export function sheet(title: string, options: string[], destructive: number | undefined, onPick: (i: number) => void) {
   if (Platform.OS === 'ios') {
     ActionSheetIOS.showActionSheetWithOptions(
       {

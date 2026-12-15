@@ -102,6 +102,11 @@ jest.mock('@/lib/courts/access', () => ({
   ...jest.requireActual('@/lib/courts/access'),
   loadCourtAccess: (id: string) => mockAccess(id),
 }));
+const mockBrief = jest.fn(async (_id: string): Promise<unknown> => null);
+jest.mock('@/lib/courts/brief', () => ({
+  ...jest.requireActual('@/lib/courts/brief'),
+  loadCourtBrief: (id: string) => mockBrief(id),
+}));
 const mockGoogle = jest.fn(async (_id: string): Promise<unknown> => null);
 jest.mock('@/lib/google/places', () => ({
   ...jest.requireActual('@/lib/google/places'),
@@ -426,6 +431,37 @@ it('a court players have rated well enough skips the live Google call and keeps 
   expect(screen.queryByTestId('google-place')).toBeNull();
   expect(mockGoogle).not.toHaveBeenCalled();
   mockSummary.value = null;
+});
+
+it("a court page puts the word on the court under players' ratings and above Google Maps", async () => {
+  const { parseBrief } = jest.requireActual('@/lib/courts/brief');
+  mockBrief.mockResolvedValueOnce(
+    parseBrief({
+      id: 'b1',
+      court_id: 'sample-mccarren',
+      researched_on: '2026-12-15',
+      state: 'published',
+      summary: 'Players on Reddit say the nets were replaced this fall.',
+      sources: [{ url: 'https://www.reddit.com/r/nyctennis/abc', title: 'Nets', site: 'Reddit', kind: 'forum' }],
+      paume_ratings: 3,
+      paume_checkins_90d: 9,
+    }),
+  );
+  await open('/court/sample-mccarren');
+  expect(await screen.findByTestId('court-brief-summary')).toHaveTextContent(/Players on Reddit say/);
+  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent(/^From 1 source, researched Dec 15/);
+  expect(mockBrief).toHaveBeenCalledWith('sample-mccarren');
+  const tree = JSON.stringify(screen.toJSON());
+  const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+  expect(at('court-ratings')).toBeGreaterThan(-1);
+  expect(at('court-brief')).toBeGreaterThan(at('court-ratings'));
+  expect(at('court-google')).toBeGreaterThan(at('court-brief'));
+});
+
+it('a court page without a brief shows no word on the court', async () => {
+  await open('/court/sample-mccarren');
+  expect(screen.queryByTestId('court-brief')).toBeNull();
+  expect(screen.queryByText('Word on the court')).toBeNull();
 });
 
 it('a court page tells analytics the kind of court, never which one', async () => {
