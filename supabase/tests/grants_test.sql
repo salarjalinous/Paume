@@ -43,7 +43,7 @@ begin
                            'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
                            'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence',
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings',
-                           'google_places_usage'] loop
+                           'google_places_usage', 'area_weather_grid'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
@@ -117,6 +117,23 @@ begin
   assert not has_function_privilege('anon', 'public.report_busyness(uuid, smallint, text, boolean)', 'execute'),
     'anon can report busyness';
   assert not has_function_privilege('anon', 'public.courts_live(uuid[])', 'execute'), 'anon can read live badges';
+
+  -- Playing weather: public rows everyone reads; only the area-weather Edge Function writes,
+  -- and only pg_cron (never a client) triggers it.
+  assert has_table_privilege('anon', 'public.area_weather', 'select')
+    and has_table_privilege('authenticated', 'public.area_weather', 'select'),
+    'clients cannot read area weather';
+  assert not has_table_privilege('anon', 'public.area_weather', 'insert, update, delete, truncate, references, trigger')
+    and not has_table_privilege('authenticated', 'public.area_weather', 'insert, update, delete, truncate, references, trigger')
+    and not has_any_column_privilege('anon', 'public.area_weather', 'insert, update')
+    and not has_any_column_privilege('authenticated', 'public.area_weather', 'insert, update'),
+    'clients can write area weather';
+  assert has_table_privilege('service_role', 'public.area_weather', 'select, insert, update')
+    and has_table_privilege('service_role', 'public.area_weather_grid', 'select, insert, update'),
+    'service role cannot write area weather';
+  assert not has_function_privilege('anon', 'public.request_area_weather_refresh()', 'execute')
+    and not has_function_privilege('authenticated', 'public.request_area_weather_refresh()', 'execute'),
+    'clients can trigger a weather refresh';
 
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),

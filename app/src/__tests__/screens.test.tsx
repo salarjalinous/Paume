@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { renderRouter } from 'expo-router/testing-library';
 
-import CheckinTab from '@/app/(tabs)/checkin';
+import HomeScreen from '@/app/(tabs)/home';
 import MapScreen from '@/app/(tabs)/index';
 import RankedScreen from '@/app/(tabs)/ranked';
 import ProfileScreen from '@/app/(tabs)/profile';
@@ -31,6 +31,15 @@ jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3, BestForNavigation: 6 },
 }));
 jest.mock('@/components/courts-map', () => ({ hasMapboxToken: false, CourtsMap: () => null }));
+// Reanimated has no Jest setup here; the stamp's words are enough for these tests.
+jest.mock('@/components/checkin/stamp', () => {
+  const { createElement } = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return {
+    LusiHicStamp: (p: { username: string | null; isoDate: string; court: string }) =>
+      createElement(Text, { testID: 'lusi-hic-stamp' }, `${p.username} lusi hic, ${p.isoDate}, ${p.court}`),
+  };
+});
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
 // Courts the map has not loaded come from courts_by_id; tests stand in for the server here.
 const mockServerCourts: { value: Court[]; fail: boolean } = { value: [], fail: false };
@@ -181,13 +190,13 @@ beforeEach(() => {
 });
 
 const routes = {
+  home: HomeScreen,
   index: MapScreen,
   ranked: RankedScreen,
-  checkin: CheckinTab,
   social: SocialScreen,
   profile: ProfileScreen,
   'court/[id]': CourtScreen,
-  'checkin-flow': CheckinScreen,
+  checkin: CheckinScreen,
   checkins: CheckinsScreen,
   'friends/index': ConnectionsScreen,
   'friends/find': FindFriendsScreen,
@@ -200,8 +209,8 @@ async function open(path: string) {
   await act(async () => {});
 }
 
-it('tab order matches the spec', () => {
-  expect(TAB_ORDER).toEqual(['index', 'ranked', 'checkin', 'social', 'profile']);
+it('tab order: Home first, in place of Check in', () => {
+  expect(TAB_ORDER).toEqual(['home', 'index', 'ranked', 'social', 'profile']);
 });
 
 it('the app opens on the map', async () => {
@@ -462,30 +471,39 @@ it('a court page says it could not load, not that the court is private, when off
   expect(screen.queryByText(/not in the public catalog/)).toBeNull();
 });
 
-it('the Check in tab explains location first and offers the check-in, no photo needed', async () => {
-  await open('/checkin');
-  expect(screen.getByTestId('checkin-use-location')).toBeTruthy();
-  expect(screen.getByTestId('open-checkin')).toBeTruthy();
+it('Home explains location first and offers the check-in, no photo needed', async () => {
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+  await open('/home');
+  expect(await screen.findByTestId('home-use-location')).toBeTruthy();
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(screen.getByTestId('home-open-checkin')).toHaveTextContent('Check in');
   expect(screen.getByText(/No photo needed/)).toBeTruthy();
+});
+
+it('a link to /checkin still opens the check-in flow now that the tab is gone', async () => {
+  perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'full' } };
+  await open('/checkin');
+  expect(screen.getByTestId('checkin-ready')).toBeTruthy();
+  expect(screen.queryByTestId('home-screen')).toBeNull();
 });
 
 it('the check-in flow asks for location with a reason before anything else', async () => {
   perm.value = { granted: false, canAskAgain: true, ios: { accuracy: 'none' } };
-  await open('/checkin-flow');
+  await open('/checkin');
   expect(screen.getByText('Allow location')).toBeTruthy();
   expect(screen.getByText(/Only the court and the day are kept after 30 days/)).toBeTruthy();
 });
 
 it('the check-in flow refuses approximate location and points to Settings', async () => {
   perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'reduced' } };
-  await open('/checkin-flow');
+  await open('/checkin');
   expect(screen.getByText('Precise location')).toBeTruthy();
   expect(screen.getByText('Open Settings to allow')).toBeTruthy();
 });
 
 it('with precise location, the check-in flow shows one button', async () => {
   perm.value = { granted: true, canAskAgain: true, ios: { accuracy: 'full' } };
-  await open('/checkin-flow');
+  await open('/checkin');
   expect(screen.getByTestId('checkin-ready')).toBeTruthy();
   expect(screen.getByTestId('checkin-submit')).toHaveTextContent('I played here');
 });

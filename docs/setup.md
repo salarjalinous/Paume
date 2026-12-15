@@ -86,6 +86,15 @@ Production builds use the `production` update channel. Until launch, the OTA wor
 4. **Field testers** on simulators or Android: add their auth user ids to the function secret `TRUSTED_TESTER_IDS` (comma-separated).
 5. **Redirect URL:** `paume://auth/callback` is already added in Supabase > Authentication > URL Configuration.
 
+## Playing weather (Home page)
+
+The Home page shows the National Weather Service forecast for each borough. The server fetches it hourly for five fixed park locations, so no player location goes anywhere. NWS needs no account or key, and there is nothing to set up by hand: the migration creates the Vault secret that connects the hourly job to the function.
+
+1. **Deploy database** with "Apply" checked (creates `area_weather`, the two Vault secrets and the hourly pg_cron job), then **Deploy Edge Functions** (deploys `area-weather` without JWT verification; it accepts only the Vault secret header).
+2. Check it: in the SQL Editor run `select public.request_area_weather_refresh();` (it returns a request id), wait a few seconds, then `select area, temp_f, short_forecast, fetched_at from public.area_weather;` shows five rows. If not, `select status_code, content from net._http_response order by created desc limit 1;` shows the function's answer, and the function's logs say which borough failed.
+
+To rotate the secret, run `select vault.update_secret((select id from vault.secrets where name = 'area_weather_cron_secret'), replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''));`. Nothing else changes, because the function reads the same Vault value.
+
 ## Google sign-in
 
 One Google OAuth client of type Web application in a new Google Cloud project `Paume`. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client id and secret into Supabase > Authentication > Providers > Google yourself. Publish the consent screen before launch (needs the privacy policy URL).
