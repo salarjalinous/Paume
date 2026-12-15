@@ -598,6 +598,8 @@ it('community terms include the no-tracking and court-rules rules', async () => 
   await open('/friends/terms');
   expect(screen.getByText(/Never use Paume to follow, track or find someone/)).toBeTruthy();
   expect(screen.getByText(/no checking in at private or closed courts/)).toBeTruthy();
+  expect(screen.getByText(/Share only your own photos, and only of the court/)).toBeTruthy();
+  expect(screen.queryByText(/of the art/)).toBeNull();
   expect(screen.getByTestId('terms-agree')).toBeTruthy();
 });
 
