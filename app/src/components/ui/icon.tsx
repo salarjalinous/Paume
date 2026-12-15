@@ -13,6 +13,7 @@ const FALLBACK: Partial<Record<string, string>> = {
   xmark: '×',
   checkmark: '✓',
   magnifyingglass: '⌕',
+  location: '◎',
 };
 
 /** Thin SF Symbol in a theme color, with a plain text fallback off iOS. */

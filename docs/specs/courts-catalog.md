@@ -18,7 +18,7 @@ One row per **court site** (a park's bank of courts, a club, an indoor center), 
 | `source_name`, `source_id`, `source_url`, `source_license`, `source_record` | `source_record` hidden from clients |
 | `opted_out` | Venue asked to be removed; hidden everywhere |
 
-Clients read courts that are not private, removed, rejected, or opted out (RLS), through `nearby_courts(lat, lng, radius_m)` (max 10 km, 300 rows) for the map and `courts_by_id(ids)` (max 200 ids, same columns without distance) for court pages and lists. Both are SECURITY INVOKER, so RLS applies.
+Clients read courts that are not private, removed, rejected, or opted out (RLS), through `nearby_courts(lat, lng, radius_m)` (max 10 km, 300 rows) for the map and `courts_by_id(ids)` (max 200 ids, same columns without distance) for court pages and lists, and `search_courts(p_query, lat, lng)` (at most 20 rows, by name, borough or address, nearest to the optional coarsened map center first) for the map's search box. All three are SECURITY INVOKER, so RLS applies. The map calls `nearby_courts` again for each new area the player pans to (decision log, 2026-12-15).
 
 ## 2. Sources
 
