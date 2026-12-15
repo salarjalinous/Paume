@@ -13,7 +13,7 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute');
-  assert got = 'court_summary', format('anon can call security definer functions: %s', got);
+  assert got = 'court_busyness,court_summary', format('anon can call security definer functions: %s', got);
 
   -- Security definer functions a signed-in client may call. Each acts only as auth.uid().
   -- Adding one here is a reviewed decision; check-in functions stay service role only.
@@ -21,9 +21,9 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('authenticated', p.oid, 'execute');
-  assert got = 'accept_terms,block_user,court_summary,end_follow,find_user,friends_activity,is_moderator,mod_act,'
-    'mod_reports,my_connections,rate_court,report_content,report_user,request_follow,respond_follow,save_ranking,'
-    'set_age_band,unblock_user,username_available',
+  assert got = 'accept_terms,block_user,court_busyness,court_summary,courts_live,end_follow,find_user,friends_activity,'
+    'is_moderator,mod_act,mod_reports,my_connections,rate_court,report_busyness,report_content,report_user,request_follow,'
+    'respond_follow,save_ranking,set_age_band,unblock_user,username_available',
     format('authenticated can call security definer functions: %s', got);
 
   -- Every security definer function pins its search_path.
@@ -37,7 +37,8 @@ begin
   foreach t in array array['checkin_location', 'checkin_sessions', 'device_attest_keys', 'review_queue',
                            'moderators', 'moderation_removals', 'content_reports', 'moderation_actions',
                            'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
-                           'ranking_comparisons'] loop
+                           'ranking_comparisons', 'busyness_reports', 'court_busyness_typical',
+                           'busyness_settings'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
@@ -77,6 +78,17 @@ begin
   assert not has_table_privilege('authenticated', 'public.court_scores', 'insert, update, delete, truncate')
     and not has_table_privilege('anon', 'public.court_scores', 'insert, update, delete, truncate'),
     'clients can write court scores';
+
+  -- Busyness: no client role may call a busyness helper or the nightly job; anon gets
+  -- court_busyness only (typical, never live), signed-in clients also report and read badges.
+  select coalesce(string_agg(p.proname, ',' order by p.proname), '') into got
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and (p.proname like 'busyness%' or p.proname = 'compute_busyness_typical')
+      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'));
+  assert got = '', format('clients can call busyness internals: %s', got);
+  assert not has_function_privilege('anon', 'public.report_busyness(uuid, smallint, text, boolean)', 'execute'),
+    'anon can report busyness';
+  assert not has_function_privilege('anon', 'public.courts_live(uuid[])', 'execute'), 'anon can read live badges';
 
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),
