@@ -41,16 +41,16 @@ describe('app icon config', () => {
     expect(png(a.monochromeImage)).toMatchObject({ width: 432, height: 432, colorType: 6 });
   });
 
-  it('has a light and a dark splash with transparent marks', () => {
+  it('always opens light: a chalk splash with a transparent mark, no dark variant', () => {
+    // Founder decision 2026-12-15: light by default, Dark is a choice in settings.
+    expect(config.userInterfaceStyle).toBe('light');
     const splash = config.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-splash-screen')[1];
     expect(splash.backgroundColor).toBe('#F6F3EC');
-    expect(splash.dark.backgroundColor).toBe('#0F1A15');
-    for (const image of [splash.image, splash.dark.image]) {
-      const { width, height, colorType } = png(image);
-      expect(width).toBe(splash.imageWidth * 3);
-      expect(height).toBe(width);
-      expect(colorType).toBe(6);
-    }
+    expect(splash.dark).toBeUndefined();
+    const { width, height, colorType } = png(splash.image);
+    expect(width).toBe(splash.imageWidth * 3);
+    expect(height).toBe(width);
+    expect(colorType).toBe(6);
   });
 
   it('has a web favicon', () => {

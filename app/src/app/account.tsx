@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ThemePicker } from '@/components/ui/theme-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { analyticsOptedOut, setAnalyticsOptOut } from '@/lib/analytics';
@@ -10,7 +11,7 @@ import { deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
 import { isModerator } from '@/lib/moderation/api';
 import { getSupabase } from '@/lib/supabase';
 
-/** Account: sign out and in-app deletion (App Store 5.1.1(v)). Linked from Profile settings. */
+/** Account and settings: sign out, theme, analytics, in-app deletion (App Store 5.1.1(v)). Linked from Stadium. */
 export default function AccountScreen() {
   const theme = useTheme();
   const { profile } = useProfile();
@@ -58,7 +59,10 @@ export default function AccountScreen() {
   }
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.background }]}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.background }}
+      contentContainerStyle={styles.fill}
+      testID="account-screen">
       <ThemedText type="subtitle">{profile?.username ?? 'Account'}</ThemedText>
       <Pressable
         accessibilityRole="button"
@@ -84,6 +88,7 @@ export default function AccountScreen() {
           testID="account-analytics"
         />
       </View>
+      <ThemePicker />
       <Pressable
         accessibilityRole="link"
         onPress={() => Linking.openURL('https://playpaume.com/guidelines')}
@@ -126,12 +131,12 @@ export default function AccountScreen() {
         testID="account-delete">
         <ThemedText style={{ color: theme.accent }}>{busy ? 'Deleting' : 'Delete account'}</ThemedText>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  fill: { padding: Spacing.four, gap: Spacing.three },
   row: { paddingVertical: Spacing.two },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
 });
