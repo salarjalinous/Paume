@@ -76,7 +76,7 @@ One time, on your Mac (about 10 minutes of your time, then the build runs on EAS
 
 Every build after that: GitHub > Actions > "iOS build" > Run workflow (https://github.com/salarjalinous/Paume/actions/workflows/ios-build.yml). It needs `ascAppId` in `eas.json` submit: the Apple ID number on App Store Connect > App Information.
 
-Production builds use the `production` update channel; the OTA workflow publishes to `preview`, so TestFlight builds change only with a new build.
+Production builds use the `production` update channel. Until launch, the OTA workflow publishes every merge to both `preview` and `production`, so TestFlight builds pick up JavaScript changes on reopen. Before release, set the repository variable `OTA_AUTO_CHANNELS` to `preview` (Settings > Secrets and variables > Actions > Variables) and promote to production by hand (Actions > OTA update > Run workflow > channel `production`). A native change (app.json settings, plugins, native modules, icon or splash) still needs a new build.
 
 ## Check-in backend
 

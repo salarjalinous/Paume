@@ -1,9 +1,16 @@
 name: OTA update
 
-# Publishes an EAS Update to the preview channel whenever app code lands on
-# main, so installed preview builds pick it up on reopen (no rebuild).
+# Publishes an EAS Update whenever app code lands on main, so installed builds
+# pick it up on reopen (no rebuild). Each channel is published with its own EAS
+# environment: preview builds listen on `preview`, TestFlight and App Store builds
+# (the `production` profile in eas.json) listen on `production`.
+# Until launch every merge goes to both channels, so TestFlight always runs main.
+# Set the repository variable OTA_AUTO_CHANNELS to `preview` to stop automatic
+# production updates (planned before the Jan 10 release); then promote by hand with
+# Run workflow and channel `production`.
 # Does nothing until the EXPO_TOKEN repository secret exists.
-# Native changes (new native modules, app.json plugins) still need a new build.
+# Native changes (new native modules, app.json plugins or settings, icon, splash)
+# still need a new build.
 # runtimeVersion uses the fingerprint policy: eas update hashes the native side of
 # the project (app config, config plugins, autolinked native modules), so an update
 # made after a native change gets a new runtime and only reaches builds made from
@@ -15,6 +22,12 @@ on:
     branches: [main]
     paths: ['app/**']
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel to publish to
+        type: choice
+        options: [preview, production, both]
+        default: production
 
 permissions:
   contents: read
@@ -25,10 +38,14 @@ concurrency:
 
 jobs:
   update:
-    name: Publish to preview channel
+    name: Publish update
     runs-on: ubuntu-latest
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # Channels for this run, space separated. Manual runs use the input; merges use
+      # OTA_AUTO_CHANNELS, which defaults to both channels until launch.
+      CHANNEL_INPUT: ${{ inputs.channel }}
+      AUTO_CHANNELS: ${{ vars.OTA_AUTO_CHANNELS || 'preview production' }}
     defaults:
       run:
         working-directory: app
@@ -49,18 +66,41 @@ jobs:
         run: npm ci
       - if: env.EXPO_TOKEN != ''
         run: npm test -- --ci
+      - name: Choose channels
+        if: env.EXPO_TOKEN != ''
+        run: |
+          case "$CHANNEL_INPUT" in
+            both) channels="preview production" ;;
+            preview|production) channels="$CHANNEL_INPUT" ;;
+            *) channels="$AUTO_CHANNELS" ;;
+          esac
+          for c in $channels; do
+            case "$c" in preview|production) ;; *) echo "::error::Unknown channel '$c'"; exit 1 ;; esac
+          done
+          echo "Publishing to: $channels"
+          echo "CHANNELS=$channels" >> "$GITHUB_ENV"
       - name: Check public app config in EAS
         if: env.EXPO_TOKEN != ''
         # The public EXPO_PUBLIC_* keys live in EAS environment variables (docs/setup.md), which
         # eas update loads with --environment. Fail rather than ship an update without them.
+        # Production builds also need the Mapbox token, as in ios-build.yml.
         run: |
-          npx --yes eas-cli@latest env:list preview --format short > /tmp/eas-env.txt 2>&1 || { cat /tmp/eas-env.txt; exit 1; }
-          for k in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY; do
-            grep -q "^$k" /tmp/eas-env.txt || { echo "::error::$k is missing from the EAS preview environment"; exit 1; }
+          for c in $CHANNELS; do
+            keys="EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY"
+            if [ "$c" = production ]; then keys="$keys EXPO_PUBLIC_MAPBOX_TOKEN"; fi
+            npx --yes eas-cli@latest env:list "$c" --format short > /tmp/eas-env.txt 2>&1 || { cat /tmp/eas-env.txt; exit 1; }
+            for k in $keys; do
+              grep -q "^$k" /tmp/eas-env.txt || { echo "::error::$k is missing from the EAS $c environment"; exit 1; }
+            done
           done
       - name: eas update
         if: env.EXPO_TOKEN != ''
         env:
           # Passed through env, never interpolated into the script.
           COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'Manual OTA' }}
-        run: npx --yes eas-cli@latest update --channel preview --environment preview --message "$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)" --non-interactive
+        run: |
+          message="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
+          # Each channel gets its own update, built with that channel's environment variables.
+          for c in $CHANNELS; do
+            npx --yes eas-cli@latest update --channel "$c" --environment "$c" --message "$message" --non-interactive
+          done
