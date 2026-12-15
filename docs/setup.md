@@ -74,7 +74,7 @@ One time, on your Mac (about 10 minutes of your time, then the build runs on EAS
 6. Add yourself as a tester: https://appstoreconnect.apple.com/apps > Paume: Tennis Courts > TestFlight > Internal Testing > the plus button > name the group "Team" > add yourself.
 7. On the iPhone, install TestFlight from the App Store, open it with the same Apple account, and install Paume.
 
-Every build after that: GitHub > Actions > "iOS build" > Run workflow (https://github.com/salarjalinous/Paume/actions/workflows/ios-build.yml). It needs `ascAppId` in `eas.json` submit: the Apple ID number on App Store Connect > App Information.
+Every build after that: GitHub > Actions > "iOS build" > Run workflow (https://github.com/salarjalinous/Paume/actions/workflows/ios-build.yml). It uses `ascAppId` `6847395775` in `eas.json` submit (the Apple ID on App Store Connect > App Information for "Paume: Tennis Courts") so the build submits itself to TestFlight. If a build finishes but its submit fails, send it without rebuilding: Actions > "iOS submit" > Run workflow (https://github.com/salarjalinous/Paume/actions/workflows/ios-submit.yml), with the build id from the EAS build page or empty for the latest build.
 
 Production builds use the `production` update channel. Until launch, the OTA workflow publishes every merge to both `preview` and `production`, so TestFlight builds pick up JavaScript changes on reopen. Before release, set the repository variable `OTA_AUTO_CHANNELS` to `preview` (Settings > Secrets and variables > Actions > Variables) and promote to production by hand (Actions > OTA update > Run workflow > channel `production`). A native change (app.json settings, plugins, native modules, icon or splash) still needs a new build.
 
@@ -99,7 +99,7 @@ One Google OAuth client of type Web application in a new Google Cloud project `P
 
 ## Before TestFlight (Dec 27)
 
-- App Store Connect record: name Paume, bundle id as decided, SKU `paume-ios`, privacy policy and support URLs.
+- App Store Connect record (done): name "Paume: Tennis Courts", bundle id `app.paume.mobile`, SKU `paume`, Apple ID `6847395775`. Still to add there: privacy policy and support URLs.
 - Billing alerts on Supabase, Mapbox, PostHog, Expo.
 
 ## Website: playpaume.com on GitHub Pages

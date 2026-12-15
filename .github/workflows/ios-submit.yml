@@ -1,0 +1,60 @@
+name: iOS submit
+
+# Sends an iOS build that EAS has already finished to TestFlight, without
+# building again. Use it when a build finished but its auto-submit failed, or
+# when "iOS build" ran with submit off. Leave build_id empty to send the latest
+# iOS build. It needs the EXPO_TOKEN repository secret and the App Store Connect
+# API key saved on EAS (docs/setup.md, "Phone build").
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: EAS build id (from the build page URL); empty sends the latest iOS build
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit to TestFlight
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Require EXPO_TOKEN
+        if: env.EXPO_TOKEN == ''
+        working-directory: .
+        run: |
+          echo "::error::EXPO_TOKEN secret is not set (docs/setup.md)."
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      # eas-cli reads the app config through the project's own expo package.
+      - run: npm ci
+      - name: eas submit
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          args=(submit --platform ios --profile production --non-interactive --wait)
+          if [ -n "$BUILD_ID" ]; then
+            [[ "$BUILD_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::build_id must be an EAS build UUID"; exit 1; }
+            args+=(--id "$BUILD_ID")
+          else
+            args+=(--latest)
+          fi
+          npx --yes eas-cli@latest "${args[@]}"
