@@ -1,0 +1,22 @@
+[
+ {
+  "gispropnum": "Q012",
+  "signname": "Crocheron Park",
+  "location": "214 Pl., 214 La., 215 Pl, Cross Island Pkwy. bet. 33 Ave. and 35 Ave."
+ },
+ {
+  "gispropnum": "M010",
+  "signname": "Central Park",
+  "location": "Central Park West to 5 Av, 59 St to 110 St"
+ },
+ {
+  "gispropnum": "M071",
+  "signname": "Riverside Park",
+  "location": "Riverside Dr. to Hudson River, W. 72 St. to St. Clair Pl."
+ },
+ {
+  "gispropnum": "B058",
+  "signname": "McCarren Park",
+  "location": "Lorimer St. & Driggs Ave."
+ }
+]

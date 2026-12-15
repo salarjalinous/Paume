@@ -9,33 +9,47 @@ import { mkdir, writeFile } from 'node:fs/promises';
 
 import { csvCell } from './csv.ts';
 import { combine } from './merge.ts';
-import { mapParks } from './nycparks/map.ts';
+import { FACILITIES_URL, type FacilityRecord, mapParks, PROPERTIES_URL, type PropertyRecord, TENNIS_WHERE } from './nycparks/map.ts';
 import { mapOsmSites, type OsmElement, overpassQuery } from './osm/map.ts';
 import type { SeedCourt } from './types.ts';
 
 /** New York City: south, west, north, east. */
 export const NYC_BBOX: [number, number, number, number] = [40.4774, -74.2591, 40.9176, -73.7004];
-const PARKS_URL = 'https://www.nycgovparks.org/bigapps/DPR_Tennis_001.json';
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 // Overpass asks clients to identify themselves; keep it generic.
 const UA = 'paume-seed/1.0 (court catalog import)';
 
 const args = new Set(process.argv.slice(2));
 
+async function getJson<T>(base: string, params: Record<string, string>, label: string): Promise<T> {
+  const url = `${base}?${new URLSearchParams(params)}`;
+  const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } });
+  if (!res.ok) throw new Error(`${label}: HTTP ${res.status} for ${url}`);
+  return (await res.json()) as T;
+}
+
 async function fetchParks(): Promise<SeedCourt[]> {
-  const res = await fetch(PARKS_URL, { headers: { 'user-agent': UA } });
-  if (!res.ok) throw new Error(`NYC Parks: HTTP ${res.status}`);
-  const json = await res.json();
-  // Keep the raw file: the Parks schema was not confirmed from the sandbox, so the first
-  // run's artifact is what test/fixtures/nycparks.json should be updated from.
+  const facilities = await getJson<FacilityRecord[]>(FACILITIES_URL, {
+    $select: 'gispropnum,system,surface_type,field_lighted,borough,multipolygon',
+    $where: TENNIS_WHERE,
+    $limit: '5000',
+  }, 'NYC Parks facilities');
+  const parks = [...new Set(facilities.map((f) => f.gispropnum).filter((p): p is string => !!p))];
+  const properties = parks.length === 0 ? [] : await getJson<PropertyRecord[]>(PROPERTIES_URL, {
+    $select: 'gispropnum,signname,location',
+    $where: `gispropnum in (${parks.map((p) => `'${p.replace(/'/g, "''")}'`).join(',')})`,
+    $limit: '5000',
+  }, 'NYC Parks properties');
+  // Keep the raw files so the fixtures can be refreshed from a real run.
   await mkdir('out/raw', { recursive: true });
-  await writeFile('out/raw/nycparks.json', JSON.stringify(json));
-  const courts = mapParks(json);
-  const total = Array.isArray(json) ? json.length : 0;
-  if (total > 0 && courts.length === 0) {
-    throw new Error(`NYC Parks: ${total} records but none mapped. Keys of the first: ${Object.keys(json[0]).join(', ')}`);
+  await writeFile('out/raw/nycparks-facilities.json', JSON.stringify(facilities));
+  await writeFile('out/raw/nycparks-properties.json', JSON.stringify(properties));
+  const courts = mapParks(facilities, properties);
+  if (facilities.length > 0 && courts.length === 0) {
+    throw new Error(`NYC Parks: ${facilities.length} courts but no sites mapped. Keys of the first: ${Object.keys(facilities[0]).join(', ')}`);
   }
-  console.log(`NYC Parks: ${courts.length} of ${total} records mapped`);
+  const courtTotal = courts.reduce((n, c) => n + (c.courtCount ?? 0), 0);
+  console.log(`NYC Parks: ${facilities.length} court rows, ${courtTotal} placed into ${courts.length} sites in ${parks.length} parks`);
   return courts;
 }
 

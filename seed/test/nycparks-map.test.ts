@@ -2,48 +2,67 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { mapParks, NYC_PARKS_SEASON, parseCount } from '../src/nycparks/map.ts';
+import { mapParks, mapParksSurface, NYC_PARKS_SEASON, polygonCenter } from '../src/nycparks/map.ts';
 
-const fixture = JSON.parse(await readFile(new URL('./fixtures/nycparks.json', import.meta.url), 'utf8'));
-const courts = mapParks(fixture);
+const read = async (f: string) => JSON.parse(await readFile(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
+const courts = mapParks(await read('nycparks-facilities.json'), await read('nycparks-properties.json'));
+const byName = (n: string) => courts.find((c) => c.name === n);
 
-test('records without coordinates are skipped', () => {
-  assert.equal(courts.length, 3);
+test('courts without geometry are skipped and neighbours become one site', () => {
+  assert.equal(courts.length, 5);
+  assert.equal(courts.some((c) => c.name.startsWith('McCarren')), false);
 });
 
-test('outdoor Parks courts are approved permit courts with the conservative season', () => {
-  const mc = courts.find((c) => c.name === 'McCarren Park');
-  assert.ok(mc);
-  assert.equal(mc.access, 'permit');
-  assert.equal(mc.reviewStatus, 'approved');
-  assert.equal(mc.status, 'open');
-  assert.equal(mc.borough, 'Brooklyn');
-  assert.equal(mc.courtCount, 7);
-  assert.equal(mc.seasonOpenMd, NYC_PARKS_SEASON.open);
-  assert.equal(mc.seasonCloseMd, NYC_PARKS_SEASON.close);
+test('a park\'s adjacent courts form one approved permit site with the conservative season', () => {
+  const c = byName('Crocheron Park');
+  assert.ok(c);
+  assert.equal(c.courtCount, 3);
+  assert.equal(c.access, 'permit');
+  assert.equal(c.reviewStatus, 'approved');
+  assert.equal(c.status, 'open');
+  assert.equal(c.indoor, false);
+  assert.equal(c.lit, true);
+  assert.equal(c.borough, 'Queens');
+  assert.equal(c.seasonOpenMd, NYC_PARKS_SEASON.open);
+  assert.equal(c.seasonCloseMd, NYC_PARKS_SEASON.close);
+  assert.equal(c.sourceId, 'Q012:Q012-ZN03-TENNIS-3');
+  assert.equal(c.sourceUrl, 'https://www.nycgovparks.org/parks/q012');
+  assert.match(c.address ?? '', /Cross Island/);
 });
 
-test('bare "clay" from NYC Parks is green clay (Har-Tru)', () => {
-  const cp = courts.find((c) => c.name === 'Central Park Tennis Center');
-  assert.deepEqual(cp?.surfaces, ['green_clay', 'hard']);
-  assert.equal(cp?.courtCount, 26);
+test('Parks clay is green clay (Har-Tru) and mixed sites list both surfaces', () => {
+  const c = byName('Central Park');
+  assert.deepEqual(c?.surfaces, ['green_clay', 'hard']);
+  assert.equal(c?.courtCount, 4);
+  assert.equal(c?.lit, false);
 });
 
-test('indoor courts play year round', () => {
-  const bubble = courts.find((c) => c.name === 'Flushing Meadows Bubble');
-  assert.equal(bubble?.indoor, true);
-  assert.equal(bubble?.seasonOpenMd, null);
-  assert.equal(bubble?.seasonCloseMd, null);
+test('separate court groups in one park get north and south names', () => {
+  const north = byName('Riverside Park, north courts');
+  const south = byName('Riverside Park, south courts');
+  assert.deepEqual(north?.surfaces, ['hard']);
+  assert.equal(north?.lit, true);
+  assert.deepEqual(south?.surfaces, ['green_clay']);
+  assert.notEqual(north?.sourceId, south?.sourceId);
 });
 
-test('field names are read case-insensitively', () => {
-  const [c] = mapParks([{ name: 'Lower', LAT: '40.7', LON: '-73.9', courts: '2' }]);
-  assert.equal(c?.courtCount, 2);
+test('a park missing from Parks Properties goes to review', () => {
+  const c = byName('NYC Parks X999');
+  assert.equal(c?.reviewStatus, 'needs_review');
+  assert.equal(c?.borough, 'Bronx');
+  assert.deepEqual(c?.surfaces, ['unknown']);
 });
 
-test('count parsing', () => {
-  assert.equal(parseCount('7'), 7);
-  assert.equal(parseCount('26 (4 hard)'), 26);
-  assert.equal(parseCount(null), null);
-  assert.equal(parseCount('0'), null);
+test('surface mapping', () => {
+  assert.equal(mapParksSurface('Clay'), 'green_clay');
+  assert.equal(mapParksSurface('Hard Top'), 'hard');
+  assert.equal(mapParksSurface('Mondo'), 'hard');
+  assert.equal(mapParksSurface('Natural'), 'grass');
+  assert.equal(mapParksSurface(undefined), 'unknown');
+});
+
+test('polygon center ignores the closing vertex', () => {
+  assert.equal(polygonCenter(undefined), null);
+  const d = polygonCenter({ type: 'MultiPolygon', coordinates: [[[[-74, 40], [-73.998, 40], [-73.998, 40.002], [-74, 40.002], [-74, 40]]]] });
+  assert.ok(d && Math.abs(d.lat - 40.001) < 1e-9 && Math.abs(d.lng + 73.999) < 1e-9);
 });

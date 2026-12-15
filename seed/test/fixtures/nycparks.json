@@ -1,6 +1,0 @@
-[
-  { "Prop_ID": "B058", "Name": "McCarren Park", "Location": "Lorimer St. & Driggs Ave.", "Courts": "7", "Indoor_Outdoor": "Outdoor", "Tennis_Type": "Hard", "Accessible": "Y", "lat": "40.7212", "lon": "-73.9513" },
-  { "Prop_ID": "M010", "Name": "Central Park Tennis Center", "Location": "Mid-Park at 94th St.", "Courts": "26 (4 hard)", "Indoor_Outdoor": "Outdoor", "Tennis_Type": "Clay, Hard", "lat": "40.7896", "lon": "-73.9621" },
-  { "Prop_ID": "Q099", "Name": "Flushing Meadows Bubble", "Courts": "4", "Indoor_Outdoor": "Indoor", "Tennis_Type": "Hard", "lat": "40.7500", "lon": "-73.8460" },
-  { "Prop_ID": "X001", "Name": "No coordinates", "Courts": "2" }
-]
