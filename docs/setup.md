@@ -54,17 +54,29 @@ After the script, from the GitHub Actions tab:
 3. **Seed courts** again with "load" checked once the review looks right.
 4. Add indoor and year-round courts by hand (see `docs/specs/courts-catalog.md`): in January the Parks outdoor courts are closed.
 
-## Batch 4: first build on your iPhone
+## Batch 4: first build on your iPhone (TestFlight)
 
-```sh
-git clone https://github.com/salarjalinous/Paume.git
-cd Paume/app
-npm ci
-npx eas-cli@latest device:create
-npx eas-cli@latest build --profile preview --platform ios
-```
+The phone gets the app through TestFlight internal testing: no device registration, no Apple review, and the same signing the App Store build uses. Do the first build once from your Mac, because Apple signing needs your Apple ID login. After that, builds run from GitHub with no login.
 
-Install from the build link on the iPhone. For day-to-day work use `--profile development` once, then `npx expo start`.
+One time, on your Mac (about 10 minutes of your time, then the build runs on EAS servers):
+
+1. Check Node: `node -v` in Terminal. If it is missing or below 20, install Node 22 LTS from https://nodejs.org.
+2. Download the code while signed in to GitHub: https://github.com/salarjalinous/Paume/archive/refs/heads/main.zip and unzip it.
+3. In Terminal:
+   ```sh
+   cd ~/Downloads/Paume-main/app
+   npm ci
+   npx eas-cli@latest login
+   EAS_NO_VCS=1 npx eas-cli@latest build --platform ios --profile production --auto-submit
+   ```
+4. Answer the prompts: log in to your Apple account (you type the password and code), say yes to letting EAS generate the distribution certificate and provisioning profile, and yes to generating an App Store Connect API key. EAS keeps all three, so later builds need none of this.
+5. When the build finishes it uploads to App Store Connect. Apple then takes 10 to 30 minutes to process it.
+6. Add yourself as a tester: https://appstoreconnect.apple.com/apps > Paume: Tennis Courts > TestFlight > Internal Testing > the plus button > name the group "Team" > add yourself.
+7. On the iPhone, install TestFlight from the App Store, open it with the same Apple account, and install Paume.
+
+Every build after that: GitHub > Actions > "iOS build" > Run workflow (https://github.com/salarjalinous/Paume/actions/workflows/ios-build.yml). It needs `ascAppId` in `eas.json` submit: the Apple ID number on App Store Connect > App Information.
+
+Production builds use the `production` update channel; the OTA workflow publishes to `preview`, so TestFlight builds change only with a new build.
 
 ## Check-in backend
 

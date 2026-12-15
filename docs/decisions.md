@@ -66,6 +66,10 @@ Decision: `rate_court` refuses unknown meters or values but silently drops meter
 
 Decision: the map moves to the index route so the app opens on it; a new Ranked tab shows your list and players' top courts; Social is labeled Friends and Profile is labeled Stadium (routes unchanged). Home is retired: courts near you live on the map, friends' courts on Friends, streak and recent check-ins on Stadium. Alternatives: keep Home first (a dashboard that repeats other tabs). Reversibility: high.
 
+## 2026-12-16 Founder phone builds go through TestFlight internal testing
+
+Decision: the first iOS build is a production-profile EAS build with `--auto-submit`, run once from the founder's Mac so EAS can create the distribution certificate, provisioning profile and App Store Connect API key with the founder's Apple login. Later builds run from the manual "iOS build" GitHub workflow with `EXPO_TOKEN` and the key stored on EAS. `ios.config.usesNonExemptEncryption` is false (the app only uses HTTPS), so TestFlight does not ask about export compliance on each build. Alternatives: ad hoc internal distribution with the preview profile (needs every tester's device registered and a rebuild per new device); a development build with `expo start` (needs the Mac nearby). Why: one signing setup for TestFlight, beta testers and the App Store, and no per-device work. Reversibility: high.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |
