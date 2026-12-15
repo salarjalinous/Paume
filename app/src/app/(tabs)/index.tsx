@@ -187,8 +187,9 @@ export default function MapScreen() {
           ItemSeparatorComponent={() => <View style={{ height: Spacing.three }} />}
           ListEmptyComponent={
             <View style={styles.listEmpty}>
-              {/* Chalk lines still to draw. Not while typing or loading, so it never flickers. */}
-              {!searching && !map.loading ? (
+              {/* Chalk lines still to draw, where nothing is mapped yet. Not while typing or loading, and not
+                  for filters that match nothing, so it never pops in and out. */}
+              {!searching && !map.loading && !map.courts.length ? (
                 <Sketch name="court-corner" size="small" testID="map-list-empty-corner" />
               ) : null}
               <ThemedText type="caption" themeColor="textSecondary" testID="map-list-empty">

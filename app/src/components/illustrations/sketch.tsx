@@ -4,7 +4,7 @@ import { BallYellow } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Spot line drawings of tennis kit (racket, ball hopper, bag, towel, bands, a court corner,
+ * Spot line drawings of tennis kit (racket, ball hopper, bag, towel, a court corner,
  * a ball can) for empty, waiting and finished moments. The sources are SVGs in
  * docs/design/drawings/, rendered by scripts/render-drawings.js to black PNG layers that are
  * tinted here: the ink to the theme's drawing color, the optional accent (one ball) to ball
@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
  * Decorative: hidden from screen readers, the words beside them say everything.
  */
 
-export type SketchName = 'ball-can' | 'ball-hopper' | 'bands' | 'court-corner' | 'racket' | 'tennis-bag' | 'towel';
+export type SketchName = 'ball-can' | 'ball-hopper' | 'court-corner' | 'racket' | 'tennis-bag' | 'towel';
 export type SketchSize = 'natural' | 'small';
 
 type Entry = {
@@ -43,17 +43,10 @@ export const SKETCHES: Record<SketchName, Entry> = {
     inkSmall: require('../../../assets/images/drawings/ball-hopper-small.png'),
     accent: require('../../../assets/images/drawings/ball-hopper-accent.png'),
   },
-  bands: {
-    width: 118,
-    height: 83,
-    small: { width: 71, height: 50 },
-    ink: require('../../../assets/images/drawings/bands.png'),
-    inkSmall: require('../../../assets/images/drawings/bands-small.png'),
-  },
   'court-corner': {
-    width: 148,
-    height: 79,
-    small: { width: 89, height: 47 },
+    width: 104,
+    height: 80,
+    small: { width: 62, height: 48 },
     ink: require('../../../assets/images/drawings/court-corner.png'),
     inkSmall: require('../../../assets/images/drawings/court-corner-small.png'),
   },

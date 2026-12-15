@@ -66,8 +66,8 @@ export default function CourtScreen() {
           <ActivityIndicator testID="court-loading" accessibilityLabel="Loading court" />
         ) : (
           <View style={styles.missing}>
-            {/* Just a corner of a court: it exists, the rest is not ours to show. */}
-            <Sketch name="court-corner" testID="court-missing-corner" />
+            {/* Just a corner of a court: it exists, the rest is not ours to show. Errors stay plain. */}
+            {failed ? null : <Sketch name="court-corner" testID="court-missing-corner" />}
             <ThemedText type="default">
               {failed
                 ? 'Could not load this court. Check your connection and try again.'

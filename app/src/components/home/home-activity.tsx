@@ -137,7 +137,7 @@ export function HomeActivity({
 
 const styles = StyleSheet.create({
   body: { maxWidth: 360 },
-  art: { marginBottom: Spacing.two },
+  art: { marginBottom: Spacing.three },
   firstCheckin: { gap: Spacing.three },
   block: { gap: Spacing.three, marginBottom: Spacing.four },
   friendRow: { minHeight: 44, justifyContent: 'center' },

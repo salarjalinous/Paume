@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="148" height="79" viewBox="0 0 148 79">
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="80" viewBox="0 0 104 80">
 <title>Paume drawing: corner of a court</title>
-<!-- Paume line drawing, natural size 148 x 79 pt. Black ink only: the app tints it to the theme drawing ink. Render with scripts/render-drawings.js. -->
+<!-- Paume line drawing, natural size 104 x 80 pt. The near corner of a court from above, like the court glyphs: baseline, doubles and singles sidelines 1.37 m apart, the service line 5.49 m up, the start of the center service line and the center mark (drawn 25 cm long so it shows), at 12 pt per metre and cropped by the frame. Black ink only: the app tints it to the theme drawing ink. Render with scripts/render-drawings.js. -->
 <g id="ink" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<path d="M53.58 75.67L144.64 28.71M53.58 75.67L3.36 15.98M76.94 63.62L19.14 12.32M126.68 37.97L122.73 35.98M31.74 23.51L91.21 6.66M74.16 11.49L57.97 3.33"/>
+<path d="M6.00 0L6.00 74.00L104 74.00M22.44 0L22.44 74.00M22.44 8.18L104 8.18M71.82 0L71.82 8.18M71.82 74.00L71.82 71.00"/>
 </g>
 </svg>

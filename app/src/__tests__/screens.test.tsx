@@ -313,7 +313,8 @@ it('Explore filters and searches the list', async () => {
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
   expect(screen.getByTestId('map-list-empty')).toHaveTextContent(/Try fewer filters/);
-  expect(screen.getByTestId('map-list-empty-corner', HIDDEN)).toBeTruthy();
+  // Filters that match nothing get no drawing, so it does not pop in and out with each tap.
+  expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(all);
   await fireEvent.changeText(screen.getByTestId('explore-search'), 'zzzz no such court');
@@ -725,13 +726,13 @@ describe('tennis kit drawings sit in empty, waiting and finished moments, one pe
     expect(screen.queryByTestId(/social-needs-.*-net/, HIDDEN)).toBeNull();
   });
 
-  it('a court the app cannot show gets a court corner; the spinner does not', async () => {
+  it('a court outside the public catalog gets a court corner; the load error stays plain', async () => {
     await open('/court/does-not-exist');
     expect(await screen.findByTestId('court-missing-corner', HIDDEN)).toBeTruthy();
     mockServerCourts.fail = true;
     await open(`/court/${UNCACHED_ID}`);
     expect(await screen.findByText(/Could not load this court/)).toBeTruthy();
-    expect(screen.getByTestId('court-missing-corner', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('court-missing-corner', HIDDEN)).toBeNull();
   });
 
   it('a court page with a court has no court corner', async () => {
