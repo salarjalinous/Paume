@@ -1,7 +1,7 @@
 // Live Google Maps rating and photos for a court page (docs/specs/google-places.md).
 import { createClient } from '@supabase/supabase-js';
 
-import { handleCourtGoogle } from './handler.ts';
+import { DAILY_DETAILS, DAILY_PHOTOS, handleCourtGoogle } from './handler.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -37,8 +37,8 @@ Deno.serve((req) =>
     async take(photos) {
       const { data, error } = await admin.rpc('google_places_take', {
         p_photos: photos,
-        p_max_details: limit('GOOGLE_DAILY_DETAILS', 60),
-        p_max_photos: limit('GOOGLE_DAILY_PHOTOS', 180),
+        p_max_details: limit('GOOGLE_DAILY_DETAILS', DAILY_DETAILS),
+        p_max_photos: limit('GOOGLE_DAILY_PHOTOS', DAILY_PHOTOS),
       });
       if (error) throw new Error(`google_places_take: ${error.message}`);
       return Number(data);

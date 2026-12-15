@@ -1,6 +1,13 @@
 import { assertEquals } from '@std/assert';
 
-import { type CourtForGoogle, type GoogleDeps, handleCourtGoogle, MAX_PHOTOS } from './handler.ts';
+import {
+  type CourtForGoogle,
+  DAILY_DETAILS,
+  DAILY_PHOTOS,
+  type GoogleDeps,
+  handleCourtGoogle,
+  MAX_PHOTOS,
+} from './handler.ts';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const PLACE = 'ChIJabcdefghij123';
@@ -43,7 +50,7 @@ function google(
             rating: 4.3,
             userRatingCount: 212,
             googleMapsUri: 'https://maps.google.com/?cid=1',
-            photos: ['p1', 'p2', 'p3', 'p4'].map((p) => ({
+            photos: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'].map((p) => ({
               name: `places/${PLACE}/photos/${p}`,
               widthPx: 1200,
               heightPx: 800,
@@ -78,7 +85,7 @@ function deps(over: Partial<GoogleDeps> = {}, c: CourtForGoogle | null = court()
 
 const post = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) });
 
-Deno.test('matches the court, keeps only the place ID, and returns rating and three photos', async () => {
+Deno.test('matches the court, keeps only the place ID, and returns rating and up to six photos', async () => {
   const { d, saved, calls } = deps();
   const res = await handleCourtGoogle(post({ court_id: ID }), d);
   assertEquals(res.headers.get('cache-control'), 'private, no-store');
@@ -192,4 +199,12 @@ Deno.test('no match spends no budget', async () => {
   });
   await handleCourtGoogle(post({ court_id: ID }), d);
   assertEquals(taken, 0);
+});
+
+Deno.test('six photos a page, and the default daily budget stays under $50 in a 31-day month', () => {
+  assertEquals(MAX_PHOTOS, 6);
+  assertEquals(DAILY_PHOTOS, DAILY_DETAILS * MAX_PHOTOS);
+  const month = (n: number, free: number, perK: number) => (Math.max(0, n * 31 - free) * perK) / 1000;
+  const worst = month(DAILY_DETAILS, 1000, 20) + month(DAILY_PHOTOS, 1000, 7);
+  assertEquals(worst < 50, true, `worst month $${worst.toFixed(2)}`);
 });

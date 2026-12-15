@@ -4,7 +4,7 @@
 // Google's terms allow keeping. The API key never leaves this function. Google's
 // photo URLs go to the app, which shows them with Google's attribution. Costs are capped
 // by a daily budget in the database (google_places_take, GOOGLE_DAILY_DETAILS and
-// GOOGLE_DAILY_PHOTOS, default 60 and 180); without GOOGLE_PLACES_API_KEY the
+// GOOGLE_DAILY_PHOTOS, default 38 and 228); without GOOGLE_PLACES_API_KEY the
 // function answers `{ place: null, disabled: true }` and the app shows a plain link.
 
 export type CourtForGoogle = {
@@ -47,8 +47,16 @@ export type GooglePlace = {
   photos: GooglePhoto[];
 };
 
-export const MAX_PHOTOS = 3;
+/** Photos per court page (founder, 2026-12-15: up to 6, fewer pages a day to stay under $50). */
+export const MAX_PHOTOS = 6;
 export const PHOTO_MAX_WIDTH_PX = 900;
+/**
+ * Default daily budget: 38 court pages with up to 6 photos each. A 31-day month at the
+ * cap is 1,178 Details ($3.56 after 1,000 free at $20/1,000) plus 7,068 Photos ($42.48
+ * after 1,000 free at $7/1,000), about $46, under the founder's $50 a month.
+ */
+export const DAILY_DETAILS = 38;
+export const DAILY_PHOTOS = DAILY_DETAILS * MAX_PHOTOS;
 /** Half the side of the box a match must fall in, in degrees of latitude (about 280 m). */
 export const MATCH_BOX_DEG = 0.0025;
 

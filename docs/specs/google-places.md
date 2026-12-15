@@ -4,7 +4,7 @@ Founder approved 2026-12-15: live Google content on court pages, capped at $50 a
 
 ## Goal
 
-A court with few Paume ratings still shows what it is like: its Google Maps rating with the review count and up to three photos. Paume players come first; Google fills in.
+A court with few Paume ratings still shows what it is like: its Google Maps rating with the review count and up to six photos. Paume players come first; Google fills in.
 
 ## User story
 
@@ -15,7 +15,7 @@ As a player looking at a court nobody on Paume has rated yet, I see its Google M
 1. The court page loads the Paume summary first. While the court has fewer than 10 Paume ratings and fewer than 10 ranking players (`wantsGoogle`), it calls the `court-google` Edge Function once for that page view. Otherwise it shows only a plain "Look it up on Google Maps" link (a free Maps URL, no API call).
 2. `court-google` (POST `{ court_id }`) reads the court through `courts_by_id` (public courts only) and its `google_place_id`.
 3. No place ID yet: Text Search, IDs Only field mask (`places.id`, free), `includedType: tennis_court` with `strictTypeFiltering`, inside a box about 280 m around the court; members clubs and pay-to-play venues also try `sports_club`. Never a park or anything else nearby, so a park's rating is never shown as the court's. A match is saved to `courts.google_place_id`, the only Google data Paume stores.
-4. Place Details with `displayName,rating,userRatingCount,googleMapsUri,photos` (Enterprise SKU), then up to 3 Place Photos with `skipHttpRedirect=true` (Photos SKU). The function returns the rating (null with zero reviews), count, Maps link, and each photo's short-lived URL, size, authors and Maps link. `Cache-Control: private, no-store`.
+4. Place Details with `displayName,rating,userRatingCount,googleMapsUri,photos` (Enterprise SKU), then up to 6 Place Photos with `skipHttpRedirect=true` (Photos SKU). The function returns the rating (null with zero reviews), count, Maps link, and each photo's short-lived URL, size, authors and Maps link. `Cache-Control: private, no-store`.
 5. No key, no match, quota exhausted or Google down: `{ place: null }` and the page shows the plain link.
 
 ## Google terms we follow
@@ -31,7 +31,7 @@ As a player looking at a court nobody on Paume has rated yet, I see its Google M
 
 ## Cost cap
 
-Prices (Dec 2026, per 1,000 after the monthly free calls): Place Details Enterprise $20 (1,000 free), Place Photos $7 (1,000 free), Text Search IDs Only free. Each page view that shows Google costs one Details call and up to three Photos calls. The cap is enforced in our database, so it holds whatever the Google Cloud settings are: before each Details call the function takes from today's budget with `google_places_take` (table `google_places_usage`, counts per New York day only, service role only). Defaults: 60 Details and 180 Photos a day (`GOOGLE_DAILY_DETAILS`, `GOOGLE_DAILY_PHOTOS` secrets override them), about $47 a month at worst. When the day's budget is spent, court pages show the plain link until midnight. A $50 budget alert on the Google Cloud billing account is the backstop warning.
+Prices (Dec 2026, per 1,000 after the monthly free calls): Place Details Enterprise $20 (1,000 free), Place Photos $7 (1,000 free), Text Search IDs Only free. Each page view that shows Google costs one Details call and up to six Photos calls. The cap is enforced in our database, so it holds whatever the Google Cloud settings are: before each Details call the function takes from today's budget with `google_places_take` (table `google_places_usage`, counts per New York day only, service role only). Defaults: 38 Details and 228 Photos a day (`GOOGLE_DAILY_DETAILS`, `GOOGLE_DAILY_PHOTOS` secrets override them), about $46 in a 31-day month at worst (was 60 and 180 with three photos; founder asked for six photos on 2026-12-15 and fewer pages a day). When the day's budget is spent, court pages show the plain link until midnight. A $50 budget alert on the Google Cloud billing account is the backstop warning.
 
 ## Privacy
 
@@ -43,6 +43,6 @@ Remove the `GOOGLE_PLACES_API_KEY` Edge Function secret: the function answers `{
 
 ## Acceptance
 
-- `supabase/functions/court-google/handler_test.ts`: IDs-only search in a box, only the place ID saved, three photos, no key no calls, daily cap stops Details calls and trims photos, 429 quiet, private court 404.
+- `supabase/functions/court-google/handler_test.ts`: IDs-only search in a box, only the place ID saved, up to six photos, budget under $50, no key no calls, daily cap stops Details calls and trims photos, 429 quiet, private court 404.
 - `supabase/tests/google_places_usage_test.sql`: the cap holds, clients cannot touch it.
 - `app/src/lib/__tests__/google-places.test.ts` and `screens.test.tsx`: attribution, rating with count, author credit, no live call for well-rated courts.
