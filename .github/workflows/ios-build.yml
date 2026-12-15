@@ -1,0 +1,61 @@
+name: iOS build
+
+# Builds the iOS app on EAS and, by default, sends it to TestFlight.
+# Run it from the Actions tab (Run workflow). It needs the EXPO_TOKEN repository
+# secret and, for signing without an Apple login, an App Store Connect API key
+# saved on EAS (docs/setup.md, "Phone build"). The build itself runs on EAS
+# servers; this job only starts it and returns.
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Send the finished build to TestFlight
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Start EAS build (production profile)
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Require EXPO_TOKEN
+        if: env.EXPO_TOKEN == ''
+        working-directory: .
+        run: |
+          echo "::error::EXPO_TOKEN secret is not set (docs/setup.md)."
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm test -- --ci
+      - name: Check public app config in EAS
+        # The EXPO_PUBLIC_* keys come from the EAS production environment at build time.
+        run: |
+          npx --yes eas-cli@latest env:list production --format short > /tmp/eas-env.txt 2>&1 || { cat /tmp/eas-env.txt; exit 1; }
+          for k in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_MAPBOX_TOKEN; do
+            grep -q "^$k" /tmp/eas-env.txt || { echo "::error::$k is missing from the EAS production environment"; exit 1; }
+          done
+      - name: eas build
+        env:
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          args=(build --platform ios --profile production --non-interactive --no-wait)
+          if [ "$SUBMIT" = "true" ]; then args+=(--auto-submit); fi
+          npx --yes eas-cli@latest "${args[@]}"
