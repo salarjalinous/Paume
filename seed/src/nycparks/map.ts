@@ -10,6 +10,7 @@
 // park whose centers are within SITE_LINK_M of each other form one site.
 
 import { clusterByDistance } from '../geo.ts';
+import { NYC_PARKS_ACCESS_NOTE, NYC_PARKS_FEES_CHECKED_ON, NYC_PARKS_OPERATOR, NYC_PARKS_PRICES } from '../prices.ts';
 import { mergeSurfaces } from '../surface.ts';
 import type { CourtSurface, SeedCourt } from '../types.ts';
 
@@ -149,6 +150,11 @@ export function mapParks(facilities: FacilityRecord[], properties: PropertyRecor
         seasonCloseMd: NYC_PARKS_SEASON.close,
         borough: BOROUGHS[letter] ?? null,
         address: prop?.location?.trim() || null,
+        // Who runs it and what it costs: the citywide permit rules (docs/specs/court-access.md).
+        operator: NYC_PARKS_OPERATOR,
+        accessNote: NYC_PARKS_ACCESS_NOTE,
+        accessCheckedOn: NYC_PARKS_FEES_CHECKED_ON,
+        prices: NYC_PARKS_PRICES,
         sourceRecord: { gispropnum: park, systems, surfaceTypes: [...new Set(g.map((c) => c.rec.surface_type ?? null))] },
       });
     });

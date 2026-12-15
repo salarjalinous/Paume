@@ -19,6 +19,9 @@ describe('CourtSheet', () => {
     );
     expect(screen.getByText(court.name)).toBeTruthy();
     expect(screen.getByText(/0.6 mi/)).toBeTruthy();
+    // Count and surface are set bold on their own line, players choose by them.
+    expect(screen.getByText(`${court.courtCount} courts`)).toBeTruthy();
+    expect(screen.getByTestId('court-facts')).toHaveTextContent(/Hard|clay|Grass/);
     await fireEvent.press(screen.getByTestId('court-sheet-checkin'));
     await fireEvent.press(screen.getByTestId('court-sheet-open'));
     expect(onCheckIn).toHaveBeenCalled();

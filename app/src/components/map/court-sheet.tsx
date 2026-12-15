@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { courtStatusLine, courtSubtitle } from '@/lib/courts/describe';
+import { courtStatusLine } from '@/lib/courts/describe';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { NearbyCourt } from '@/lib/courts/nearby';
 
@@ -21,8 +22,9 @@ type Props = {
 };
 
 /**
- * The selected court on the map: name, what it is, players' score (with its count),
- * status, and the two things a player does next.
+ * The selected court on the map: name, how many courts and what surface (set bold, players
+ * choose by them), players' score (with its count), status, and the two things a player
+ * does next.
  */
 export function CourtSheet({ court, distance, score, onCheckIn, onOpen, onClose }: Props) {
   const theme = useTheme();
@@ -45,9 +47,7 @@ export function CourtSheet({ court, distance, score, onCheckIn, onOpen, onClose 
           <ThemedText type="courtName" style={styles.name} numberOfLines={2}>
             {court.name}
           </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2}>
-            {courtSubtitle(court, distance)}
-          </ThemedText>
+          <CourtFactsRow court={court} size="compact" distance={distance} />
         </View>
         <ScoreFigure
           size="small"
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   handleHit: { alignSelf: 'center', paddingVertical: Spacing.two },
   handle: { width: 36, height: 4, borderRadius: 2 },
   top: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
-  flex: { flex: 1, minWidth: 0 },
+  flex: { flex: 1, minWidth: 0, gap: Spacing.one },
   name: { fontSize: 23, lineHeight: 26 },
   status: { fontSize: 15 },
   actions: { flexDirection: 'row', gap: 12 },

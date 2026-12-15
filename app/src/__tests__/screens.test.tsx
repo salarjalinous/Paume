@@ -88,6 +88,11 @@ jest.mock('@/hooks/use-court-summary', () => {
     useCourtSummaryState: () => ({ data: summary(), loaded: true }),
   };
 });
+const mockAccess = jest.fn(async (_id: string): Promise<unknown> => null);
+jest.mock('@/lib/courts/access', () => ({
+  ...jest.requireActual('@/lib/courts/access'),
+  loadCourtAccess: (id: string) => mockAccess(id),
+}));
 const mockGoogle = jest.fn(async (_id: string): Promise<unknown> => null);
 jest.mock('@/lib/google/places', () => ({
   ...jest.requireActual('@/lib/google/places'),
@@ -310,7 +315,7 @@ it('Explore rows open the court page', async () => {
   await open('/');
   await fireEvent.press(await screen.findByTestId('explore-court-sample-riverside-96'));
   expect(await screen.findByTestId('court-screen')).toBeTruthy();
-  expect(screen.getByTestId('court-status')).toHaveTextContent(/Permit needed|Out of season/);
+  expect(screen.getByTestId('court-access-headline')).toHaveTextContent(/Permit needed/);
 });
 
 it('a court page offers a check-in and promises counts with ratings, never facts', async () => {
@@ -318,6 +323,46 @@ it('a court page offers a check-in and promises counts with ratings, never facts
   expect(screen.getByText('McCarren Park tennis courts')).toBeTruthy();
   expect(screen.getByTestId('court-checkin')).toBeTruthy();
   expect(screen.getByTestId('court-ratings')).toHaveTextContent(/how\s+many players rated it and when/);
+});
+
+it('a court page sets the court count and surface large', async () => {
+  await open('/court/sample-mccarren');
+  expect(screen.getByTestId('court-facts')).toHaveTextContent(/7\s*courts\s*Hard/);
+});
+
+it('a court page says who can play, who runs it, what it costs and where the prices came from', async () => {
+  const { toCourtAccess } = jest.requireActual('@/lib/courts/access');
+  mockAccess.mockResolvedValueOnce(
+    toCourtAccess({
+      operator: 'NYC Parks',
+      access_note: 'Each player needs a Parks permit from early April to the Sunday before Thanksgiving.',
+      access_checked_on: '2026-12-15',
+      court_prices: [
+        {
+          position: 0, kind: 'permit', label: 'Season permit, adults 18 to 61', amount_cents: 10000, max_cents: null, unit: 'season',
+          note: '$90 with IDNYC', url: 'https://www.nycgovparks.org/permits/tennis-permits/apply',
+          source_url: 'https://www.nycgovparks.org/rules/section-2-09', checked_on: '2026-12-15',
+        },
+      ],
+    }),
+  );
+  await open('/court/sample-mccarren');
+  expect(await screen.findByTestId('court-prices')).toHaveTextContent(/Season permit, adults 18 to 61\s*\$100 a season/);
+  expect(screen.getByTestId('court-access-headline')).toHaveTextContent('NYC Parks permit needed in season');
+  expect(screen.getByTestId('court-operator')).toHaveTextContent('Run by NYC Parks');
+  expect(screen.getByTestId('court-access-note')).toHaveTextContent(/Each player needs a Parks permit/);
+  expect(screen.getByTestId('court-link-Buy a permit')).toBeTruthy();
+  expect(screen.getByTestId('court-prices-source')).toHaveTextContent(
+    'Prices from nycgovparks.org, checked December 15, 2026. Confirm with the venue before you go.',
+  );
+  expect(mockAccess).toHaveBeenCalledWith('sample-mccarren');
+});
+
+it('a court page without published prices says to ask the venue, never invents one', async () => {
+  await open('/court/sample-mccarren');
+  expect(await screen.findByTestId('court-prices-none')).toHaveTextContent('No published prices yet. Ask the venue.');
+  expect(screen.queryByTestId('court-prices')).toBeNull();
+  expect(screen.getByTestId('court-access-headline')).toHaveTextContent('Permit needed');
 });
 
 it("a court page shows players' meters with counts, and hides thin ones (Rule 2)", async () => {

@@ -19,8 +19,8 @@ const base: CuratedVenue = {
   id: 'test-club', name: 'Test Club', address: '1 Test Street, New York, NY', borough: 'Manhattan',
   latitude: 40.76, longitude: -73.99, coordinate_source: 'nominatim', geocode_queries: ['1 Test Street, New York'],
   indoor: true, surfaces: ['hard'], court_count: 4, access: 'pay_and_play', season_open_md: null, season_close_md: null,
-  lit: true, operator: null, booking_url: 'https://example.org/book', source_url: 'https://example.org',
-  source_license: 'ODbL-1.0', confirmed: true, confirmed_on: '2026-12-15', notes: '',
+  lit: true, operator: null, booking_url: 'https://example.org/book', website_url: null, access_note: null, prices: [],
+  source_url: 'https://example.org', source_license: 'ODbL-1.0', confirmed: true, confirmed_on: '2026-12-15', notes: '',
 };
 const v = (over: Partial<CuratedVenue>): CuratedVenue => ({ ...base, ...over });
 
@@ -51,6 +51,12 @@ for (const venue of venues) {
     if (venue.booking_url) assert.ok(!isGoogleUrl(venue.booking_url), 'no Google booking link');
     assert.equal(venue.source_license, venue.coordinate_source ? 'ODbL-1.0' : 'facts', 'license matches how coordinates were obtained');
     if (!venue.confirmed) assert.match(venue.notes, /^Unconfirmed/, 'unconfirmed rows say why');
+    // Prices are first-party facts with a source and a date (docs/specs/court-access.md).
+    for (const price of venue.prices) {
+      assert.ok(price.source_url.startsWith('https://'), 'price source is https');
+      assert.ok(!/yelp|bounce\.game|classpass|tripadvisor/i.test(price.source_url), 'no third-party price sources');
+      assert.ok(price.checked_on <= new Date().toISOString().slice(0, 10), 'price checked in the past');
+    }
   });
 }
 
@@ -94,6 +100,14 @@ test('validation rejects bad rows', () => {
   has({ latitude: null, longitude: null, coordinate_source: null, source_license: 'facts', geocode_queries: [] }, /geocode_queries/);
   has({ confirmed_on: '2099-01-01' }, /past ISO date/);
   has({ court_count: 0 }, /court_count/);
+  has({ website_url: 'http://example.org' }, /website_url/);
+  has({ website_url: 'https://www.google.com/maps/place/x' }, /Google/);
+  has({ access_note: '' }, /access_note/);
+  has({ access_note: 'a'.repeat(281) }, /access_note/);
+  has({ access_note: 'Members \u2014 only' }, /access_note/);
+  has({ status: 'removed' as never }, /status/);
+  has({ prices: [{ kind: 'court_time', label: 'x', amount_cents: 100, max_cents: null, unit: 'hour', note: null, source_url: 'http://x.org', checked_on: '2026-12-15' }] }, /price 0: source_url/);
+  has({ prices: undefined as never }, /prices must be an array/);
   assert.deepEqual(venueErrors(v({ access: 'unknown', confirmed: false })), []);
   assert.deepEqual(fileErrors({ about: '', venues: [base, base] }), ['test-club: duplicate id']);
   assert.equal(isGoogleUrl('https://goodtennis.example.org'), false);
@@ -119,6 +133,17 @@ test('confirmed venues load approved, open, indoor, with season and booking link
   assert.equal(c.sourceLicense, 'ODbL-1.0');
   assert.equal(c.bookingUrl, 'https://example.org/book');
   assert.equal(c.operator, 'Op');
+  assert.deepEqual(c.prices, []);
+  assert.equal(c.accessCheckedOn, '2026-12-15');
+});
+
+test('access details and prices travel with the venue, and a closed venue loads closed', () => {
+  const price = { kind: 'membership' as const, label: 'Adult membership', amount_cents: 68500, max_cents: null, unit: 'year' as const, note: null, source_url: 'https://example.org/rates', checked_on: '2026-12-15' };
+  const { courts } = mapCurated([v({ website_url: 'https://example.org', access_note: 'Members only.', prices: [price], status: 'closed' })]);
+  assert.equal(courts[0].websiteUrl, 'https://example.org');
+  assert.equal(courts[0].accessNote, 'Members only.');
+  assert.deepEqual(courts[0].prices, [price]);
+  assert.equal(courts[0].status, 'closed');
 });
 
 test('unconfirmed venues and uncommitted CI pins load needs_review; venues without coordinates are skipped', () => {
