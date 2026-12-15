@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { mapParks, mapParksSurface, NYC_PARKS_SEASON, polygonCenter } from '../src/nycparks/map.ts';
+import { NYC_PARKS_ACCESS_NOTE, NYC_PARKS_PRICES } from '../src/prices.ts';
 
 const read = async (f: string) => JSON.parse(await readFile(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
 const courts = mapParks(await read('nycparks-facilities.json'), await read('nycparks-properties.json'));
@@ -28,6 +29,15 @@ test('a park\'s adjacent courts form one approved permit site with the conservat
   assert.equal(c.sourceId, 'Q012:Q012-ZN03-TENNIS-3');
   assert.equal(c.sourceUrl, 'https://www.nycgovparks.org/parks/q012');
   assert.match(c.address ?? '', /Cross Island/);
+});
+
+test('every Parks site says who runs it, the permit rules and the citywide fees', () => {
+  for (const c of courts) {
+    assert.equal(c.operator, 'NYC Parks');
+    assert.equal(c.accessNote, NYC_PARKS_ACCESS_NOTE);
+    assert.deepEqual(c.prices, NYC_PARKS_PRICES);
+    assert.match(c.accessCheckedOn ?? '', /^\d{4}-\d{2}-\d{2}$/);
+  }
 });
 
 test('Parks clay is green clay (Har-Tru) and mixed sites list both surfaces', () => {

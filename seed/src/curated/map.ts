@@ -11,7 +11,9 @@
 // bubble rows are in season (docs/decisions.md, winter catalog entry).
 
 import { inNyc } from '../geo.ts';
-import type { CourtAccess, CourtSurface, SeedCourt } from '../types.ts';
+import { MAX_ACCESS_NOTE, priceListErrors } from '../prices.ts';
+import { isGoogleUrl, isHttpsUrl, isWebUrl } from '../urls.ts';
+import type { CourtAccess, CourtSurface, SeedCourt, SeedPrice } from '../types.ts';
 
 export const CURATED_SOURCE = 'paume_curated';
 export const FACTS_LICENSE = 'facts';
@@ -46,6 +48,14 @@ export type CuratedVenue = {
   lit: boolean | null;
   operator: string | null;
   booking_url: string | null;
+  /** The venue's own homepage (https). */
+  website_url: string | null;
+  /** One or two sentences for players: who can book, open or reserved courts, how far ahead. */
+  access_note: string | null;
+  /** Published prices, each with the page it was read on (docs/specs/court-access.md). */
+  prices: SeedPrice[];
+  /** 'closed' for a venue shut for now (renovation); omitted means open. */
+  status?: 'open' | 'closed';
   source_url: string;
   source_license: string;
   /** Name, address, indoor play and access confirmed on the venue's site or an NYC Parks page. */
@@ -65,12 +75,7 @@ export function isMonthDay(md: unknown): md is number {
   return m >= 1 && m <= 12 && d >= 1 && d <= DAYS_IN_MONTH[m - 1];
 }
 
-/** Google Maps links are not allowed as sources or booking pages (only place ids may be stored). */
-export function isGoogleUrl(url: string): boolean {
-  return /(^|\/\/|\.)(google\.[a-z.]+|goo\.gl|g\.page|maps\.app\.goo\.gl)(\/|$|\?)/i.test(url);
-}
-
-const isHttpsUrl = (u: unknown): u is string => typeof u === 'string' && /^https?:\/\/[^\s/]+\.[^\s]+$/.test(u);
+export { isGoogleUrl };
 
 /** Every problem with one venue, as readable strings. Empty when the venue is valid. */
 export function venueErrors(v: CuratedVenue, today = new Date().toISOString().slice(0, 10)): string[] {
@@ -92,9 +97,17 @@ export function venueErrors(v: CuratedVenue, today = new Date().toISOString().sl
   if (v.season_open_md !== null) req(isMonthDay(v.season_open_md), 'season_open_md must be a real month-day (e.g. 1015)');
   if (v.season_close_md !== null) req(isMonthDay(v.season_close_md), 'season_close_md must be a real month-day (e.g. 427)');
   req(v.lit === null || typeof v.lit === 'boolean', 'lit must be true, false or null');
-  req(isHttpsUrl(v.source_url), 'source_url must be a URL');
-  req(v.booking_url === null || isHttpsUrl(v.booking_url), 'booking_url must be a URL or null');
-  for (const u of [v.source_url, v.booking_url]) if (typeof u === 'string') req(!isGoogleUrl(u), `Google URL not allowed: ${u}`);
+  req(isWebUrl(v.source_url), 'source_url must be a URL');
+  req(v.booking_url === null || isWebUrl(v.booking_url), 'booking_url must be a URL or null');
+  req(v.website_url === null || isHttpsUrl(v.website_url), 'website_url must be an https URL or null');
+  for (const u of [v.source_url, v.booking_url, v.website_url]) if (typeof u === 'string') req(!isGoogleUrl(u), `Google URL not allowed: ${u}`);
+  req(
+    v.access_note === null ||
+      (typeof v.access_note === 'string' && v.access_note.trim().length > 0 && v.access_note.length <= MAX_ACCESS_NOTE && !v.access_note.includes('\u2014')),
+    `access_note must be null or 1 to ${MAX_ACCESS_NOTE} characters, no em dashes`,
+  );
+  req(v.status === undefined || v.status === 'open' || v.status === 'closed', "status must be 'open' or 'closed' when set");
+  for (const err of priceListErrors(v.prices, today)) e.push(err);
   req(typeof v.confirmed === 'boolean', 'confirmed must be true or false');
   req(typeof v.confirmed_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.confirmed_on) && v.confirmed_on <= today, 'confirmed_on must be a past ISO date');
   req(typeof v.notes === 'string', 'notes must be a string');
@@ -165,7 +178,7 @@ export function mapCurated(
       indoor: true,
       lit: v.lit,
       access: v.access,
-      status: 'open',
+      status: v.status ?? 'open',
       reviewStatus: reasons.length ? 'needs_review' : 'approved',
       reviewReason: reasons.length ? reasons.join('; ') : null,
       seasonOpenMd: v.season_open_md,
@@ -174,6 +187,10 @@ export function mapCurated(
       address: v.address,
       bookingUrl: v.booking_url,
       operator: v.operator,
+      websiteUrl: v.website_url,
+      accessNote: v.access_note,
+      accessCheckedOn: v.confirmed_on,
+      prices: v.prices,
       sourceRecord: {
         confirmed: v.confirmed,
         confirmed_on: v.confirmed_on,

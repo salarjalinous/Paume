@@ -17,6 +17,17 @@ export function courtStatusLine(c: Pick<Court, 'status' | 'inSeason' | 'access' 
   return ACCESS_LABELS[c.access];
 }
 
+/**
+ * The court page's open-state line. Null when the court is open in season: the page's
+ * "Who can play" section carries the access rule, so the line does not repeat it.
+ */
+export function courtOpenLine(c: Pick<Court, 'status' | 'inSeason'>): string | null {
+  if (c.status === 'closed') return 'Closed';
+  if (!c.inSeason) return 'Out of season, nets may be down';
+  if (c.status === 'unknown') return 'Opening hours not confirmed';
+  return null;
+}
+
 export function courtSubtitle(c: Court, distance: string | null): string {
   return [courtSummary(c) || null, distance].filter(Boolean).join(', ');
 }

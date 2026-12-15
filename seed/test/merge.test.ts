@@ -64,6 +64,11 @@ test('rows refuse private courts, missing coordinates, licenses or half seasons'
   assert.equal(courtRow(court({})).location, 'SRID=4326;POINT(-73.95 40.72)');
   assert.equal(courtRow(court({ bookingUrl: 'https://example.org/book' })).booking_url, 'https://example.org/book');
   assert.equal(courtRow(court({})).operator, null);
+  const full = courtRow(court({ websiteUrl: 'https://example.org', accessNote: 'Anyone can book.', accessCheckedOn: '2026-12-15' }));
+  assert.equal(full.website_url, 'https://example.org');
+  assert.equal(full.access_note, 'Anyone can book.');
+  assert.equal(full.access_checked_on, '2026-12-15');
+  assert.equal(courtRow(court({})).website_url, null);
 });
 
 test("a re-seed refreshes source fields and never undoes a person's decision", () => {
@@ -82,6 +87,28 @@ test("a re-seed refreshes source fields and never undoes a person's decision", (
   const approve = refreshPatch(courtRow(court({ reviewStatus: 'approved' })), 'needs_review');
   assert.equal(approve.review_status, 'approved');
   assert.equal('review_status' in refreshPatch(courtRow(court({})), 'needs_review'), false);
+});
+
+test('a re-seed applies the curated file as reviewed: access, status, season, and cleared fields', () => {
+  const curated = court({
+    sourceName: 'paume_curated', sourceId: 'club', access: 'pay_and_play', status: 'closed', reviewStatus: 'approved',
+    seasonOpenMd: 1019, seasonCloseMd: 425, bookingUrl: null, operator: 'Club', websiteUrl: 'https://club.example.org', accessNote: null,
+  });
+  const patch = refreshPatch(courtRow(curated), 'approved');
+  assert.equal(patch.access, 'pay_and_play');
+  assert.equal(patch.status, 'closed');
+  assert.equal(patch.season_open_md, 1019);
+  assert.equal(patch.season_close_md, 425);
+  assert.equal(patch.booking_url, null, 'a link removed from the file is cleared');
+  assert.equal(patch.access_note, null);
+  assert.equal(patch.website_url, 'https://club.example.org');
+  assert.equal('review_status' in patch, false, 'review decisions still follow the general rule');
+
+  // Parks and OSM rows keep a person's access, status and season decisions.
+  const parks = refreshPatch(courtRow(court({ sourceName: 'nyc_parks', access: 'permit', websiteUrl: null, accessNote: 'Permit needed.' })), 'approved');
+  assert.equal('access' in parks || 'status' in parks || 'season_open_md' in parks, false);
+  assert.equal('website_url' in parks, false);
+  assert.equal(parks.access_note, 'Permit needed.');
 });
 
 test('surface mapping', () => {

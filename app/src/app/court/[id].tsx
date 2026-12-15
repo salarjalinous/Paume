@@ -5,8 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BusyHistogram } from '@/components/busyness/busy-histogram';
 import { BusyTicks } from '@/components/busyness/busy-ticks';
+import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
+import { WhoCanPlay } from '@/components/court/who-can-play';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { ThemedText } from '@/components/themed-text';
@@ -14,17 +16,18 @@ import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { COURT_M } from '@/lib/courts/geometry';
+import { useCourtAccess } from '@/hooks/use-court-access';
 import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 import { courtType } from '@/lib/analytics/court-type';
-import { courtStatusLine, sourceCredit } from '@/lib/courts/describe';
+import { loadCourtAccess } from '@/lib/courts/access';
+import { courtOpenLine, sourceCredit } from '@/lib/courts/describe';
 import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
-import { courtSummary } from '@/lib/courts/types';
 import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { openCheckin } from '@/lib/navigation';
 import { WAIT_LABELS } from '@/lib/ratings/meters';
@@ -43,6 +46,7 @@ export default function CourtScreen() {
   const { data: summary, loaded: summaryLoaded } = useCourtSummaryState(court?.id ?? null, loadCourtSummary);
   // Google content fills in while Paume players have little to say (docs/specs/google-places.md).
   const google = useGooglePlace(court?.id ?? null, summaryLoaded && wantsGoogle(summary));
+  const access = useCourtAccess(court?.id ?? null, loadCourtAccess);
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -65,7 +69,6 @@ export default function CourtScreen() {
     );
   }
 
-  const facts = courtSummary(court);
   const closed = court.status === 'closed';
   const meters = shownMeters(summary.meters);
   const directions = `https://maps.apple.com/?daddr=${court.location.latitude},${court.location.longitude}`;
@@ -108,14 +111,22 @@ export default function CourtScreen() {
             <ThemedText type="title" accessibilityRole="header">
               {court.name}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {[facts || null, court.borough].filter(Boolean).join(', ')}
-            </ThemedText>
+            {access.data.address || court.borough ? (
+              <ThemedText type="small" themeColor="textSecondary" testID="court-place">
+                {access.data.address ?? court.borough}
+              </ThemedText>
+            ) : null}
           </View>
 
-          <ThemedText type="smallBold" style={styles.status} testID="court-status">
-            {courtStatusLine(court)}
-          </ThemedText>
+          <View style={styles.facts}>
+            <CourtFactsRow court={court} />
+          </View>
+
+          {courtOpenLine(court) ? (
+            <ThemedText type="smallBold" style={styles.status} testID="court-status">
+              {courtOpenLine(court)}
+            </ThemedText>
+          ) : null}
           {court.reviewStatus === 'needs_review' ? (
             <ThemedText type="caption" themeColor="textSecondary">
               From open map data, not yet checked by Paume. Details may be out of date.
@@ -130,6 +141,8 @@ export default function CourtScreen() {
               yourRank={summary.yourRank}
             />
           </View>
+
+          <WhoCanPlay court={court} info={access.data} loaded={access.loaded} />
 
           {summary.live || summary.typical ? (
             <View style={styles.section} testID="court-busy">
@@ -185,12 +198,6 @@ export default function CourtScreen() {
             ) : null}
           </View>
 
-          {court.bookingUrl ? (
-            <View style={styles.block}>
-              <TextButton label="Booking and permits" onPress={() => Linking.openURL(court.bookingUrl!)} />
-            </View>
-          ) : null}
-
           <ThemedText type="caption" themeColor="textSecondary" style={styles.credit}>
             {sourceCredit(court)}
           </ThemedText>
@@ -238,6 +245,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingVertical: Spacing.three },
   ball: { position: 'absolute' },
   header: { gap: Spacing.one, marginTop: Spacing.four },
+  facts: { marginTop: Spacing.four },
   status: { marginTop: Spacing.three, fontSize: 15 },
   block: { marginTop: Spacing.four, gap: Spacing.two },
   section: { marginTop: Spacing.five, gap: Spacing.two },
