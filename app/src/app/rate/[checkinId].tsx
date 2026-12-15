@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,13 +56,17 @@ export default function RateScreen() {
   const payload = toMetersPayload(draft, ctx);
   const lightingNote = court?.lit && !meterApplies('lighting', ctx) ? ' Lighting is asked after night sessions.' : '';
 
+  /** Rating done or skipped: place the court in the player's list next (docs/specs/ranking.md). */
+  const next = () =>
+    courtId ? router.replace({ pathname: '/rank/[courtId]', params: { courtId } } as unknown as Href) : router.back();
+
   async function save() {
     if (!payload || !checkinId) return;
     setSaving(true);
     setMessage(null);
     const r = await rateCourt(checkinId, payload);
     setSaving(false);
-    if (r.ok) router.back();
+    if (r.ok) next();
     else setMessage(r.message);
   }
 
@@ -73,12 +77,7 @@ export default function RateScreen() {
         keyboardShouldPersistTaps="handled">
         <View style={styles.topRow}>
           <View />
-          <Pressable
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            hitSlop={10}
-            style={styles.skip}
-            testID="rate-skip">
+          <Pressable onPress={next} accessibilityRole="button" hitSlop={10} style={styles.skip} testID="rate-skip">
             <ThemedText type="smallBold" style={{ fontSize: 15 }}>
               Skip
             </ThemedText>
