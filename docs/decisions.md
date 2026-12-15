@@ -66,6 +66,10 @@ Decision: `rate_court` refuses unknown meters or values but silently drops meter
 
 Decision: the map moves to the index route so the app opens on it; a new Ranked tab shows your list and players' top courts; Social is labeled Friends and Profile is labeled Stadium (routes unchanged). Home is retired: courts near you live on the map, friends' courts on Friends, streak and recent check-ins on Stadium. Alternatives: keep Home first (a dashboard that repeats other tabs). Reversibility: high.
 
+## 2026-12-16 Court pages load courts by id through RLS
+
+Decision: `courts_by_id(uuid[])` returns the `nearby_courts` columns (no distance) for up to 200 ids. It is SECURITY INVOKER, so the courts RLS policy hides private, removed, rejected and opted-out courts exactly as on the map. The app keeps one in-memory cache: `ensureCourts` fetches only ids it has not seen, shares in-flight requests and remembers ids the server has no public court for; `useCourts` and `useCourt` re-render when courts arrive. The court page shows a spinner, then the court, "not in the public catalog" only when the server answers with nothing, and a connection message when the request fails. The ranking modal never offers a court with no known name as an opponent; it searches over named courts and keeps the others in place. Alternatives: select from `courts` directly with PostgREST (works, but duplicates the column mapping and in-season logic the map already gets from SQL); a security definer function (bypasses RLS, needs its own filter and a grants review); persisting the cache on the device (stale court data, more to purge). Why: one source of truth for visibility and season, and every list that names a court can open it. Reversibility: high, a read-only function and a client cache.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |

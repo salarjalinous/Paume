@@ -8,8 +8,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ChoiceRow } from '@/components/ui/choice-row';
 import { Icon } from '@/components/ui/icon';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
+import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
-import { findCourt } from '@/lib/courts/cache';
 import { rateCourt } from '@/lib/ratings/api';
 import {
   AMENITIES,
@@ -36,7 +36,7 @@ export default function RateScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const court = courtId ? findCourt(courtId) : null;
+  const { court } = useCourt(courtId);
   const ctx: RatingContext = useMemo(() => {
     const when = at ? new Date(at) : new Date();
     return {
