@@ -83,7 +83,8 @@ insert into public.courts (id, name, location, court_count, access, status, revi
   ('ab000000-0000-0000-0000-000000000018', 'Count changes', 'SRID=4326;POINT(-73.80 40.89)', 6, 'public', 'open', 'approved', false, 't', 'b18', 'test'),
   ('ab000000-0000-0000-0000-000000000019', 'Typical park', 'SRID=4326;POINT(-73.79 40.90)', null, 'public', 'open', 'approved', false, 't', 'b19', 'test'),
   ('ab000000-0000-0000-0000-000000000020', 'Typical club', 'SRID=4326;POINT(-73.78 40.91)', 4, 'members', 'open', 'approved', false, 't', 'b20', 'test'),
-  ('ab000000-0000-0000-0000-000000000021', 'Quarantine check', 'SRID=4326;POINT(-73.77 40.92)', 6, 'public', 'open', 'approved', false, 't', 'b21', 'test');
+  ('ab000000-0000-0000-0000-000000000021', 'Quarantine check', 'SRID=4326;POINT(-73.77 40.92)', 6, 'public', 'open', 'approved', false, 't', 'b21', 'test'),
+  ('ab000000-0000-0000-0000-000000000022', 'Typical unknown access', 'SRID=4326;POINT(-73.76 40.93)', 4, 'unknown', 'open', 'approved', false, 't', 'b22', 'test');
 -- Out of season: a one-day season three days from today.
 update public.courts set
   season_open_md = to_char((now() at time zone 'America/New_York')::date + 3, 'MMDD')::smallint,
@@ -522,6 +523,10 @@ select pg_temp.visit(('aa000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '
 select pg_temp.visit(('aa000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'ab000000-0000-0000-0000-000000000020',
     (select d from base) + interval '10 hours')
   from generate_series(1, 5) i;
+-- Unknown access (may be an unclassified club): 5 players at 10 am, never a cell.
+select pg_temp.visit(('aa000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'ab000000-0000-0000-0000-000000000022',
+    (select d from base) + interval '10 hours')
+  from generate_series(1, 5) i;
 -- Pay and play: 5 players at 7 pm; typical only, no live.
 select pg_temp.visit(('aa000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'ab000000-0000-0000-0000-000000000004',
     (select d from base) + interval '19 hours', 'verified', '2000-06-01'::date + i)
@@ -536,6 +541,8 @@ begin
   assert got = format('%s/8 5:5:0.833,%s/10 6:6:1,%s/12 5:5:0.833', dow0, dow0, dow0), format('typical park cells: %s', got);
   assert not exists (select 1 from public.court_busyness_typical where court_id = 'ab000000-0000-0000-0000-000000000020'),
     'members club has typical cells';
+  assert not exists (select 1 from public.court_busyness_typical where court_id = 'ab000000-0000-0000-0000-000000000022'),
+    'unknown access court has typical cells';
   assert exists (select 1 from public.court_busyness_typical where court_id = 'ab000000-0000-0000-0000-000000000004' and hour = 19),
     'pay and play has no typical cell';
   assert not exists (select 1 from public.court_busyness_typical where players < 5), 'a cell under 5 players';

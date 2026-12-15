@@ -100,11 +100,11 @@ language sql immutable set search_path = '' as $$
     and public.court_in_season(c.season_open_md, c.season_close_md, p_on)
 $$;
 
--- Spec rule 4 and the out-of-season row: no typical at members clubs, schools, or out of season.
+-- Spec rule 4 and the out-of-season row: typical only at public, permit and pay-and-play courts (an allowlist, so unknown access, which may be an unclassified club, shows none), and never out of season.
 create function public.busyness_typical_supported(c public.courts, p_on date) returns boolean
 language sql immutable set search_path = '' as $$
   select c.id is not null and public.court_is_public(c)
-    and c.access not in ('members', 'school')
+    and c.access in ('public', 'permit', 'pay_and_play')
     and public.court_in_season(c.season_open_md, c.season_close_md, p_on)
 $$;
 
@@ -253,7 +253,7 @@ language sql stable set search_path = '' as $$
     and (p_court_id is null or k.court_id = p_court_id)
     and k.checked_in_at >= p_from and k.checked_in_at <= p_to
     and public.court_is_public(c)
-    and c.access not in ('members', 'school')
+    and c.access in ('public', 'permit', 'pay_and_play')
     and not exists (
       select 1 from public.moderation_removals r where r.target_kind = 'checkin' and r.target_id = k.id
     )
