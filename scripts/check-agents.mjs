@@ -12,8 +12,9 @@ const READ_ONLY = new Set([
   'platform-policy-reviewer',
   'ratings-integrity-reviewer',
   'trust-safety-moderator',
+  'tennis-pro',
 ]);
-const DESIGN_AGENTS = ['design-lead', 'ux-designer', 'brand-designer', 'launch-marketer', 'mobile-engineer'];
+const DESIGN_AGENTS = ['design-lead', 'ux-designer', 'brand-designer', 'tennis-pro', 'launch-marketer', 'mobile-engineer'];
 const WRITE_TOOLS = ['Edit', 'Write', 'Bash', 'NotebookEdit'];
 const EM_DASH = '\u2014';
 
