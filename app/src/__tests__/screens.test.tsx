@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import * as Location from 'expo-location';
 import { renderRouter } from 'expo-router/testing-library';
 
 import CheckinTab from '@/app/(tabs)/checkin';
@@ -14,6 +15,7 @@ import FindFriendsScreen from '@/app/friends/find';
 import ConnectionsScreen from '@/app/friends/index';
 import TermsScreen from '@/app/friends/terms';
 import { TAB_ORDER } from '@/components/app-tabs';
+import { setAnalyticsClientForTests } from '@/lib/analytics';
 import type { MyCheckin, MyRecord } from '@/lib/checkin/mine';
 import { clearCourtCacheForTests } from '@/lib/courts/cache';
 import type { Court } from '@/lib/courts/types';
@@ -193,6 +195,46 @@ it('the app opens on the map', async () => {
   expect(screen.getByTestId('explore-screen')).toBeTruthy();
 });
 
+it('opening the map never shows the location prompt: a primer explains first', async () => {
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+  await open('/');
+  expect(screen.getByTestId('map-location-primer')).toHaveTextContent(/only while the app is open/);
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('map-use-location'));
+  expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  // Denied: the primer goes away and the map stays on New York.
+  await act(async () => {});
+  expect(screen.queryByTestId('map-location-primer')).toBeNull();
+  expect(screen.getByTestId('explore-screen')).toBeTruthy();
+});
+
+it('"Not now" on the map primer keeps New York and asks nothing', async () => {
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+  await open('/');
+  await fireEvent.press(screen.getByTestId('map-location-not-now'));
+  expect(screen.queryByTestId('map-location-primer')).toBeNull();
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect((await screen.findAllByTestId(/^explore-court-/)).length).toBeGreaterThan(0);
+});
+
+it('with location already allowed, the map uses it without a primer or prompt', async () => {
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+  jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({ status: 'granted' } as never);
+  jest
+    .mocked(Location.getCurrentPositionAsync)
+    .mockResolvedValue({ coords: { latitude: 40.7208, longitude: -73.9507 }, timestamp: Date.now() } as never);
+  try {
+    await open('/');
+    expect(screen.getByTestId('explore-screen')).toBeTruthy();
+    expect(screen.queryByTestId('map-location-primer')).toBeNull();
+    expect(Location.getCurrentPositionAsync).toHaveBeenCalled();
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  } finally {
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({ status: 'undetermined' } as never);
+    jest.mocked(Location.getCurrentPositionAsync).mockReset();
+  }
+});
+
 it("Ranked shows your list and the players' top courts with counts (Rule 2)", async () => {
   mockRanking.value = ['sample-mccarren'];
   mockTop.value = [
@@ -285,6 +327,18 @@ it("a court page shows players' meters with counts, and hides thin ones (Rule 2)
   );
   expect(screen.getByTestId('court-busy')).toHaveTextContent(/About 4 of 26 courts free/);
   mockSummary.value = null;
+});
+
+it('a court page tells analytics the kind of court, never which one', async () => {
+  const capture = jest.fn();
+  setAnalyticsClientForTests({ capture, screen: jest.fn() } as never);
+  try {
+    await open('/court/sample-mccarren');
+    expect(capture).toHaveBeenCalledWith('court_opened', { surface: 'hard', access: 'permit', indoor: false });
+    expect(JSON.stringify(capture.mock.calls)).not.toMatch(/sample-mccarren|McCarren|40\.\d+/);
+  } finally {
+    setAnalyticsClientForTests(undefined);
+  }
 });
 
 it('a court outside the public catalog is refused', async () => {

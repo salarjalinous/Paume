@@ -21,11 +21,11 @@ export type MapCenterState = {
  * position stays on the device; callers coarsen it before any network request.
  * Never requests background location.
  *
- * `ask: false` never shows the system prompt (Home and Check in ask only when
- * the user taps "Use my location"); it still reads the position if location
- * was already granted. Call `request()` from that tap.
+ * Never shows the system prompt on its own: it reads the position only if
+ * location was already granted. Screens explain why first (an in-app primer)
+ * and call `request()` from the player's tap.
  */
-export function useMapCenter({ ask = true }: { ask?: boolean } = {}) {
+export function useMapCenter() {
   const [state, setState] = useState<MapCenterState>({
     center: NYC_DEFAULT_CENTER,
     origin: 'default',
@@ -39,7 +39,8 @@ export function useMapCenter({ ask = true }: { ask?: boolean } = {}) {
         ? await Location.requestForegroundPermissionsAsync()
         : await Location.getForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
-        if (!isCancelled()) setState((s) => ({ ...s, loading: false, permission: perm.status as MapCenterState['permission'] }));
+        if (!isCancelled())
+          setState((s) => ({ ...s, loading: false, permission: perm.status as MapCenterState['permission'] }));
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -59,12 +60,12 @@ export function useMapCenter({ ask = true }: { ask?: boolean } = {}) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      await locate(ask, () => cancelled);
+      await locate(false, () => cancelled);
     })();
     return () => {
       cancelled = true;
     };
-  }, [ask, locate]);
+  }, [locate]);
 
   const request = useCallback(() => locate(true, () => false), [locate]);
 

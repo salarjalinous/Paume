@@ -44,7 +44,9 @@ Decision: `friends_activity` shows only public, permit, and pay-and-play courts,
 
 ## 2026-12-14 Check-in analytics carry no court
 
-Decision: `checkin_result` sends status, reason, points, and new-court only. `court_opened` (browsing) may carry the court id. Alternatives: Fuit's venue id on capture events. Reversibility: high.
+Decision: `checkin_result` sends status, reason, points, and new-court only. `court_opened` carries the court type only (surface family, access, indoor), never the court id. Screen views send the route pattern (`court/[id]`, `rate/[checkinId]`), never the path with its values. The `before_send` scrubber drops court and check-in id keys and any of our property values that look like an id or a coordinate pair, as a second guard, and a test scans every event and screen name for them. Alternatives: Fuit's venue id on capture events; the court id on `court_opened` as browsing (the original version of this entry), dropped because the courts a player opens, often repeatedly, point at where they play. Reversibility: high.
+
+Amended 2026-12-15: `court_opened` carried the court id and screen views carried the full path (`/court/<id>`); both now carry no id.
 
 ## 2026-12-14 Bundle identifier `app.paume.mobile` (proposed, founder decision)
 

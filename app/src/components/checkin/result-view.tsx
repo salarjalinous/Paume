@@ -51,12 +51,16 @@ export function ResultView({ state, username, onDone, onRetry, onRate, onReportF
   if (state.kind === 'error') {
     return (
       <View style={[styles.center, { backgroundColor: theme.background }]} testID="checkin-error">
-        <ThemedText type="subtitle">{state.offline ? 'No connection' : 'Something went wrong'}</ThemedText>
-        <ThemedText themeColor="textSecondary" style={styles.centerText}>
-          {state.offline ? 'Your check-in was not sent. Try again when you have signal.' : state.message}
+        <ThemedText type="subtitle" style={styles.centerText}>
+          {state.offline ? 'No connection. Try again.' : 'Something went wrong'}
         </ThemedText>
+        {state.offline ? null : (
+          <ThemedText themeColor="textSecondary" style={styles.centerText}>
+            {state.message}
+          </ThemedText>
+        )}
         <View style={styles.actions}>
-          <Button label="Try again" onPress={onRetry} primary />
+          <Button label="Try again" onPress={onRetry} primary testID="checkin-retry" />
           <Button label="Done" onPress={onDone} />
         </View>
       </View>
