@@ -172,6 +172,17 @@ test('active: curated, a sourced last brief, or a recent check-in', () => {
   assert.equal(isActive(court({ lastBrief: { researchedOn: '2026-12-07', sourceCount: 1, urls: [] } })), false);
 });
 
+test('a court whose newest brief is held is redone first', () => {
+  const held = court({ lastBrief: { researchedOn: '2026-12-15', sourceCount: 0, urls: [], held: true } });
+  assert.deepEqual(planRun([held], '2026-12-21', 'weekly').map((p) => p.why), ['new']);
+});
+
+test('a plain-http source is dropped without holding the brief', () => {
+  const c = checkBrief(brief({ sources: [src(REDDIT), src(PARKS, 'parks'), src('http://old-blog.example/post')] }), seen, 0);
+  assert.equal(c.state, 'published');
+  assert.equal(c.sources.length, 2);
+});
+
 test('weekly plan: new courts first, then active, then the quiet group that is due', () => {
   const today = '2026-12-21';
   const due = weekIndex(today) % 4;

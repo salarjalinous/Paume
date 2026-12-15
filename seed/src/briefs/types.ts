@@ -34,7 +34,7 @@ export type CourtForBrief = {
   paumeRatings: number;
   checkins90d: number;
   checkins30d: number;
-  lastBrief: { researchedOn: string; sourceCount: number; urls: string[] } | null;
+  lastBrief: { researchedOn: string; sourceCount: number; urls: string[]; held?: boolean } | null;
 };
 
 /** What the model hands back through the submit_brief tool, before any checks. */
