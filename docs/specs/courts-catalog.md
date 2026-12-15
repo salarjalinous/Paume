@@ -30,7 +30,7 @@ Clients read courts that are not private, removed, rejected, or opted out (RLS),
 
 Combining: Parks first, curated venues beside them, OSM fills gaps. OSM private sites are dropped (never loaded). OSM sites within 150 m of a Parks site or 60 m of a curated venue are kept as `rejected` duplicates, hidden from players. OSM rows stay separate rows with their license (no field-level merging), so ODbL obligations stay contained and attributable.
 
-Hidden OSM sites (founder decision D2, team recommendation): unnamed sites, school courts (`access = school` or a school-like name such as "P.S. 166"), private-looking sites (condo, co-op, apartments, residences, NYCHA "Houses", towers, hotel, resort, HOA or private in the name, operator or owner; rooftop location) and duplicates load with `review_status = 'rejected'`. RLS (`courts_public_read`), `nearby_courts` and the app's `isVisibleCourt` already hide rejected rows, so no schema change was needed. Named sites with unknown access still show with a note and earn no points.
+Hidden OSM sites (founder decision D2, confirmed 2026-12-15): unnamed sites, school courts (`access = school` or a school-like name such as "P.S. 166"), private-looking sites (condo, co-op, apartments, residences, NYCHA "Houses", towers, hotel, resort, HOA or private in the name, operator or owner; rooftop location) and duplicates load with `review_status = 'rejected'`. RLS (`courts_public_read`), `nearby_courts` and the app's `isVisibleCourt` already hide rejected rows, so no schema change was needed. Named sites with unknown access still show with a note and earn no points.
 
 NYC Parks season: permits run "from the first Saturday in April to the Sunday before Thanksgiving"; stored conservatively as Apr 7 to Nov 18 until a yearly update job exists.
 
@@ -47,7 +47,7 @@ Outdoor Parks courts are out of season on Jan 10. The catalog adds NYC's indoor 
 | Season | Bubbles: open and close month-day, stored as the narrowest window the source supports (for example "day after Columbus Day to April 27" is 1015 to 427; "October to April" is 1101 to 331). Year-round indoor: null |
 | Coordinates | Only from OSM or OSM Nominatim, never Google. Null until geocoded; `coordinate_source` says which. `source_license` is `ODbL-1.0` with coordinates, `facts` without |
 
-NYC Parks bubbles (founder decision D1, team recommendation) are their own rows: indoor, seasonal, at the bubble, separate from the park's outdoor row. In January the outdoor row is out of season and the bubble scores points; in July the reverse (`supabase/tests/winter_catalog_test.sql`).
+NYC Parks bubbles (founder decision D1, confirmed 2026-12-15) are their own rows: indoor, seasonal, at the bubble, separate from the park's outdoor row. In January the outdoor row is out of season and the bubble scores points; in July the reverse (`supabase/tests/winter_catalog_test.sql`).
 
 Pins: the seed workflow geocodes missing coordinates with Nominatim (one request a second, User-Agent `paume-seed/1.0`, address only) and uploads the filled file as `nyc-indoor.json` in the artifact. Those rows load `needs_review` until a person checks each pin on the review CSV's `pin` link and commits the file; the next seed then approves them. Venues Nominatim cannot place are skipped with a warning.
 
