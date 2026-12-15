@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * Players' score for a court. An opinion with a count and recency, never a fact
- * (Rule 2): the number never appears without "N ratings", and below the minimum
+ * (Rule 2): the number never appears without "from N players", and below the minimum
  * count it does not appear at all.
  */
 export function ScoreFigure({ score, n, lastRatedAt, yourRank, size = 'large', now }: Props) {
@@ -37,7 +37,7 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, size = 'large', n
           <>
             <ThemedText style={[styles.smallNumber, { color: theme.accent }]}>{score!.toFixed(1)}</ThemedText>
             <ThemedText type="caption" themeColor="textSecondary">
-              {n} ratings
+              {n} players
             </ThemedText>
           </>
         ) : (
@@ -50,7 +50,7 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, size = 'large', n
   }
 
   const detail = [
-    enough ? `${n} ratings` : n > 0 ? `${n} of ${MIN_SCORE_PLAYERS} ratings needed` : 'No ratings yet',
+    enough ? `from ${n} players` : n > 0 ? `${n} of ${MIN_SCORE_PLAYERS} players needed` : 'No rankings yet',
     enough && recency ? `latest ${recency}` : null,
   ]
     .filter(Boolean)
