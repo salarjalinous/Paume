@@ -2,6 +2,7 @@ import PostHog from 'posthog-react-native';
 
 import { POSTHOG_OPTIONS } from './config';
 import type { AnalyticsEventName, AnalyticsEvents } from './events';
+import { safeScreenName } from './screen-name';
 
 export { POSTHOG_AUTOCAPTURE } from './config';
 export type { AnalyticsEventName, AnalyticsEvents } from './events';
@@ -29,8 +30,9 @@ export function track<E extends AnalyticsEventName>(event: E, props: AnalyticsEv
   getAnalytics()?.capture(event, props as Record<string, string | number>);
 }
 
-export function trackScreen(path: string): void {
-  getAnalytics()?.screen(path);
+/** `name` is a route pattern such as `court/[id]`; anything that looks like a param value is replaced. */
+export function trackScreen(name: string): void {
+  getAnalytics()?.screen(safeScreenName(name));
 }
 
 /** Identify by Supabase user id only: no email, name or other traits. */
@@ -48,4 +50,3 @@ export async function setAnalyticsOptOut(optedOut: boolean): Promise<void> {
 export function analyticsOptedOut(): boolean {
   return getAnalytics()?.optedOut ?? true;
 }
-

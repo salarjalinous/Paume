@@ -19,7 +19,7 @@ import { courtHref, openCheckin } from '@/lib/navigation';
  * The list is a hint; the server decides which court you are on.
  */
 export default function CheckinTab() {
-  const location = useMapCenter({ ask: false });
+  const location = useMapCenter();
   const { courts } = useNearbyCourts(location.center);
   const located = location.origin === 'device';
   const inRange = located ? courtsInRange(courts) : [];

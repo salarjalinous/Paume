@@ -28,5 +28,8 @@ export type SeedCourt = {
   seasonCloseMd: number | null;
   borough: string | null;
   address: string | null;
+  /** The venue's own booking page (curated rows). */
+  bookingUrl?: string | null;
+  operator?: string | null;
   sourceRecord: unknown;
 };

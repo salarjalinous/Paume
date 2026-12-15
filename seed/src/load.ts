@@ -3,18 +3,17 @@
  * Usage: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node src/load.ts out/courts.ndjson
  * The service role bypasses RLS: run only in CI, never ship this key.
  *
- * New courts are inserted whole. Existing courts get source fields only, so a re-seed
- * never undoes a person's review of access, status, season or review_status.
+ * New courts are inserted whole. Existing courts get source fields only (refreshPatch), so a
+ * re-seed never undoes a person's review of access, status, season or review_status; rows
+ * still awaiting review also take the seed's review decision (hidden OSM sites, approved
+ * curated venues).
  */
 import { readFile } from 'node:fs/promises';
 
 import { createClient } from '@supabase/supabase-js';
 
-import { courtRow } from './rows.ts';
-import type { SeedCourt } from './types.ts';
-
-/** Columns a re-seed may refresh on a court that already exists. */
-export const SOURCE_COLUMNS = ['source_url', 'source_license', 'court_count', 'surfaces', 'indoor', 'lit', 'address', 'source_record'] as const;
+import { courtRow, refreshPatch } from './rows.ts';
+import type { ReviewStatus, SeedCourt } from './types.ts';
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -30,11 +29,11 @@ for (const f of files) {
   for (const line of text.split('\n')) if (line.trim()) courts.push(JSON.parse(line) as SeedCourt);
 }
 
-const existing = new Set<string>();
+const existing = new Map<string, ReviewStatus>();
 for (let from = 0; ; from += 1000) {
-  const { data, error } = await db.from('courts').select('source_name, source_id').range(from, from + 999);
+  const { data, error } = await db.from('courts').select('source_name, source_id, review_status').range(from, from + 999);
   if (error) throw error;
-  for (const r of data) existing.add(`${r.source_name}/${r.source_id}`);
+  for (const r of data) existing.set(`${r.source_name}/${r.source_id}`, r.review_status as ReviewStatus);
   if (data.length < 1000) break;
 }
 
@@ -49,9 +48,11 @@ for (let i = 0; i < fresh.length; i += BATCH) {
 }
 console.log(`inserted ${fresh.length} new courts`);
 
+let decided = 0;
 for (const r of known) {
-  const patch = Object.fromEntries(SOURCE_COLUMNS.map((c) => [c, r[c]]));
+  const patch = refreshPatch(r, existing.get(`${r.source_name}/${r.source_id}`)!);
+  if ('review_status' in patch) decided++;
   const { error } = await db.from('courts').update(patch).eq('source_name', r.source_name).eq('source_id', r.source_id);
   if (error) throw error;
 }
-console.log(`refreshed source fields on ${known.length} existing courts`);
+console.log(`refreshed source fields on ${known.length} existing courts (${decided} unreviewed rows took the seed's review decision)`);

@@ -12,11 +12,13 @@ Ship target: January 10, 2027 (iOS). Launch city: New York. Forked from the Fuit
 | `supabase/migrations/` | Postgres + PostGIS schema: courts catalog, profiles, check-ins and points, social safety. Applied in filename order. |
 | `supabase/tests/` | Plain SQL tests for RLS, grants, check-in rules, social and moderation. |
 | `supabase/functions/` | Deno Edge Functions: `checkin-session`, `verify-checkin`, `register-attest`, `report-alert`, `delete-account`. |
-| `seed/` | Courts seed pipeline (Node 22, TypeScript): NYC Parks plus OpenStreetMap. Runs in GitHub Actions. |
+| `seed/` | Courts seed pipeline (Node 22, TypeScript): NYC Parks, curated indoor venues (`seed/data`), and OpenStreetMap. Runs in GitHub Actions. |
 | `docs/PRD.md` | Product requirements and the build plan to Jan 10. |
 | `docs/decisions.md` | Decision log. Every architectural choice gets an entry. |
 | `docs/specs/` | Feature specs: check-in, courts catalog, social safety, app structure, and the next features (ratings, ranking, busyness). |
 | `docs/setup.md` | Accounts and keys the founder creates. |
+| `docs/privacy/data-map.md` | Every personal data element: where it lives, who reads it, retention, privacy label. |
+| `site/` | playpaume.com: privacy, terms, support, guidelines. Plain HTML, published to GitHub Pages by `.github/workflows/site.yml`, checked by `scripts/check-site.sh`. |
 | `.claude/` | The agent team and the `paume-standards` skill (see `docs/team.md`). |
 
 ## Quick start

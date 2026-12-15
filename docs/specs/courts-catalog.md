@@ -1,6 +1,6 @@
 # Courts catalog
 
-Status: v1, 2026-12-14. Owner: court-data-researcher with backend-engineer.
+Status: v1.1, 2026-12-15 (winter catalog). Owner: court-data-researcher with backend-engineer.
 
 ## 1. Model
 
@@ -18,7 +18,7 @@ One row per **court site** (a park's bank of courts, a club, an indoor center), 
 | `source_name`, `source_id`, `source_url`, `source_license`, `source_record` | `source_record` hidden from clients |
 | `opted_out` | Venue asked to be removed; hidden everywhere |
 
-Clients read courts that are not private, removed, rejected, or opted out (RLS), through `nearby_courts(lat, lng, radius_m)` (max 10 km, 300 rows).
+Clients read courts that are not private, removed, rejected, or opted out (RLS), through `nearby_courts(lat, lng, radius_m)` (max 10 km, 300 rows) for the map and `courts_by_id(ids)` (max 200 ids, same columns without distance) for court pages and lists. Both are SECURITY INVOKER, so RLS applies.
 
 ## 2. Sources
 
@@ -26,16 +26,35 @@ Clients read courts that are not private, removed, rejected, or opted out (RLS),
 | --- | --- | --- |
 | NYC Parks Athletic Facilities (`qnem-b8re`, one row per court) joined to Parks Properties (`enfh-gkve`, park names) | NYC Open Data terms | Authoritative for Parks courts: active tennis courts grouped into sites (same park, within 120 m), approved, permit, outdoor season 407 to 1118 |
 | OpenStreetMap via Overpass | ODbL 1.0 | Fills gaps; always `needs_review`; most restrictive access wins |
-| Hand entry from operator sites | Facts only, source URL kept | Indoor, bubble, and pay-and-play venues |
+| Hand entry from operator sites and NYC Parks pages (`seed/data/nyc-indoor.json`, `source_name = 'paume_curated'`) | `facts` (hand-entered facts only) or `ODbL-1.0` (coordinates from OSM or Nominatim) | Indoor, bubble, and pay-and-play venues; see section 3 |
 
-Combining: Parks first; OSM sites within 150 m of a Parks site are dropped; OSM private sites are dropped. OSM rows stay separate rows with their license (no field-level merging), so ODbL obligations stay contained and attributable.
+Combining: Parks first, curated venues beside them, OSM fills gaps. OSM private sites are dropped (never loaded). OSM sites within 150 m of a Parks site or 60 m of a curated venue are kept as `rejected` duplicates, hidden from players. OSM rows stay separate rows with their license (no field-level merging), so ODbL obligations stay contained and attributable.
+
+Hidden OSM sites (founder decision D2, confirmed 2026-12-15): unnamed sites, school courts (`access = school` or a school-like name such as "P.S. 166"), private-looking sites (condo, co-op, apartments, residences, NYCHA "Houses", towers, hotel, resort, HOA or private in the name, operator or owner; rooftop location) and duplicates load with `review_status = 'rejected'`. RLS (`courts_public_read`), `nearby_courts` and the app's `isVisibleCourt` already hide rejected rows, so no schema change was needed. Named sites with unknown access still show with a note and earn no points.
 
 NYC Parks season: permits run "from the first Saturday in April to the Sunday before Thanksgiving"; stored conservatively as Apr 7 to Nov 18 until a yearly update job exists.
 
-## 3. Launch problem: January
+## 3. Winter: indoor venues and Parks bubbles
 
-Outdoor Parks courts are closed on Jan 10. The launch catalog must include NYC's indoor and year-round courts (bubbles, indoor clubs with pay-and-play hours, the USTA Billie Jean King center). Task: court-data-researcher assembles a hand list of 30 to 60 with source URLs; backend-engineer adds a `seed/data/manual-courts.json` loader with tests. Founder decision: whether members-only clubs appear on the map at all (proposed: yes, as `members`, never in friends activity).
+Outdoor Parks courts are out of season on Jan 10. The catalog adds NYC's indoor and seasonal-bubble venues from a hand-curated file, `seed/data/nyc-indoor.json` (25 venues at v1.1, 20 confirmed).
+
+| Field | Rule |
+| --- | --- |
+| `id` | Stable slug, stored as `source_id` |
+| Facts | Name, address, borough, surfaces, court count, access, season, booking page, each from `source_url` (the venue's own site or an NYC Parks page), checked on `confirmed_on` |
+| `confirmed` | True when name, address, indoor play and access are confirmed on that page: loads `approved` and `open`. False loads `needs_review` (shown with a note, no points) |
+| `access` | `pay_and_play`, `permit`, `members` or `public`; `unknown` only when unconfirmed; never `private` or `school`. When booking needs an account or membership, `members` |
+| Season | Bubbles: open and close month-day, stored as the narrowest window the source supports (for example "day after Columbus Day to April 27" is 1015 to 427; "October to April" is 1101 to 331). Year-round indoor: null |
+| Coordinates | Only from OSM or OSM Nominatim, never Google. Null until geocoded; `coordinate_source` says which. `source_license` is `ODbL-1.0` with coordinates, `facts` without |
+
+NYC Parks bubbles (founder decision D1, confirmed 2026-12-15) are their own rows: indoor, seasonal, at the bubble, separate from the park's outdoor row. In January the outdoor row is out of season and the bubble scores points; in July the reverse (`supabase/tests/winter_catalog_test.sql`).
+
+Pins: the seed workflow geocodes missing coordinates with Nominatim (one request a second, User-Agent `paume-seed/1.0`, address only) and uploads the filled file as `nyc-indoor.json` in the artifact. Those rows load `needs_review` until a person checks each pin on the review CSV's `pin` link and commits the file; the next seed then approves them. Venues Nominatim cannot place are skipped with a warning.
+
+Re-seeding: source fields always refresh; a row still `needs_review` also takes the seed's review decision and pin; a person's `approved` or `rejected`, and access, status and season, are never overwritten.
+
+Members clubs appear on the map as `members` and never in friends activity (founder decision still open from v1).
 
 ## 4. Review
 
-`seed/out/courts-review.csv` lists every `needs_review` row. Unreviewed courts show on the map with a note and earn no points. Verified check-ins at closed or out-of-season courts land in `review_queue` (`court_status`).
+`seed/out/courts-review.csv` lists every `needs_review` row and every `rejected` (hidden) row, with a map link to check the pin. Unreviewed courts show on the map with a note and earn no points. Verified check-ins at closed or out-of-season courts land in `review_queue` (`court_status`).

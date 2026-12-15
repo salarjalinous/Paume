@@ -1,9 +1,12 @@
 name: Seed courts
 
 # Manual run. Fetches NYC Parks tennis facilities and OpenStreetMap tennis
-# courts (the dev container cannot reach either), uploads the output and the
-# review list as an artifact, and loads Supabase only when asked and when its
-# secrets are configured. Check the artifact's review CSV before loading.
+# courts, adds the curated indoor and bubble venues (seed/data/nyc-indoor.json,
+# geocoding missing pins with OSM Nominatim), uploads the output and the review
+# list as an artifact, and loads Supabase only when asked and when its secrets
+# are configured. The dev container cannot reach these hosts. Check the
+# artifact's review CSV before loading; commit the artifact's nyc-indoor.json
+# once its pins look right so curated venues load approved.
 on:
   workflow_dispatch:
     inputs:
@@ -37,6 +40,7 @@ jobs:
           path: |
             seed/out/courts.ndjson
             seed/out/courts-review.csv
+            seed/out/nyc-indoor.json
             seed/out/raw/
           if-no-files-found: warn
       - name: Load into Supabase

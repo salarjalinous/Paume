@@ -1,3 +1,11 @@
+/** New York City: south, west, north, east. */
+export const NYC_BBOX: [number, number, number, number] = [40.4774, -74.2591, 40.9176, -73.7004];
+
+export function inNyc(lat: number, lng: number): boolean {
+  const [s, w, n, e] = NYC_BBOX;
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= s && lat <= n && lng >= w && lng <= e;
+}
+
 /** Great-circle distance in meters. */
 export function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const r = 6371000;

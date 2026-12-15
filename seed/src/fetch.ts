@@ -1,20 +1,24 @@
 /**
- * Fetches NYC tennis courts from NYC Parks and OpenStreetMap (Overpass), combines them,
- * and writes out/courts.ndjson plus out/courts-review.csv (every record a person should
- * look at before it can earn points). Runs in GitHub Actions; the dev sandbox cannot
- * reach either host.
- * Usage: node src/fetch.ts [--parks-only] [--osm-only]
+ * Fetches NYC tennis courts from NYC Parks and OpenStreetMap (Overpass), adds the curated
+ * indoor and bubble venues (seed/data/nyc-indoor.json), combines them, and writes
+ * out/courts.ndjson plus out/courts-review.csv (every record a person should look at:
+ * needs_review rows, and rejected rows in case one was hidden by mistake). Curated venues
+ * without coordinates are geocoded with OSM Nominatim and the filled file is written to
+ * out/nyc-indoor.json, to check and commit. Runs in GitHub Actions; the dev sandbox cannot
+ * reach these hosts.
+ * Usage: node src/fetch.ts [--parks-only] [--osm-only] [--curated-only] [--no-geocode]
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 import { csvCell } from './csv.ts';
+import { geocodeMissing } from './curated/geocode.ts';
+import { type CuratedFile, fileErrors, mapCurated } from './curated/map.ts';
+import { NYC_BBOX } from './geo.ts';
 import { combine } from './merge.ts';
 import { FACILITIES_URL, type FacilityRecord, mapParks, PROPERTIES_URL, type PropertyRecord, TENNIS_WHERE } from './nycparks/map.ts';
 import { mapOsmSites, type OsmElement, overpassQuery } from './osm/map.ts';
 import type { SeedCourt } from './types.ts';
 
-/** New York City: south, west, north, east. */
-export const NYC_BBOX: [number, number, number, number] = [40.4774, -74.2591, 40.9176, -73.7004];
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 // Overpass asks clients to identify themselves; keep it generic.
 const UA = 'paume-seed/1.0 (court catalog import)';
@@ -66,21 +70,46 @@ async function fetchOsm(): Promise<SeedCourt[]> {
   return sites;
 }
 
-const parks = args.has('--osm-only') ? [] : await fetchParks();
-const osm = args.has('--parks-only') ? [] : await fetchOsm();
-const { courts, dropped } = combine(parks, osm);
-console.log(`combined: ${courts.length} courts (${dropped} OSM sites dropped as duplicates or private)`);
+async function loadCurated(): Promise<SeedCourt[]> {
+  const file = JSON.parse(await readFile(new URL('../data/nyc-indoor.json', import.meta.url), 'utf8')) as CuratedFile;
+  const errors = fileErrors(file);
+  if (errors.length) throw new Error(`seed/data/nyc-indoor.json is invalid:\n${errors.join('\n')}`);
+  let venues = file.venues;
+  let pending = new Set<string>();
+  if (!args.has('--no-geocode') && venues.some((v) => v.latitude === null)) {
+    const r = await geocodeMissing(venues, { userAgent: UA });
+    venues = r.venues;
+    pending = new Set(r.geocoded);
+    await mkdir('out', { recursive: true });
+    await writeFile('out/nyc-indoor.json', JSON.stringify({ ...file, venues }, null, 2) + '\n');
+    console.log(`curated: geocoded ${r.geocoded.length} venues (check the pins, then commit out/nyc-indoor.json to seed/data/)`);
+    if (r.failed.length) console.warn(`curated: no geocode match for ${r.failed.join(', ')}`);
+  }
+  const { courts, skipped } = mapCurated(venues, { pendingPins: pending });
+  if (skipped.length) console.warn(`curated: skipped ${skipped.length} venues without coordinates: ${skipped.join(', ')}`);
+  console.log(`curated: ${courts.length} venues (${courts.filter((c) => c.reviewStatus === 'approved').length} approved)`);
+  return courts;
+}
+
+const only = (flag: string) => !['--parks-only', '--osm-only', '--curated-only'].some((f) => f !== flag && args.has(f));
+const parks = only('--parks-only') ? await fetchParks() : [];
+const osm = only('--osm-only') ? await fetchOsm() : [];
+const curated = only('--curated-only') ? await loadCurated() : [];
+const { courts, dropped, duplicates } = combine(parks, osm, curated);
+const hidden = courts.filter((c) => c.reviewStatus === 'rejected').length;
+console.log(`combined: ${courts.length} courts (${dropped} private OSM sites dropped; ${duplicates} OSM duplicates and ${hidden - duplicates} risky OSM sites hidden as rejected)`);
 
 await mkdir('out', { recursive: true });
 await writeFile('out/courts.ndjson', courts.map((c) => JSON.stringify(c)).join('\n') + '\n');
-const review = courts.filter((c) => c.reviewStatus === 'needs_review');
+const review = courts.filter((c) => c.reviewStatus !== 'approved');
+const pin = (c: SeedCourt) => `https://www.openstreetmap.org/?mlat=${c.latitude}&mlon=${c.longitude}#map=19/${c.latitude}/${c.longitude}`;
 await writeFile(
   'out/courts-review.csv',
-  ['source,source_id,name,access,surfaces,courts,reason,url']
+  ['source,source_id,review_status,name,access,surfaces,courts,reason,url,pin']
     .concat(review.map((c) =>
-      [c.sourceName, c.sourceId, c.name, c.access, c.surfaces.join('|'), String(c.courtCount ?? ''), c.reviewReason, c.sourceUrl]
+      [c.sourceName, c.sourceId, c.reviewStatus, c.name, c.access, c.surfaces.join('|'), String(c.courtCount ?? ''), c.reviewReason, c.sourceUrl, pin(c)]
         .map(csvCell).join(',')
     ))
     .join('\n') + '\n',
 );
-console.log(`review list: ${review.length} courts`);
+console.log(`review list: ${review.length} courts (${hidden} of them hidden as rejected)`);

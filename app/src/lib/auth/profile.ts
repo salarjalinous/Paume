@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
+import { clearRanking } from '@/lib/ranking/store';
 import { getSupabase } from '@/lib/supabase';
 
 import { useSession } from './session';
@@ -31,7 +32,9 @@ export async function loadProfile(userId: string): Promise<Profile | null> {
     .maybeSingle();
   if (error) return cachedProfile(userId);
   const p = data ? { id: data.id, username: data.username, memberSince: data.created_at } : null;
-  await (p ? AsyncStorage.setItem(CACHE_KEY, JSON.stringify(p)) : AsyncStorage.removeItem(CACHE_KEY)).catch(() => undefined);
+  await (p ? AsyncStorage.setItem(CACHE_KEY, JSON.stringify(p)) : AsyncStorage.removeItem(CACHE_KEY)).catch(
+    () => undefined,
+  );
   return p;
 }
 
@@ -68,9 +71,9 @@ export async function saveUsername(userId: string, name: string): Promise<'ok' |
   throw new Error(error.message);
 }
 
-/** Removes what the account keeps on this phone (the cached profile), so the next person starts clean. */
+/** Removes what the account keeps on this phone (cached profile, ranked list), so the next person starts clean. */
 async function clearLocalAccountData(): Promise<void> {
-  await AsyncStorage.removeItem(CACHE_KEY).catch(() => undefined);
+  await Promise.all([AsyncStorage.removeItem(CACHE_KEY).catch(() => undefined), clearRanking()]);
 }
 
 /** Signs out and clears this phone's copy of the account. */
@@ -79,7 +82,7 @@ export async function signOut(): Promise<void> {
   await getSupabase()?.auth.signOut();
 }
 
-/** Deletes the account, check-ins, points, and photos, then signs out. */
+/** Deletes the account, check-ins, points, and photos, then signs out (which clears this phone's copy). */
 export async function deleteAccount(): Promise<void> {
   const { error } = await getSupabase()!.functions.invoke('delete-account', { method: 'POST' });
   if (error) throw new Error(error.message);
