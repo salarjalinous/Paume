@@ -1,0 +1,58 @@
+name: Court briefs
+
+# "Word on the court" (docs/specs/court-briefs.md). Every Monday at 3 AM New York time
+# (08:00 UTC; 4 AM during daylight time) it researches active courts and the quiet group
+# that is due, writes court_briefs, and records counts and cost in brief_runs. Stops at
+# the monthly cost cap. Run it by hand for the first backfill or a small trial.
+# Needs secrets SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and ANTHROPIC_API_KEY.
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: weekly (due courts) or backfill (every court not done today)
+        type: choice
+        options: [weekly, backfill]
+        default: weekly
+      limit:
+        description: Most courts this run (blank for all)
+        required: false
+        default: ''
+      dry_run:
+        description: Research and print only, write nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: court-briefs
+  cancel-in-progress: false
+
+jobs:
+  briefs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: seed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: seed/package-lock.json
+      - run: npm ci
+      - name: Research and write briefs
+        run: npm run briefs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BRIEF_KIND: ${{ inputs.kind || 'weekly' }}
+          BRIEF_LIMIT: ${{ inputs.limit }}
+          BRIEF_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          BRIEF_MONTHLY_CAP_USD: ${{ vars.BRIEF_MONTHLY_CAP_USD || '60' }}
