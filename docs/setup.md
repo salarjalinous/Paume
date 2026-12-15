@@ -51,8 +51,8 @@ After the script, from the GitHub Actions tab:
 
 1. **Deploy database** with "Apply" checked. Applies `supabase/migrations`.
 2. **Seed courts** without "load". Download the `courts-seed` artifact: `courts-review.csv` is the list to check, and `raw/nycparks.json` lets us confirm the NYC Parks schema (the mapper was written defensively because the sandbox could not reach it).
-3. **Seed courts** again with "load" checked once the review looks right.
-4. Add indoor and year-round courts by hand (see `docs/specs/courts-catalog.md`): in January the Parks outdoor courts are closed.
+3. Indoor and bubble venues: the same artifact has `nyc-indoor.json` with pins geocoded from OpenStreetMap. Open each `paume_curated` row's `pin` link in `courts-review.csv`; when the pins sit on the courts, commit the file over `seed/data/nyc-indoor.json` (a pull request is fine). Until then those venues show with a note and earn no points.
+4. **Seed courts** again with "load" checked once the review looks right.
 
 ## Batch 4: first build on your iPhone
 
