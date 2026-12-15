@@ -4,7 +4,7 @@ name: Deploy Edge Functions
 # Needs repository secrets SUPABASE_ACCESS_TOKEN (a personal access token from
 # supabase.com/dashboard/account/tokens) and SUPABASE_PROJECT_REF. Function
 # secrets (APPLE_TEAM_ID, TRUSTED_TESTER_IDS, RESEND_API_KEY, MODERATION_EMAILS,
-# ALERT_FROM) are set once in the Supabase dashboard.
+# ALERT_FROM, GOOGLE_PLACES_API_KEY) are set once in the Supabase dashboard.
 on:
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
           done
       - name: Deploy
         run: |
-          for fn in checkin-session verify-checkin delete-account register-attest report-alert; do
+          for fn in checkin-session verify-checkin delete-account register-attest report-alert court-google; do
             npx -y supabase@3.6.0 functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes \
               --import-map supabase/functions/deno.json
           done
