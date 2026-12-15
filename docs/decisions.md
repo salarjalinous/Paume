@@ -50,6 +50,10 @@ Decision: `checkin_result` sends status, reason, points, and new-court only. `co
 
 Alternatives: `com.paume.app`. Reversibility: none after store release.
 
+## 2026-12-15 Tabs: Map, Ranked, Check in, Friends, Stadium (founder decision)
+
+Decision: the map moves to the index route so the app opens on it; a new Ranked tab shows your list and players' top courts; Social is labeled Friends and Profile is labeled Stadium (routes unchanged). Home is retired: courts near you live on the map, friends' courts on Friends, streak and recent check-ins on Stadium. Alternatives: keep Home first (a dashboard that repeats other tabs). Reversibility: high.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |

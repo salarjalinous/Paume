@@ -1,0 +1,91 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { TextButton } from '@/components/ui/button';
+import { LinkRow } from '@/components/ui/link-row';
+import { Screen } from '@/components/ui/screen';
+import { Section } from '@/components/ui/section';
+import { Spacing, SurfaceColors } from '@/constants/theme';
+import { findCourt } from '@/lib/courts/cache';
+import { markerSurface } from '@/lib/courts/geojson';
+import { courtHref } from '@/lib/navigation';
+import { loadRanking } from '@/lib/ranking/store';
+import { loadTopCourts, type TopCourt } from '@/lib/ranking/top';
+
+/**
+ * Ranked: your own list of courts, best first, and the players' top courts
+ * (docs/specs/ranking.md). Scores show only with 10 players or more, always beside
+ * that count (Rule 2). Your list is private to you.
+ */
+export default function RankedScreen() {
+  const [mine, setMine] = useState<string[] | null>(null);
+  const [top, setTop] = useState<TopCourt[] | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      loadRanking().then((list) => live && setMine(list));
+      loadTopCourts().then((rows) => live && setTop(rows));
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  return (
+    <Screen title="Ranked" testID="ranked-screen">
+      <Section title="Your list" testID="ranked-mine">
+        {mine && mine.length ? (
+          <View style={styles.rows}>
+            {mine.map((id, i) => {
+              const court = findCourt(id);
+              return (
+                <LinkRow
+                  key={id}
+                  href={court ? courtHref(id) : undefined}
+                  marker={court ? SurfaceColors[markerSurface(court.surfaces)] : null}
+                  title={`${i + 1}. ${court?.name ?? 'A court you played'}`}
+                  subtitle={court?.borough ?? null}
+                />
+              );
+            })}
+          </View>
+        ) : mine ? (
+          <View style={styles.empty} testID="ranked-mine-empty">
+            <ThemedText type="default">
+              After you check in, Paume asks which court you liked more. Your answers build this list, best first.
+            </ThemedText>
+            <TextButton label="Find a court" onPress={() => router.navigate('/')} />
+          </View>
+        ) : null}
+      </Section>
+
+      <Section title="Players' top courts" testID="ranked-top">
+        {top && top.length ? (
+          <View style={styles.rows}>
+            {top.map((c, i) => (
+              <LinkRow
+                key={c.courtId}
+                href={findCourt(c.courtId) ? courtHref(c.courtId) : undefined}
+                marker={SurfaceColors[markerSurface(c.surfaces)]}
+                title={`${i + 1}. ${c.name}`}
+                subtitle={[`${c.score.toFixed(1)} from ${c.players} players`, c.borough].filter(Boolean).join(' · ')}
+              />
+            ))}
+          </View>
+        ) : top ? (
+          <ThemedText type="caption" themeColor="textSecondary" testID="ranked-top-empty">
+            A court gets a players&apos; score once 10 players have ranked it. Scores update every night.
+          </ThemedText>
+        ) : null}
+      </Section>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  rows: { gap: Spacing.three },
+  empty: { gap: Spacing.two },
+});

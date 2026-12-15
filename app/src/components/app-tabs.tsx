@@ -6,10 +6,11 @@ import { Colors } from '@/constants/theme';
 import { onSocialFlagChange, readSocialTabVisible } from '@/lib/flags/social';
 
 /**
- * Five native tabs (docs/specs/app-structure.md section 2): Home, Explore,
- * Check in, Social, Profile. Social can be hidden remotely.
+ * Five native tabs (docs/specs/ui-build.md, founder OK 2026-12-15): Map, Ranked,
+ * Check in, Friends, Stadium. Map is the index route, so the app opens on it.
+ * Friends can be hidden remotely.
  */
-export const TAB_ORDER = ['index', 'explore', 'checkin', 'social', 'profile'] as const;
+export const TAB_ORDER = ['index', 'ranked', 'checkin', 'social', 'profile'] as const;
 
 export default function AppTabs() {
   const scheme = useColorScheme();
@@ -24,13 +25,13 @@ export default function AppTabs() {
       tintColor={colors.accent}
       labelStyle={{ selected: { color: colors.accent } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="house" md="home" />
+        <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="map" md="map" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="map" md="map" />
+      <NativeTabs.Trigger name="ranked">
+        <NativeTabs.Trigger.Label>Ranked</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="list.number" md="format_list_numbered" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="checkin">
@@ -39,13 +40,13 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="social" hidden={!socialVisible}>
-        <NativeTabs.Trigger.Label>Social</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Friends</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.2" md="group" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="person.crop.circle" md="account_circle" />
+        <NativeTabs.Trigger.Label>Stadium</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="building.columns" md="stadium" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );
