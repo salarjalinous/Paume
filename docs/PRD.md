@@ -19,8 +19,8 @@ Mission: help players find great courts, know how busy they are, and build a per
 | Map | Mapbox via `@rnmapbox/maps` |
 | Verification | Geofence, App Attest, one-time sessions, mock-location and travel checks, server scoring |
 | Analytics | PostHog with no location in events |
-| MVP | Check-in, courts map, court pages, ratings, basic ranking, Stadium, streaks and points, friends-only Social, moderation |
-| Later | Live busyness reports, court photos, venue responses, other cities, Android |
+| MVP | Check-in, courts map, court pages, ratings, basic ranking, Stadium, streaks and points, friends-only Social, moderation, optional check-in photos, live and typical busyness, Google sign-in beside Apple (founder decision 2026-12-15) |
+| Later | Venue responses, other cities, Android |
 
 ## 2. Problem
 
@@ -59,8 +59,9 @@ Non-goals: booking courts, coaching marketplaces, match-making with strangers, s
 | Social, moderation, age gate | Built (fork) | `docs/specs/social-safety.md` |
 | Ratings | Next | `docs/specs/ratings.md` |
 | Ranking | Next | `docs/specs/ranking.md` |
-| Busyness | Next, first cut | `docs/specs/busyness.md` |
-| Court photos | After launch | Optional, never required for a check-in; moderation first |
+| Busyness (live reports and typical) | Launch; data model needs founder approval | `docs/specs/busyness.md` |
+| Court photos (court and "me at the court") | Launch; data model needs founder approval | `docs/specs/photos.md`. Optional, never required for a check-in; moderation first |
+| Google sign-in | Built; provider off until the Google Cloud client exists | `docs/specs/google-sign-in.md` |
 
 ## 6. Rules
 
@@ -105,7 +106,7 @@ Events: `onboarding_completed`, `permission_location_result`, `court_opened` (co
 | # | Risk | Mitigation |
 | --- | --- | --- |
 | 1 | January is off-season: NYC Parks outdoor courts are closed until April | Seed indoor, bubble, and pay-and-play venues; lead the launch story with them; recruit indoor-court testers so ratings exist on day one |
-| 2 | Schedule: 27 days including holidays and App Review | Freeze Jan 3; cut busyness, then ranking polish; TestFlight Dec 27 |
+| 2 | Schedule: 27 days including holidays and App Review, now with photos, busyness and Google sign-in kept (2026-12-15) | Freeze Jan 3; plan and critical path in `docs/specs/photos.md` section 14; if behind, cut ranking polish, then the public photo gallery (photos stay private and friends-only), never photo moderation |
 | 3 | Catalog quality (unconfirmed Parks schema, OSM surfaces and access) | First Actions run fixes fixtures; review CSV; unreviewed courts earn no points |
 | 4 | Stalking through social or ratings | Delay, day only, mutes, no clubs or schools, 18+, blocks; threat model tests |
 | 5 | Review bombing and spoofing | Verified check-in gate, limits, App Attest, server scoring, review queue |
@@ -123,4 +124,4 @@ Events: `onboarding_completed`, `permission_location_result`, `court_opened` (co
 
 ## 10. After launch
 
-Live busyness reports, court photos with moderation, venue accounts with public replies, other cities (the seed bbox is a parameter), Android with a Play closed test.
+Venue accounts with public replies, other cities (the seed bbox is a parameter), Android with a Play closed test, linking Apple and Google sign-in on one account, photo hash matching. Live busyness, court photos and Google sign-in moved to launch on 2026-12-15.
