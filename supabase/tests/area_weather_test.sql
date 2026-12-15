@@ -1,0 +1,190 @@
+-- area_weather: everyone reads the borough forecasts, only the service role writes them,
+-- and the grid cache stays service only. Run after migrations, as a superuser.
+\set ON_ERROR_STOP on
+begin;
+set local client_min_messages = warning;
+
+do $$
+begin
+  assert (select relrowsecurity from pg_class where oid = 'public.area_weather'::regclass), 'RLS off on area_weather';
+  assert (select relrowsecurity from pg_class where oid = 'public.area_weather_grid'::regclass),
+    'RLS off on area_weather_grid';
+  assert not has_function_privilege('anon', 'public.request_area_weather_refresh()', 'execute')
+    and not has_function_privilege('authenticated', 'public.request_area_weather_refresh()', 'execute'),
+    'clients can trigger a weather refresh';
+  -- CI has no Vault and no pg_net: the cron entry point does nothing instead of failing.
+  assert public.request_area_weather_refresh() is null, 'refresh should be a no-op without pg_net and Vault';
+end $$;
+
+-- With stand-ins for Vault and pg_net: nothing is sent until both secrets exist, then one
+-- POST goes to this project's area-weather function with the cron secret header.
+create schema vault;
+create table vault.decrypted_secrets (name text, decrypted_secret text);
+create schema net;
+create table net.calls (url text, body jsonb, headers jsonb, timeout_milliseconds integer);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+                              headers jsonb default '{}', timeout_milliseconds integer default 5000)
+returns bigint language sql as $f$
+  insert into net.calls values (url, body, headers, timeout_milliseconds);
+  select 42::bigint;
+$f$;
+
+do $$
+declare c net.calls;
+begin
+  assert public.request_area_weather_refresh() is null, 'refresh sent without secrets';
+  insert into vault.decrypted_secrets values ('project_url', 'https://abc.supabase.co/');
+  assert public.request_area_weather_refresh() is null, 'refresh sent without the cron secret';
+  insert into vault.decrypted_secrets values ('area_weather_cron_secret', 's3cret-for-tests');
+  assert public.request_area_weather_refresh() = 42, 'refresh did not return the pg_net request id';
+  assert (select count(*) from net.calls) = 1, 'expected exactly one request';
+  select * into c from net.calls;
+  assert c.url = 'https://abc.supabase.co/functions/v1/area-weather', format('wrong url: %s', c.url);
+  assert c.headers ->> 'x-cron-secret' = 's3cret-for-tests', 'cron secret header missing';
+  assert not (c.headers ? 'authorization') and not (c.headers ? 'apikey'), 'an API key was sent';
+  assert c.timeout_milliseconds >= 60000, 'pg_net timeout too short for slow NWS answers';
+end $$;
+drop schema net cascade;
+drop schema vault cascade;
+
+-- The service role (the area-weather Edge Function) upserts rows, idempotently.
+set local role service_role;
+insert into public.area_weather (area, label, latitude, longitude, fetched_at, valid_from, valid_until,
+                                 temp_f, wind_mph, gust_mph, wind_direction, precip_pct, short_forecast,
+                                 is_daytime, next_hours)
+values
+  ('manhattan', 'Manhattan', 40.7813, -73.9665, '2026-12-15 15:07+00', '2026-12-15 15:00+00', '2026-12-15 16:00+00',
+   41, 15, 25, 'NW', 10, 'Mostly Sunny', true,
+   '[{"start": "2026-12-15T16:00:00Z", "temp_f": 40, "wind_mph": 14}]'),
+  ('staten island', 'Staten Island', 40.5888, -74.1376, '2026-12-15 15:07+00', '2026-12-15 15:00+00',
+   '2026-12-15 16:00+00', 39, 10, null, 'W', null, 'Sunny', true, '[]')
+on conflict (area) do update set fetched_at = excluded.fetched_at, temp_f = excluded.temp_f;
+
+-- Same run again with a newer fetch: one row per borough, values replaced.
+insert into public.area_weather (area, label, latitude, longitude, fetched_at, temp_f)
+values ('manhattan', 'Manhattan', 40.7813, -73.9665, '2026-12-15 16:07+00', 43)
+on conflict (area) do update set fetched_at = excluded.fetched_at, temp_f = excluded.temp_f;
+
+insert into public.area_weather_grid (area, grid_id, grid_x, grid_y, forecast_hourly_url, forecast_grid_url)
+values ('manhattan', 'OKX', 33, 37, 'https://api.weather.gov/gridpoints/OKX/33,37/forecast/hourly',
+        'https://api.weather.gov/gridpoints/OKX/33,37')
+on conflict (area) do update set checked_at = now();
+reset role;
+
+do $$
+declare r public.area_weather;
+begin
+  assert (select count(*) from public.area_weather) = 2, 'upsert should keep one row per borough';
+  select * into r from public.area_weather where area = 'manhattan';
+  assert r.temp_f = 43 and r.fetched_at = '2026-12-15 16:07+00', format('upsert did not replace: %s', r);
+  assert r.source = 'nws', 'source defaults to nws';
+
+  -- A late, older run never overwrites a newer forecast.
+  update public.area_weather set temp_f = 20, fetched_at = '2026-12-15 14:07+00' where area = 'manhattan';
+  select * into r from public.area_weather where area = 'manhattan';
+  assert r.temp_f = 43, 'an older fetch overwrote a newer one';
+end $$;
+
+-- Bad values are refused, so one broken parse cannot write nonsense.
+do $$
+begin
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at)
+      values ('newark', 'Newark', 40.73, -74.17, now());
+    raise exception 'unknown area accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at)
+      values ('queens', 'Brooklyn', 40.74, -73.84, now());
+    raise exception 'label that is not the area accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at, precip_pct)
+      values ('queens', 'Queens', 40.74, -73.84, now(), 101);
+    raise exception 'precip over 100 accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at, next_hours)
+      values ('queens', 'Queens', 40.74, -73.84, now(), '{"start": 1}');
+    raise exception 'next_hours that is not an array accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at, next_hours)
+      values ('queens', 'Queens', 40.74, -73.84, now(), '[1,2,3,4,5,6,7]');
+    raise exception 'more than 6 next hours accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at)
+      values ('queens', 'Queens', 34.05, -118.24, now());
+    raise exception 'a point outside NYC accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.area_weather_grid (area, grid_id, grid_x, grid_y, forecast_hourly_url)
+      values ('queens', 'OKX', 40, 36, 'https://example.com/forecast/hourly');
+    raise exception 'grid URL on another host accepted';
+  exception when check_violation then null; end;
+end $$;
+
+-- Signed-out and signed-in clients read every borough row, and write nothing.
+set local role anon;
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.area_weather;
+  assert n = 2, format('anon sees %s weather rows', n);
+  assert (select temp_f from public.area_weather where area = 'manhattan') = 43, 'anon cannot read values';
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at)
+      values ('queens', 'Queens', 40.74, -73.84, now());
+    raise exception 'anon inserted weather';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.area_weather set temp_f = 99;
+    raise exception 'anon updated weather';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.area_weather;
+    raise exception 'anon deleted weather';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.area_weather_grid;
+    raise exception 'anon read the grid cache';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.request_area_weather_refresh();
+    raise exception 'anon triggered a refresh';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "aa000000-0000-0000-0000-000000000001"}';
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.area_weather;
+  assert n = 2, format('authenticated sees %s weather rows', n);
+  begin
+    insert into public.area_weather (area, label, latitude, longitude, fetched_at)
+      values ('queens', 'Queens', 40.74, -73.84, now())
+      on conflict (area) do update set temp_f = 1;
+    raise exception 'authenticated upserted weather';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.area_weather set short_forecast = 'Sunny' where area = 'manhattan';
+    raise exception 'authenticated updated weather';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.area_weather where area = 'manhattan';
+    raise exception 'authenticated deleted weather';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.area_weather_grid (area, grid_id, grid_x, grid_y, forecast_hourly_url)
+      values ('queens', 'OKX', 40, 36, 'https://api.weather.gov/gridpoints/OKX/40,36/forecast/hourly');
+    raise exception 'authenticated wrote the grid cache';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+\echo 'area_weather_test: all assertions passed'
+rollback;

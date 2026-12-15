@@ -86,6 +86,22 @@ Production builds use the `production` update channel. Until launch, the OTA wor
 4. **Field testers** on simulators or Android: add their auth user ids to the function secret `TRUSTED_TESTER_IDS` (comma-separated).
 5. **Redirect URL:** `paume://auth/callback` is already added in Supabase > Authentication > URL Configuration.
 
+## Playing weather (Home page)
+
+The Home page shows the National Weather Service forecast for each borough. The server fetches it hourly for five fixed park locations, so no player location goes anywhere. NWS needs no account or key. One random value connects the hourly job to the function:
+
+1. Make the value on your Mac and keep it in your password manager: `openssl rand -hex 32`
+2. Supabase > Edge Functions > Secrets: add `AREA_WEATHER_CRON_SECRET` with that value.
+3. **Deploy database** with "Apply" checked (creates `area_weather` and the hourly pg_cron job), then **Deploy Edge Functions** (deploys `area-weather` without JWT verification; it accepts only the secret header).
+4. Supabase > SQL Editor, run once, pasting the value yourself (it is stored encrypted in Vault, never in the repo):
+   ```sql
+   select vault.create_secret('https://zlysnuawurjepyfkcpwc.supabase.co', 'project_url');
+   select vault.create_secret('PASTE_THE_VALUE', 'area_weather_cron_secret');
+   ```
+5. Check it: in the SQL Editor run `select public.request_area_weather_refresh();` (it returns a request id), wait a few seconds, then `select area, temp_f, short_forecast, fetched_at from public.area_weather;` shows five rows. If not, `select status_code, content from net._http_response order by created desc limit 1;` shows the function's answer, and the function's logs say which borough failed.
+
+To rotate the value, change the function secret and run `select vault.update_secret((select id from vault.secrets where name = 'area_weather_cron_secret'), 'NEW_VALUE');`.
+
 ## Google sign-in
 
 One Google OAuth client of type Web application in a new Google Cloud project `Paume`. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client id and secret into Supabase > Authentication > Providers > Google yourself. Publish the consent screen before launch (needs the privacy policy URL).
