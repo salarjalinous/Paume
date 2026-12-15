@@ -34,7 +34,6 @@ export default function SignInScreen() {
       const user = (await getSupabase()!.auth.getUser()).data.user;
       const { data } = await getSupabase()!.from('profiles').select('username').eq('id', user!.id).maybeSingle();
       if (!data?.username) router.replace({ pathname: '/choose-username', params: next ? { next } : {} });
-      else if (next === 'camera') router.replace('/camera');
       else router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign-in failed. Try again.');
