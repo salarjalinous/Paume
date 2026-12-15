@@ -13,7 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { csvCell } from './csv.ts';
 import { geocodeMissing } from './curated/geocode.ts';
 import { type CuratedFile, fileErrors, mapCurated } from './curated/map.ts';
-import { NYC_BBOX } from './geo.ts';
+import { haversineM, NYC_BBOX } from './geo.ts';
 import { combine } from './merge.ts';
 import { FACILITIES_URL, type FacilityRecord, mapParks, PROPERTIES_URL, type PropertyRecord, TENNIS_WHERE } from './nycparks/map.ts';
 import { mapOsmSites, type OsmElement, overpassQuery } from './osm/map.ts';
@@ -25,9 +25,19 @@ const UA = 'paume-seed/1.0 (court catalog import)';
 
 const args = new Set(process.argv.slice(2));
 
+// NYC Open Data and Overpass return the odd 502/503/504; retry those twice, slowly.
+async function fetchRetry(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.ok || attempt === 3 || ![429, 502, 503, 504].includes(res.status)) return res;
+    console.warn(`HTTP ${res.status} from ${new URL(url).host}, retrying in ${attempt * 20} s`);
+    await new Promise((r) => setTimeout(r, attempt * 20_000));
+  }
+}
+
 async function getJson<T>(base: string, params: Record<string, string>, label: string): Promise<T> {
   const url = `${base}?${new URLSearchParams(params)}`;
-  const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } });
+  const res = await fetchRetry(url, { headers: { 'user-agent': UA, accept: 'application/json' } });
   if (!res.ok) throw new Error(`${label}: HTTP ${res.status} for ${url}`);
   return (await res.json()) as T;
 }
@@ -58,7 +68,7 @@ async function fetchParks(): Promise<SeedCourt[]> {
 }
 
 async function fetchOsm(): Promise<SeedCourt[]> {
-  const res = await fetch(OVERPASS_URL, {
+  const res = await fetchRetry(OVERPASS_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA },
     body: new URLSearchParams({ data: overpassQuery(NYC_BBOX) }),
@@ -84,6 +94,12 @@ async function loadCurated(): Promise<SeedCourt[]> {
     await writeFile('out/nyc-indoor.json', JSON.stringify({ ...file, venues }, null, 2) + '\n');
     console.log(`curated: geocoded ${r.geocoded.length} venues (check the pins, then commit out/nyc-indoor.json to seed/data/)`);
     if (r.failed.length) console.warn(`curated: no geocode match for ${r.failed.join(', ')}`);
+    // One line per new pin so a reviewer can check it from the run log (venue locations only).
+    for (const v of r.venues) {
+      if (!r.geocoded.includes(v.id)) continue;
+      const m = v.geocode_match;
+      console.log(`curated pin: ${v.id} ${v.latitude},${v.longitude} via "${m?.query}" -> ${m?.display_name}`);
+    }
   }
   const { courts, skipped } = mapCurated(venues, { pendingPins: pending });
   if (skipped.length) console.warn(`curated: skipped ${skipped.length} venues without coordinates: ${skipped.join(', ')}`);
@@ -98,6 +114,20 @@ const curated = only('--curated-only') ? await loadCurated() : [];
 const { courts, dropped, duplicates } = combine(parks, osm, curated);
 const hidden = courts.filter((c) => c.reviewStatus === 'rejected').length;
 console.log(`combined: ${courts.length} courts (${dropped} private OSM sites dropped; ${duplicates} OSM duplicates and ${hidden - duplicates} risky OSM sites hidden as rejected)`);
+
+// For each curated venue, the nearest other tennis sites within 1 km, so a reviewer can
+// check or move a geocoded pin from the run log (venue and court locations only).
+for (const v of courts.filter((c) => c.sourceName === 'paume_curated')) {
+  const near = courts
+    .filter((c) => c.sourceName !== 'paume_curated')
+    .map((c) => ({ c, d: haversineM(v.latitude, v.longitude, c.latitude, c.longitude) }))
+    .filter((x) => x.d <= 1000)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 4);
+  for (const { c, d } of near) {
+    console.log(`curated near: ${v.sourceId} <- ${c.sourceName}:${c.sourceId} "${c.name ?? ''}" ${c.latitude},${c.longitude} ${Math.round(d)} m`);
+  }
+}
 
 await mkdir('out', { recursive: true });
 await writeFile('out/courts.ndjson', courts.map((c) => JSON.stringify(c)).join('\n') + '\n');
