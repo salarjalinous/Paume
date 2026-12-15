@@ -84,8 +84,11 @@ export type WeatherRow = {
 };
 
 export interface WeatherDeps {
-  /** AREA_WEATHER_CRON_SECRET; without it the function refuses every call. */
-  cronSecret: string | undefined;
+  /**
+   * Checks the x-cron-secret header against the Vault secret (area_weather_secret_ok):
+   * true or false, or null when the secret is not set up, so the function answers 503.
+   */
+  checkSecret(secret: string): Promise<boolean | null>;
   fetch: typeof fetch;
   sleep(ms: number): Promise<void>;
   now(): Date;
@@ -424,23 +427,19 @@ function reason(e: unknown): string {
   return 'error';
 }
 
-/** Constant-time string comparison for the cron secret. */
-function sameSecret(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-
 export async function handleAreaWeather(req: Request, deps: WeatherDeps): Promise<Response> {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
-  if (!deps.cronSecret || deps.cronSecret.length < MIN_SECRET_LENGTH) {
+  const given = req.headers.get('x-cron-secret') ?? '';
+  if (given.length < MIN_SECRET_LENGTH) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  let ok: boolean | null;
+  try {
+    ok = await deps.checkSecret(given);
+  } catch (e) {
+    console.error('area-weather: secret check failed', e instanceof Error ? e.message : e);
     return Response.json({ error: 'not_configured' }, { status: 503 });
   }
-  if (!sameSecret(req.headers.get('x-cron-secret') ?? '', deps.cronSecret)) {
-    return Response.json({ error: 'unauthorized' }, { status: 401 });
-  }
+  if (ok === null) return Response.json({ error: 'not_configured' }, { status: 503 });
+  if (!ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
 
   let grids: Record<string, Grid> = {};
   try {

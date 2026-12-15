@@ -4,7 +4,7 @@ name: Deploy Edge Functions
 # Needs repository secrets SUPABASE_ACCESS_TOKEN (a personal access token from
 # supabase.com/dashboard/account/tokens) and SUPABASE_PROJECT_REF. Function
 # secrets (APPLE_TEAM_ID, TRUSTED_TESTER_IDS, RESEND_API_KEY, MODERATION_EMAILS,
-# ALERT_FROM, GOOGLE_PLACES_API_KEY, AREA_WEATHER_CRON_SECRET) are set once in the
+# ALERT_FROM, GOOGLE_PLACES_API_KEY) are set once in the
 # Supabase dashboard. area-weather is deployed without JWT verification: only pg_cron
 # calls it, with the x-cron-secret header (docs/setup.md, "Playing weather").
 on:

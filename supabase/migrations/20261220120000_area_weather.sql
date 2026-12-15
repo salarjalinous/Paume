@@ -99,10 +99,13 @@ do $$ begin
 end $$;
 
 -- Hourly trigger for the area-weather Edge Function, called by pg_cron. Reads two Vault
--- secrets the founder adds once (docs/setup.md, "Playing weather"):
---   project_url               https://<project-ref>.supabase.co
---   area_weather_cron_secret  the same random value as the function secret AREA_WEATHER_CRON_SECRET
--- The cron secret only lets a caller ask for a weather refresh; it is not an API key.
+-- secrets that this migration creates on hosted Supabase (below), so nobody has to make,
+-- copy or paste a value:
+--   project_url               https://<project-ref>.supabase.co (public, not a secret)
+--   area_weather_cron_secret  64 random hex characters made inside the database
+-- The function checks the header against the same Vault value through
+-- area_weather_secret_ok (service role only). The cron secret only lets a caller ask for a
+-- weather refresh; it is not an API key.
 -- Returns the pg_net request id, or null when pg_net, Vault or a secret is missing (CI,
 -- or before setup), so the job never errors. Not callable by clients.
 create function public.request_area_weather_refresh() returns bigint
@@ -133,6 +136,52 @@ end;
 $$;
 
 revoke all on function public.request_area_weather_refresh() from public, anon, authenticated;
+
+-- For the area-weather function (service role): is this the cron secret? Null when Vault or
+-- the secret is missing (CI, or a project without Vault), so the function answers 503.
+create function public.area_weather_secret_ok(p_secret text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_secret text;
+begin
+  if to_regclass('vault.decrypted_secrets') is null then
+    return null;
+  end if;
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1'
+    into v_secret using 'area_weather_cron_secret';
+  if v_secret is null or char_length(v_secret) < 32 then
+    return null;
+  end if;
+  return coalesce(p_secret = v_secret, false);
+end;
+$$;
+revoke all on function public.area_weather_secret_ok(text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.area_weather_secret_ok(text) to service_role;
+  end if;
+end $$;
+
+-- Create both Vault secrets where Vault exists (hosted Supabase) and they are missing. The
+-- cron secret is two random UUIDs (244 random bits) as 64 hex characters, made here so it is
+-- never typed, copied or committed. project_url is this project's public API address (also
+-- in the app's EXPO_PUBLIC_SUPABASE_URL). Re-running never replaces an existing secret.
+do $$
+begin
+  if to_regprocedure('vault.create_secret(text, text, text)') is null then
+    return;
+  end if;
+  if not exists (select 1 from vault.secrets where name = 'area_weather_cron_secret') then
+    perform vault.create_secret(
+      replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
+      'area_weather_cron_secret',
+      'Lets pg_cron ask the area-weather Edge Function for a refresh');
+  end if;
+  if not exists (select 1 from vault.secrets where name = 'project_url') then
+    perform vault.create_secret('https://zlysnuawurjepyfkcpwc.supabase.co', 'project_url',
+      'Public Supabase API address, used by pg_cron jobs that call Edge Functions');
+  end if;
+end $$;
 
 -- Hourly at minute 7 where pg_cron and pg_net exist (hosted Supabase). CI has neither.
 do $$

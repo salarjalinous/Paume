@@ -109,7 +109,7 @@ function deps(fake: ReturnType<typeof nws>, over: Partial<WeatherDeps> = {}) {
   const grids = new Map<string, Grid>();
   const sleeps: number[] = [];
   const d: WeatherDeps = {
-    cronSecret: SECRET,
+    checkSecret: (s) => Promise.resolve(s === SECRET),
     fetch: fake.fetch,
     sleep: (ms) => {
       sleeps.push(ms);
@@ -424,7 +424,14 @@ Deno.test('refuses callers without the cron secret, and other methods, before an
   assertEquals((await handleAreaWeather(post('wrong'), deps(fake).d)).status, 401);
   assertEquals((await handleAreaWeather(post(SECRET.slice(0, -1)), deps(fake).d)).status, 401);
   assertEquals((await handleAreaWeather(new Request('http://x'), deps(fake).d)).status, 405);
-  assertEquals((await handleAreaWeather(post(), deps(fake, { cronSecret: undefined }).d)).status, 503);
-  assertEquals((await handleAreaWeather(post('short'), deps(fake, { cronSecret: 'short' }).d)).status, 503);
+  assertEquals((await handleAreaWeather(post('short'), deps(fake).d)).status, 401);
+  assertEquals(
+    (await handleAreaWeather(post(), deps(fake, { checkSecret: () => Promise.resolve(null) }).d)).status,
+    503,
+  );
+  assertEquals(
+    (await handleAreaWeather(post(), deps(fake, { checkSecret: () => Promise.reject(new Error('down')) }).d)).status,
+    503,
+  );
   assertEquals(fake.calls.length, 0);
 });

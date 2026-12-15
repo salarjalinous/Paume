@@ -1,6 +1,6 @@
 // Hourly NWS playing weather per NYC borough for the Home page (see handler.ts).
 // Deployed with --no-verify-jwt: pg_cron calls it through pg_net with the x-cron-secret
-// header (function secret AREA_WEATHER_CRON_SECRET), never with an API key.
+// header, which is checked against the Vault secret the migration created, never an API key.
 import { createClient } from '@supabase/supabase-js';
 
 import { type Grid, handleAreaWeather } from './handler.ts';
@@ -21,7 +21,11 @@ type GridRow = {
 
 Deno.serve((req) =>
   handleAreaWeather(req, {
-    cronSecret: Deno.env.get('AREA_WEATHER_CRON_SECRET') || undefined,
+    async checkSecret(secret) {
+      const { data, error } = await admin.rpc('area_weather_secret_ok', { p_secret: secret });
+      if (error) throw new Error(`area_weather_secret_ok: ${error.message}`);
+      return data as boolean | null;
+    },
     fetch: (input, init) => fetch(input, init),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => new Date(),

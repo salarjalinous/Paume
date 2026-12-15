@@ -12,8 +12,13 @@ begin
   assert not has_function_privilege('anon', 'public.request_area_weather_refresh()', 'execute')
     and not has_function_privilege('authenticated', 'public.request_area_weather_refresh()', 'execute'),
     'clients can trigger a weather refresh';
-  -- CI has no Vault and no pg_net: the cron entry point does nothing instead of failing.
+  assert not has_function_privilege('anon', 'public.area_weather_secret_ok(text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.area_weather_secret_ok(text)', 'execute'),
+    'clients can test the cron secret';
+  -- CI has no Vault and no pg_net: the cron entry point does nothing instead of failing,
+  -- and the function's secret check says "not set up".
   assert public.request_area_weather_refresh() is null, 'refresh should be a no-op without pg_net and Vault';
+  assert public.area_weather_secret_ok(repeat('ab', 32)) is null, 'secret check passed without Vault';
 end $$;
 
 -- With stand-ins for Vault and pg_net: nothing is sent until both secrets exist, then one
@@ -43,6 +48,14 @@ begin
   assert c.headers ->> 'x-cron-secret' = 's3cret-for-tests', 'cron secret header missing';
   assert not (c.headers ? 'authorization') and not (c.headers ? 'apikey'), 'an API key was sent';
   assert c.timeout_milliseconds >= 60000, 'pg_net timeout too short for slow NWS answers';
+
+  -- The function's check: null until a long enough Vault secret exists, then an exact match.
+  assert public.area_weather_secret_ok('s3cret-for-tests') is null, 'a short Vault secret was accepted';
+  update vault.decrypted_secrets set decrypted_secret = repeat('ab', 32) where name = 'area_weather_cron_secret';
+  assert public.area_weather_secret_ok(repeat('ab', 32)), 'the right secret was refused';
+  assert not public.area_weather_secret_ok(repeat('ab', 31) || 'ac'), 'a wrong secret was accepted';
+  assert not public.area_weather_secret_ok(''), 'an empty secret was accepted';
+  assert not public.area_weather_secret_ok(null), 'a null secret was accepted';
 end $$;
 drop schema net cascade;
 drop schema vault cascade;
