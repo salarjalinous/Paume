@@ -47,7 +47,8 @@ export function planRun(courts: readonly CourtForBrief[], today: string, kind: '
   const active: Planned[] = [];
   const quiet: Planned[] = [];
   for (const court of due) {
-    if (!court.lastBrief) fresh.push({ court, why: 'new' });
+    // A held brief shows nothing, so the court is redone first, like a court with no brief.
+    if (!court.lastBrief || court.lastBrief.held) fresh.push({ court, why: 'new' });
     else if (isActive(court)) active.push({ court, why: 'active' });
     else if (quietGroup(court.id) === week && daysBetween(court.lastBrief.researchedOn, today) >= QUIET_MIN_DAYS) {
       quiet.push({ court, why: 'quiet' });

@@ -105,10 +105,8 @@ export function checkBrief(model: ModelBrief, seen: ReadonlySet<string>, paumeRa
   const have = new Set<string>();
   for (const s of model.sources ?? []) {
     const url = typeof s?.url === 'string' ? normalizeUrl(s.url) : null;
-    if (!url) {
-      problems.push(`not an https link: ${String(s?.url).slice(0, 120)}`);
-      continue;
-    }
+    // A real but plain-http page cannot be linked from the app: drop it, keep the brief.
+    if (!url) continue;
     if (blockedUrl(url)) {
       problems.push(`blocked source: ${url}`);
       continue;

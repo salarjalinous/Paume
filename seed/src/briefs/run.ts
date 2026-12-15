@@ -54,7 +54,7 @@ type CourtRow = {
   access: string; status: string; review_status: string; opted_out: boolean; surfaces: string[];
   indoor: boolean | null; website_url: string | null; source_name: string;
 };
-type BriefRow = { id: string; court_id: string; researched_on: string; source_count: number; sources: Array<{ url: string }> };
+type BriefRow = { id: string; court_id: string; researched_on: string; state: string; source_count: number; sources: Array<{ url: string }> };
 
 const courtsRaw = await all<CourtRow>((a, b) =>
   db.from('courts')
@@ -79,7 +79,7 @@ const ratings = await all<{ court_id: string }>((a, b) =>
 const checkins = await all<{ court_id: string | null; played_on: string }>((a, b) =>
   db.from('checkins').select('court_id, played_on').eq('status', 'verified').gte('played_on', addDays(today, -90)).order('id').range(a, b));
 const briefs = await all<BriefRow>((a, b) =>
-  db.from('court_briefs').select('id, court_id, researched_on, source_count, sources').order('id').range(a, b));
+  db.from('court_briefs').select('id, court_id, researched_on, state, source_count, sources').order('id').range(a, b));
 
 const count = <T>(rows: T[], keyOf: (r: T) => string | null) => {
   const m = new Map<string, number>();
@@ -104,7 +104,7 @@ const courts: CourtForBrief[] = visible.map((c) => {
     curated: c.source_name === CURATED_SOURCE,
     paumeRatings: ratingCount.get(c.id) ?? 0, checkins90d: checkin90.get(c.id) ?? 0, checkins30d: checkin30.get(c.id) ?? 0,
     lastBrief: last
-      ? { researchedOn: last.researched_on, sourceCount: last.source_count, urls: (last.sources ?? []).map((s) => s.url) }
+      ? { researchedOn: last.researched_on, sourceCount: last.source_count, urls: (last.sources ?? []).map((s) => s.url), held: last.state === 'held' }
       : null,
   };
 });
