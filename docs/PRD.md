@@ -117,7 +117,7 @@ Events: `onboarding_completed`, `permission_location_result`, `court_opened` (co
 | --- | --- | --- |
 | 1 | Approve the data model: courts as sites, check-ins without photos, points rules, ratings table (`docs/specs/ratings.md`) | Approve as written |
 | 2 | Bundle id `app.paume.mobile` | Approve (permanent once live) |
-| 3 | Domain and support email (`paume.app`, `hello@paume.app` proposed, not checked) | Check availability, then approve |
+| 3 | Domain and support email | Decided 2026-12-15: `playpaume.com` (Porkbun), `hello@playpaume.com` on Google Workspace (paume.app was taken) |
 | 4 | Members-only clubs on the map | Show as "Members and guests", never in friends activity, no points unless checked in as a member or guest |
 | 5 | Har-Tru and OSM `clay`: record US bare `clay` as green clay | Approve; courts-lead reviews exceptions |
 | 6 | Launch season policy: NYC Parks season stored Apr 7 to Nov 18 | Approve; yearly update task |

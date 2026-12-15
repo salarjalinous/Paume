@@ -86,24 +86,24 @@ export default function AccountScreen() {
       </View>
       <Pressable
         accessibilityRole="link"
-        onPress={() => Linking.openURL('https://paume.app/guidelines')}
+        onPress={() => Linking.openURL('https://playpaume.com/guidelines')}
         style={styles.row}>
         <ThemedText>Community guidelines</ThemedText>
       </Pressable>
       <Pressable
         accessibilityRole="link"
-        onPress={() => Linking.openURL('https://paume.app/privacy')}
+        onPress={() => Linking.openURL('https://playpaume.com/privacy')}
         style={styles.row}>
         <ThemedText>Privacy policy</ThemedText>
       </Pressable>
       <Pressable
         accessibilityRole="link"
         testID="account-contact"
-        onPress={() => Linking.openURL('mailto:hello@paume.app?subject=Paume%20support')}
+        onPress={() => Linking.openURL('mailto:hello@playpaume.com?subject=Paume%20support')}
         style={styles.row}>
         <ThemedText>Contact and safety</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          hello@paume.app. We answer safety reports within a day.
+          hello@playpaume.com. We answer safety reports within a day.
         </ThemedText>
       </Pressable>
       {moderator ? (

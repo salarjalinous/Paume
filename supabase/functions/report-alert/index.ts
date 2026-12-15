@@ -26,7 +26,7 @@ Deno.serve((req) =>
     async send({ subject, text }) {
       const key = Deno.env.get('RESEND_API_KEY');
       const to = (Deno.env.get('MODERATION_EMAILS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-      const from = Deno.env.get('ALERT_FROM') ?? 'Paume Moderation <alerts@paume.app>';
+      const from = Deno.env.get('ALERT_FROM') ?? 'Paume Moderation <alerts@playpaume.com>';
       if (!key || to.length === 0) throw new Error('RESEND_API_KEY or MODERATION_EMAILS not set');
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
