@@ -162,6 +162,29 @@ describe('ranking screen', () => {
     );
   });
 
+  it('never asks about a court with no known name, and keeps it in the list', async () => {
+    mockStore['paume.ranking.v1'] = JSON.stringify(['sample-riverside-96', 'no-longer-public', 'sample-fort-greene']);
+    mockParams.value = { courtId: 'sample-mccarren' };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const RankScreen = require('@/app/rank/[courtId]').default as () => React.JSX.Element;
+    await render(<RankScreen />);
+    expect(await screen.findByText('Which court did you like more?')).toBeTruthy();
+    // Of the two named courts, the second is asked first.
+    expect(screen.getByTestId('rank-pick-other')).toHaveTextContent(/Fort Greene/);
+    await fireEvent.press(screen.getByTestId('rank-pick-new'));
+    expect(screen.getByTestId('rank-pick-other')).toHaveTextContent(/Riverside/);
+    await fireEvent.press(screen.getByTestId('rank-pick-other'));
+    expect(await screen.findByText('#2 on your list')).toBeTruthy();
+    await waitFor(() =>
+      expect(JSON.parse(mockStore['paume.ranking.v1'])).toEqual([
+        'sample-riverside-96',
+        'sample-mccarren',
+        'no-longer-public',
+        'sample-fort-greene',
+      ]),
+    );
+  });
+
   it('skipping leaves the court unranked', async () => {
     mockStore['paume.ranking.v1'] = JSON.stringify(['sample-riverside-96']);
     mockParams.value = { courtId: 'sample-mccarren' };
