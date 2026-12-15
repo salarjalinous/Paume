@@ -157,7 +157,7 @@ Signed-in players see a small badge on a court pin when `courts_live` returns it
 
 | # | Task | Owner | Files | Tests | Depends on | Parallel |
 | --- | --- | --- | --- | --- | --- | --- |
-| B1 | Migration: both tables, `report_busyness`, outlier pass, `court_busyness`, `courts_live`, purge addition, `busyness_since` | backend-engineer | `supabase/migrations/20261217010000_busyness.sql` | `supabase/tests/busyness_test.sql`, `grants_test.sql` | approvals 1 to 3 | with photos P1 |
+| B1 | Migration: both tables, `report_busyness`, outlier pass, `court_busyness`, `courts_live`, purge addition, `busyness_since` | backend-engineer | `supabase/migrations/20261217100000_busyness.sql` | `supabase/tests/busyness_test.sql`, `grants_test.sql` | approvals 1 to 3 | with photos P1 |
 | B2 | `compute_busyness_typical` and its pg_cron schedule | backend-engineer | same migration | SQL tests for k, dedupe, window, `busyness_since` | B1 | after B1 |
 | B3 | Check-in result report row | mobile-engineer | `app/src/app/checkin.tsx`, `app/src/lib/busyness/` | Jest: row states, no coordinates in the body | B1 (mock first) | yes |
 | B4 | Court page live and typical, map badges, Free now filter | mobile-engineer | `app/src/app/court/[id].tsx`, map components | Jest copy snapshots, empty states | B1 | yes |

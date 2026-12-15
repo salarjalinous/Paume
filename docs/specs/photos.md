@@ -225,6 +225,7 @@ Error codes the app maps to copy: `photos_off`, `not_eligible` (age or terms), `
 10. Under-18, unaccepted-terms, and suspended accounts cannot start a photo.
 11. Analytics events carry no court, check-in or photo id (existing leak test extended).
 12. Data map, privacy policy and App Privacy label updated together and approved by Salar.
+13. `photo-process` builds the thumbnail on the server from the screened full image and overwrites the client's thumbnail before anything is visible, so friends and the gallery never see an unscreened file; Edge Function test with a mismatched client thumbnail.
 
 ## 13. Founder approvals
 
@@ -307,3 +308,21 @@ The dated table in section 14 is the order. Each task below is self-contained fo
 | P9 | Data map, policy, label, terms clause | `docs/privacy/data-map.md`, `site/privacy/index.html`, `docs/store/app-store-listing.md`, `docs/legal/` | `scripts/check-site.sh` | yes |
 | P10 | `photo_policy` for curated venues | `seed/data/nyc-indoor.json`, loader | seed tests | yes |
 | P11 | Reviews: trust-safety-moderator, privacy-engineer, platform-policy-reviewer | read-only | findings | after P1 to P7 |
+
+## 17. Security review follow-ups (2026-12-15)
+
+appsec-engineer reviewed PRs 29 and 30 together: no blockers to merging, because photos and the gallery ship switched off (`app_flags`) and typical busyness counts nothing before `busyness_since`. These must be done before `photos_enabled` is turned on or the external beta starts.
+
+| # | Finding | Fix | Owner | When |
+| --- | --- | --- | --- | --- |
+| S1 | The client uploads its own thumbnail and only the full image is screened | Acceptance 13: server-built thumbnail in `photo-process` | backend-engineer (task 7) | before photos on |
+| S2 | Deleting an account cascades away held, reported or removed photos and their files, losing evidence section 7 says to keep | `delete-account` keeps those files in an evidence hold and moves the rows to a table with no cascade; changes acceptance 9. Data model change, needs Salar | backend-engineer | before photos on |
+| S3 | Hosted Storage returns object timestamps and `Last-Modified`, which reveal the hour played to friends and roughly the day for gallery copies (Rule 1) | Write the files friends and the gallery read at or after `release_at` (sweeper), or Salar accepts the risk | backend-engineer, privacy-engineer | before photos on |
+| S4 | Typical busyness used a denylist for court access, so unknown-access courts counted | Done in PR 29: allowlist public, permit, pay and play, with a test | backend-engineer | done |
+| S5 | Gallery files are only removed by the `storage_sweep` worker, which does not exist yet; `delete-account` lists 1000 files with no paging | Ship `photo-sweeper` with photos; page the list | backend-engineer (task 7) | before photos on |
+| S6 | Polling `courts_live` and exact typical counts can narrow a friend's hour | Round counts or show reports as a range | backend-engineer, privacy-engineer | before beta |
+| S7 | A quarantined reporter can see their report did not count | Return `live` as it was before the insert | backend-engineer | before beta |
+| S8 | Any signed-in account can take a gallery photo down with one privacy report | Consider requiring `social_eligible` to report | trust-safety-moderator | before launch |
+| S9 | `gallery_entry_visible` does not hide suspended owners | Add the check | backend-engineer | before photos on |
+| S10 | Signed-out `court_busyness` calls are not rate limited | Edge or IP throttling | backend-engineer | before launch |
+| S11 | Signed URLs must last 1 hour or less | Test it when the app code lands (task 9) | mobile-engineer | task 9 |
