@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** The one filled button style, for a screen's main action. Modest radius, sentence case. */
@@ -13,7 +13,7 @@ export function PrimaryButton({ label, onPress, testID }: { label: string; onPre
       testID={testID}
       accessibilityRole="button"
       style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
-      <ThemedText type="smallBold" style={{ color: theme.background, fontSize: 16 }}>
+      <ThemedText type="smallBold" style={{ color: theme.onAccent, fontSize: 16 }}>
         {label}
       </ThemedText>
     </Pressable>
@@ -32,6 +32,12 @@ export function TextButton({ label, onPress, testID }: { label: string; onPress:
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 48, borderRadius: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.four },
+  button: {
+    minHeight: 50,
+    borderRadius: Radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.four,
+  },
   text: { minHeight: 44, justifyContent: 'center' },
 });

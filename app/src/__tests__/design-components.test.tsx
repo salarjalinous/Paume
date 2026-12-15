@@ -1,9 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { BusyHistogram, MIN_HOURS_WITH_DATA } from '@/components/busyness/busy-histogram';
 import { BusyTicks, freeCourtsLine } from '@/components/busyness/busy-ticks';
 import { CourtGlyph } from '@/components/court/court-glyph';
+import {
+  BallDrawing,
+  CourtPair,
+  CourtWithPlayer,
+  NetDrawing,
+  SurfacesToPlay,
+} from '@/components/illustrations/drawings';
+import { EmptyState } from '@/components/ui/empty-state';
 import { MIN_SCORE_PLAYERS, ScoreFigure } from '@/components/court/score-figure';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { ChoiceRow } from '@/components/ui/choice-row';
@@ -26,21 +35,77 @@ describe('formatRecency', () => {
   });
 });
 
+const hidden = { includeHiddenElements: true };
+
 describe('CourtGlyph', () => {
-  it('draws in the surface line color', async () => {
+  it('draws every line in the surface line color', async () => {
     await render(<CourtGlyph surface="hard" testID="glyph" />);
-    expect(screen.getByTestId('glyph', { includeHiddenElements: true })).toHaveStyle({
-      borderColor: SurfaceLineColors.light.hard,
-      borderStyle: 'solid',
-    });
+    for (const id of ['net', 'center-service', 'service-far', 'singles-left', 'baseline-near']) {
+      expect(screen.getByTestId(`glyph-${id}`, hidden)).toHaveStyle({ backgroundColor: SurfaceLineColors.light.hard });
+    }
   });
 
-  it('is dashed for a surface not played yet, and sized for a hero drawing', async () => {
-    await render(<CourtGlyph surface="carpet" faint width={350} orientation="landscape" testID="glyph" />);
-    expect(screen.getByTestId('glyph', { includeHiddenElements: true })).toHaveStyle({
-      borderStyle: 'dashed',
-      width: 350,
-    });
+  it('keeps the center service line between the service lines in a hero drawing', async () => {
+    await render(<CourtGlyph surface="clay" width={350} orientation="landscape" posts testID="glyph" />);
+    const flat = (id: string) => StyleSheet.flatten(screen.getByTestId(`glyph-${id}`, hidden).props.style);
+    const center = flat('center-service');
+    const far = flat('service-far');
+    const near = flat('service-near');
+    expect(screen.getByTestId('glyph', hidden)).toHaveStyle({ width: 350 });
+    expect(center.left).toBeCloseTo(far.left, 0);
+    expect(center.left + center.width).toBeCloseTo(near.left + near.width, 0);
+    // Net in the middle, out past the doubles sidelines to the posts.
+    const net = flat('net');
+    expect(net.left + net.width / 2).toBeCloseTo(350 / 2, 0);
+    expect(net.top).toBeLessThan(flat('doubles-left').top);
+    // Posts are small dots at the ends of the net, a few strokes wide.
+    const post = flat('post-start');
+    expect(post.width).toBeLessThan(10);
+    expect(post.top + post.height / 2).toBeCloseTo(net.top + net.width / 2, 0);
+  });
+
+  it('is dashed and faint for a surface not played yet', async () => {
+    await render(<CourtGlyph surface="carpet" faint testID="glyph" />);
+    expect(screen.getByTestId('glyph', hidden)).toHaveStyle({ opacity: 0.5 });
+    // Dashes have no line ids; the outline breaks into many pieces.
+    expect(screen.queryByTestId('glyph-baseline-far', hidden)).toBeNull();
+  });
+});
+
+describe('EmptyState and drawings', () => {
+  it('shows the words and action, and hides the drawing from screen readers', async () => {
+    const onPress = jest.fn();
+    await render(
+      <EmptyState
+        testID="empty"
+        art={<NetDrawing testID="net" />}
+        title="See where friends play"
+        body="Only people you approve see your check-ins."
+        action={{ label: 'Sign in', onPress, testID: 'empty-action' }}
+      />,
+    );
+    expect(screen.getByRole('header', { name: 'See where friends play' })).toBeTruthy();
+    expect(screen.queryByTestId('net')).toBeNull();
+    expect(screen.getByTestId('net', hidden)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('empty-action'));
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it('draws the net at the width asked', async () => {
+    await render(<NetDrawing width={280} testID="net" />);
+    expect(screen.getByTestId('net', hidden)).toHaveStyle({ width: 280 });
+  });
+
+  it('draws the other line drawings without crashing', async () => {
+    await render(
+      <>
+        <SurfacesToPlay testID="a" />
+        <CourtPair testID="b" />
+        <CourtWithPlayer testID="c" />
+        <BallDrawing testID="d" />
+      </>,
+    );
+    for (const id of ['a', 'b', 'c', 'd']) expect(screen.getByTestId(id, hidden)).toBeTruthy();
   });
 });
 

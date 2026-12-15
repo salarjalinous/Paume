@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BallDrawing } from '@/components/illustrations/drawings';
 import { ThemedText } from '@/components/themed-text';
-import { BrandFonts, Spacing } from '@/constants/theme';
+import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { signInWithApple, type SignInResult } from '@/lib/auth/apple';
@@ -43,9 +44,20 @@ export default function SignInScreen() {
   }
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.six, paddingBottom: insets.bottom + Spacing.four }]}>
+    <View
+      style={[
+        styles.fill,
+        {
+          backgroundColor: theme.background,
+          paddingTop: insets.top + Spacing.six,
+          paddingBottom: insets.bottom + Spacing.four,
+        },
+      ]}>
       <View style={styles.top}>
-        <Text style={[styles.word, { color: theme.text }]}>Paume</Text>
+        <BallDrawing size={44} />
+        <Text style={[styles.word, { color: theme.text }]} accessibilityRole="header">
+          Paume
+        </Text>
         <ThemedText themeColor="textSecondary" style={styles.lede}>
           Sign in to keep every court you play. Your username is the only thing other people ever see.
         </ThemedText>
@@ -59,7 +71,7 @@ export default function SignInScreen() {
                 ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
                 : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
             }
-            cornerRadius={6}
+            cornerRadius={Radius.control}
             style={[styles.apple, busy && { opacity: 0.5 }]}
             onPress={busy ? () => {} : () => run(signInWithApple)}
           />
@@ -72,8 +84,7 @@ export default function SignInScreen() {
           style={({ pressed }) => [
             styles.google,
             { backgroundColor: theme.backgroundElement, opacity: busy ? 0.5 : pressed ? 0.8 : 1 },
-          ]}
-        >
+          ]}>
           <Text style={[styles.googleText, { color: theme.text }]}>Continue with Google</Text>
         </Pressable>
         {error ? <ThemedText style={{ color: theme.accent }}>{error}</ThemedText> : null}
@@ -88,13 +99,13 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, paddingHorizontal: Spacing.four, justifyContent: 'space-between' },
+  fill: { flex: 1, paddingHorizontal: Spacing.gutter, justifyContent: 'space-between' },
   top: { gap: Spacing.three },
-  word: { fontFamily: BrandFonts.displayItalic, fontSize: 64, lineHeight: 72 },
+  word: { fontFamily: BrandFonts.display, fontSize: 56, lineHeight: 64, marginTop: Spacing.two },
   lede: { fontSize: 17, lineHeight: 25, maxWidth: 320 },
   bottom: { gap: Spacing.three, alignItems: 'stretch' },
   apple: { height: 50, width: '100%' },
-  google: { height: 50, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  googleText: { fontSize: 19, fontWeight: '500' },
+  google: { height: 50, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
+  googleText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 17 },
   later: { alignSelf: 'center' },
 });

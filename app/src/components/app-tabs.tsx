@@ -1,8 +1,8 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { onSocialFlagChange, readSocialTabVisible } from '@/lib/flags/social';
 
 /**
@@ -19,9 +19,12 @@ export default function AppTabs() {
   useEffect(() => onSocialFlagChange(setSocialVisible), []);
 
   return (
+    // No pill behind the selected tab (Android's indicator, the web preview's highlight):
+    // the accent label marks it, as on iOS.
     <NativeTabs
       backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
+      disableIndicator
+      indicatorColor={colors.background}
       tintColor={colors.accent}
       labelStyle={{ selected: { color: colors.accent } }}>
       <NativeTabs.Trigger name="index">

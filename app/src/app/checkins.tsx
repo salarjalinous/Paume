@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
-import { Spacing, SurfaceColors } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { checkinSubtitle } from '@/lib/checkin/describe';
 import { useMyRecord } from '@/lib/checkin/mine';
 import { setCheckinHidden } from '@/lib/social/api';
@@ -37,7 +37,7 @@ export default function CheckinsScreen() {
               <View key={c.id} style={styles.item}>
                 <LinkRow
                   href={c.courtId ? courtHref(c.courtId) : undefined}
-                  marker={SurfaceColors[markerSurface(c.surfaces)]}
+                  surface={markerSurface(c.surfaces)}
                   title={c.courtName}
                   subtitle={checkinSubtitle({ ...c, hidden: isHidden })}
                 />

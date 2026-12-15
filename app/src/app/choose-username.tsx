@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { BrandFonts, Spacing } from '@/constants/theme';
+import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { saveUsername, usernameAvailable } from '@/lib/auth/profile';
 import { useSession } from '@/lib/auth/session';
@@ -56,7 +56,10 @@ export default function ChooseUsernameScreen() {
         style={[styles.input, { color: theme.text, borderColor: theme.drawing }]}
         onSubmitEditing={save}
       />
-      <ThemedText type="small" themeColor={problem || error ? undefined : 'textSecondary'} style={problem || error ? { color: theme.accent } : undefined}>
+      <ThemedText
+        type="small"
+        themeColor={problem || error ? undefined : 'textSecondary'}
+        style={problem || error ? { color: theme.accent } : undefined}>
         {error ?? problem ?? 'Letters, numbers, and underscores. Shown on your check-ins.'}
       </ThemedText>
       {clean && !problem ? (
@@ -68,17 +71,29 @@ export default function ChooseUsernameScreen() {
         onPress={save}
         disabled={busy || !!usernameProblem(name)}
         accessibilityRole="button"
-        style={[styles.button, { backgroundColor: theme.text, opacity: busy || usernameProblem(name) ? 0.35 : 1 }]}>
-        <Text style={[styles.buttonText, { color: theme.background }]}>{busy ? 'Saving' : 'Continue'}</Text>
+        style={[styles.button, { backgroundColor: theme.accent, opacity: busy || usernameProblem(name) ? 0.35 : 1 }]}>
+        <Text style={[styles.buttonText, { color: theme.onAccent }]}>{busy ? 'Saving' : 'Continue'}</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, paddingHorizontal: Spacing.four, gap: Spacing.three },
-  input: { fontFamily: BrandFonts.display, fontSize: 28, lineHeight: 36, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.two },
-  preview: { fontFamily: BrandFonts.displayItalic, fontSize: 17 },
-  button: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, borderRadius: 6, marginTop: Spacing.two },
+  fill: { flex: 1, paddingHorizontal: Spacing.gutter, gap: Spacing.three },
+  input: {
+    fontFamily: BrandFonts.display,
+    fontSize: 28,
+    lineHeight: 36,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.two,
+  },
+  preview: { fontFamily: BrandFonts.displayRegular, fontSize: 17 },
+  button: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two + 4,
+    borderRadius: Radius.control,
+    marginTop: Spacing.two,
+  },
   buttonText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 15 },
 });

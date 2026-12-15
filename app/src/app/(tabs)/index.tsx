@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { TextButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
-import { BottomTabInset, BrandFonts, Radius, Spacing, SurfaceColors } from '@/constants/theme';
+import { BottomTabInset, BrandFonts, Radius, Spacing, TopTabInset } from '@/constants/theme';
 import { useMapCenter } from '@/hooks/use-map-center';
 import { useNearbyCourts } from '@/hooks/use-nearby-courts';
 import { useTheme } from '@/hooks/use-theme';
@@ -57,7 +57,8 @@ export default function MapScreen() {
   }
 
   const notes = [
-    source === 'sample' ? 'Sample courts' : null,
+    // Builds without a backend show a few example courts; say so plainly.
+    source === 'sample' ? 'Example courts in this preview build, not the live catalog' : null,
     scope === 'city' && origin === 'device' ? 'No courts mapped near you yet. Showing New York' : null,
     error ? `Could not load courts: ${error}` : null,
     mode === 'map' && !hasMapboxToken ? 'The map needs the development build. Showing the list' : null,
@@ -103,7 +104,7 @@ export default function MapScreen() {
           renderItem={({ item }) => (
             <LinkRow
               onPress={() => open(item.id)}
-              marker={SurfaceColors[markerSurface(item.surfaces)]}
+              surface={markerSurface(item.surfaces)}
               title={item.name}
               subtitle={courtSubtitle(item, distanceFor(item.distanceM))}
               testID={`explore-court-${item.id}`}
@@ -113,7 +114,7 @@ export default function MapScreen() {
       )}
 
       <View
-        style={[styles.top, { paddingTop: insets.top + Spacing.two, backgroundColor: theme.background }]}
+        style={[styles.top, { paddingTop: insets.top + TopTabInset + Spacing.two, backgroundColor: theme.background }]}
         onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
         <View style={styles.searchRow}>
           <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
@@ -218,15 +219,15 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: Spacing.four },
+  list: { paddingHorizontal: Spacing.gutter },
   top: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: Spacing.four - 4,
-    paddingBottom: Spacing.two,
-    gap: Spacing.two,
+    paddingHorizontal: Spacing.gutter,
+    paddingBottom: Spacing.three,
+    gap: Spacing.three,
   },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   search: {

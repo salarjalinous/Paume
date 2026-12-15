@@ -465,7 +465,7 @@ it('Profile shows the username, lusi hic since, counts from verified check-ins, 
   await open('/profile');
   expect(screen.getByTestId('profile-header')).toHaveTextContent(/salar/);
   expect(screen.getByTestId('profile-header')).toHaveTextContent(/lusi hic since December 2026/);
-  expect(screen.getByTestId('profile-stats')).toHaveTextContent(/3 check-ins · 95 points/);
+  expect(screen.getByTestId('profile-stats')).toHaveTextContent(/3 check-ins, 95 points/);
 });
 
 it('Profile Stadium counts courts, boroughs, and surfaces from verified check-ins', async () => {

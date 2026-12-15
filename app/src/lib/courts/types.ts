@@ -93,13 +93,16 @@ export const ACCESS_LABELS: Record<CourtAccess, string> = {
 
 /** One line under a court name: surfaces, count, lights. */
 export function courtSummary(c: Pick<Court, 'surfaces' | 'courtCount' | 'lit' | 'indoor'>): string {
-  const surfaces = c.surfaces.filter((s) => s !== 'unknown').map((s) => SURFACE_LABELS[s]);
+  // Reads as one phrase: "Green clay and hard, 26 courts, lights".
+  const surfaces = c.surfaces
+    .filter((s) => s !== 'unknown')
+    .map((s, i) => (i === 0 ? SURFACE_LABELS[s] : SURFACE_LABELS[s].toLowerCase()));
   return [
     surfaces.length ? surfaces.join(' and ') : null,
     c.courtCount ? `${c.courtCount} ${c.courtCount === 1 ? 'court' : 'courts'}` : null,
-    c.indoor ? 'Indoor' : null,
-    c.lit ? 'Lights' : null,
+    c.indoor ? 'indoor' : null,
+    c.lit ? 'lights' : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }

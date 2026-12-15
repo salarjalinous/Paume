@@ -55,7 +55,7 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, size = 'large', n
   ]
     .filter(Boolean)
     .join(', ');
-  const rank = yourRank ? ` · you rank it #${yourRank}` : '';
+  const rank = yourRank ? `. You rank it #${yourRank}` : '';
 
   return (
     <View

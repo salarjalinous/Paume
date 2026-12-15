@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** A tab's scrolling page: flat paper ground, left-aligned title, generous spacing. */
@@ -35,7 +35,7 @@ export function Screen({
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: underHeader ? Spacing.three : insets.top + Spacing.five,
+          paddingTop: underHeader ? Spacing.three : insets.top + TopTabInset + Spacing.five,
           paddingBottom: insets.bottom + BottomTabInset + Spacing.five,
         },
       ]}>
@@ -59,8 +59,8 @@ export function Screen({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: Spacing.four, alignItems: 'center' },
+  content: { paddingHorizontal: Spacing.gutter, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MaxContentWidth },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  title: { flex: 1, fontSize: 32, lineHeight: 38 },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
+  title: { flex: 1 },
 });

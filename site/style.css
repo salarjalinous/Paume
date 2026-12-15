@@ -6,6 +6,8 @@
   --ink-soft: #4d544f;
   --clay: #a4471f;
   --rule: #d9d3c5;
+  --line: #a4471f;
+  --ball: #d9e14b;
   --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -113,7 +115,6 @@ strong {
 
 .draft {
   margin: 1.5rem 0 0;
-  font-style: italic;
   color: var(--clay);
 }
 
@@ -124,8 +125,21 @@ strong {
 
 .oath {
   font-family: var(--serif);
-  font-style: italic;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
+}
+
+/* The one drawing on the site: a court from above, to scale. */
+.court {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  height: auto;
+  margin: 2.5rem 0 0;
+  color: var(--line);
+}
+
+.court .ball {
+  fill: var(--ball);
 }
 
 table {
@@ -156,6 +170,18 @@ th {
 
 .site-footer p {
   margin-bottom: 0.5rem;
+}
+
+/* Night session, the app's dark look: court green, chalk text, ball yellow for links. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f1a15;
+    --ink: #eef0e8;
+    --ink-soft: #a6b1a5;
+    --clay: #d9e14b;
+    --rule: #24372d;
+    --line: #8db27a;
+  }
 }
 
 @media (max-width: 30rem) {

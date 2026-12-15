@@ -1,18 +1,20 @@
 import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CourtGlyph } from '@/components/court/court-glyph';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { Spacing } from '@/constants/theme';
+import type { CourtSurface } from '@/lib/courts/types';
 
 /**
- * One tappable row: a small surface marker (a line-drawn court square in the surface
- * color), the name, one quiet line, chevron.
+ * One tappable row: a small court drawn from above in the surface color, the name, one
+ * quiet line, chevron. Rows without a court keep the same text edge.
  */
 export function LinkRow({
   href,
   onPress,
-  marker,
+  surface,
   title,
   subtitle,
   testID,
@@ -20,17 +22,17 @@ export function LinkRow({
   /** Either a route to open, or an action. */
   href?: Href;
   onPress?: () => void;
-  /** Surface color for the marker, or null for no marker. */
-  marker?: string | null;
+  /** Surface of the court drawn at the start of the row, or null for no drawing. */
+  surface?: CourtSurface | null;
   title: string;
   subtitle?: string | null;
   testID?: string;
 }) {
   const row = (
     <Pressable style={styles.row} testID={testID} accessibilityRole={href ? 'link' : 'button'} onPress={onPress}>
-      {marker ? (
-        <View style={[styles.marker, { borderColor: marker }]}>
-          <View style={[styles.net, { backgroundColor: marker }]} />
+      {surface ? (
+        <View style={styles.marker}>
+          <CourtGlyph surface={surface} size="list" />
         </View>
       ) : null}
       <View style={styles.text}>
@@ -56,9 +58,7 @@ export function LinkRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48 },
-  // A court seen from above: outline plus the net line across the middle.
-  marker: { width: 22, height: 36, borderWidth: 1.5, borderRadius: 1, justifyContent: 'center' },
-  net: { height: 1.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 52 },
+  marker: { width: 22, alignItems: 'center' },
   text: { flex: 1, gap: Spacing.half },
 });
