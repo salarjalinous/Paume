@@ -7,7 +7,7 @@
  * leaves the list unchanged and the court unranked.
  */
 
-export type Verdict = "better" | "worse" | "same";
+export type Verdict = 'better' | 'worse' | 'same';
 
 export type Insertion = {
   /** The list without the candidate, best first. */
@@ -27,10 +27,7 @@ export function maxQuestions(listLength: number): number {
 }
 
 /** Starts placing `candidate`. A court already in the list is taken out and placed again. */
-export function startInsertion(
-  list: readonly string[],
-  candidate: string,
-): Insertion {
+export function startInsertion(list: readonly string[], candidate: string): Insertion {
   const rest = list.filter((id) => id !== candidate);
   return {
     list: rest,
@@ -58,9 +55,9 @@ export function answer(s: Insertion, verdict: Verdict): Insertion {
   if (isDone(s)) return s;
   const mid = Math.floor((s.lo + s.hi) / 2);
   const asked = s.asked + 1;
-  if (verdict === "same") return { ...s, asked, position: mid + 1 };
-  const lo = verdict === "worse" ? mid + 1 : s.lo;
-  const hi = verdict === "better" ? mid : s.hi;
+  if (verdict === 'same') return { ...s, asked, position: mid + 1 };
+  const lo = verdict === 'worse' ? mid + 1 : s.lo;
+  const hi = verdict === 'better' ? mid : s.hi;
   return { ...s, asked, lo, hi, position: lo >= hi ? lo : null };
 }
 
@@ -71,11 +68,7 @@ export function skip(s: Insertion): Insertion {
 /** The list after placing, best first. Unchanged (without the candidate) when skipped or unfinished. */
 export function resultList(s: Insertion): string[] {
   if (s.position === null) return [...s.list];
-  return [
-    ...s.list.slice(0, s.position),
-    s.candidate,
-    ...s.list.slice(s.position),
-  ];
+  return [...s.list.slice(0, s.position), s.candidate, ...s.list.slice(s.position)];
 }
 
 /** Progress for the header: "3 of about 5". */
