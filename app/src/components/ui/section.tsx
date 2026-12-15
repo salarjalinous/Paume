@@ -46,7 +46,7 @@ export function Section({
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 52 },
+  section: { marginTop: 48 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   seeAll: { paddingVertical: Spacing.one, paddingLeft: Spacing.three },
   body: { marginTop: Spacing.three },

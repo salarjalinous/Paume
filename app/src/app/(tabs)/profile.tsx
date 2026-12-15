@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
+import { SurfacesToPlay } from '@/components/illustrations/drawings';
 import { ThemedText } from '@/components/themed-text';
-import { TextButton } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
-import { BrandFonts, Radius, Spacing, SurfaceColors } from '@/constants/theme';
+import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '@/lib/auth/profile';
@@ -77,7 +78,7 @@ export default function ProfileScreen() {
       }>
       {profile ? (
         <View testID="profile-header">
-          <ThemedText type="title" accessibilityRole="header" style={styles.name}>
+          <ThemedText type="title" accessibilityRole="header">
             {profile.username ? `${profile.username}'s Stadium` : 'Choose a username'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -86,15 +87,21 @@ export default function ProfileScreen() {
         </View>
       ) : (
         <View testID="profile-signed-out">
-          <ThemedText type="title" accessibilityRole="header" style={styles.name}>
-            Your record
+          <ThemedText type="title" accessibilityRole="header">
+            Stadium
           </ThemedText>
-          <ThemedText type="default">Sign in to keep every court you play, your streak, and your points.</ThemedText>
-          <TextButton
-            label="Sign in"
-            testID="profile-sign-in"
-            onPress={() => router.push({ pathname: '/sign-in', params: { next: 'profile' } })}
-          />
+          <View style={styles.emptyTop}>
+            <EmptyState
+              art={<SurfacesToPlay />}
+              title="Every court you play"
+              body="Sign in and each check-in fills this page: the courts, boroughs and surfaces you have played, and your weekly streak."
+              action={{
+                label: 'Sign in',
+                testID: 'profile-sign-in',
+                onPress: () => router.push({ pathname: '/sign-in', params: { next: 'profile' } }),
+              }}
+            />
+          </View>
         </View>
       )}
 
@@ -107,7 +114,7 @@ export default function ProfileScreen() {
       ) : null}
       {signedIn ? (
         <ThemedText type="caption" themeColor="textSecondary" style={styles.stats} testID="profile-stats">
-          {weeks}-week streak · {verified.length} {verified.length === 1 ? 'check-in' : 'check-ins'} ·{' '}
+          {weeks}-week streak, {verified.length} {verified.length === 1 ? 'check-in' : 'check-ins'},{' '}
           {points.toLocaleString('en-US')} points
         </ThemedText>
       ) : null}
@@ -117,9 +124,13 @@ export default function ProfileScreen() {
         </ThemedText>
       ) : null}
       {record.mode === 'mine' && !checkins.length && !record.error ? (
-        <ThemedText type="default" style={styles.stats} testID="profile-empty">
-          No check-ins yet. Your first one starts your Stadium, your streak, and your list of courts.
-        </ThemedText>
+        <View style={styles.emptyTop}>
+          <EmptyState
+            testID="profile-empty"
+            art={<SurfacesToPlay />}
+            body="No check-ins yet. Your first one starts your Stadium, your streak, and your list of courts."
+          />
+        </View>
       ) : null}
 
       {stadium.courts ? (
@@ -130,10 +141,12 @@ export default function ProfileScreen() {
               return (
                 <View
                   key={fam}
-                  style={[styles.tile, { backgroundColor: theme.backgroundElement }]}
+                  style={styles.tile}
                   accessible
                   accessibilityLabel={`${FAMILY_LABELS[fam]}: ${n ? `${n} ${n === 1 ? 'court' : 'courts'}` : 'not yet'}`}>
-                  <CourtGlyph surface={TILE_SURFACE[fam]} size="row" faint={n === 0} />
+                  <View style={styles.tileArt}>
+                    <CourtGlyph surface={TILE_SURFACE[fam]} size="row" faint={n === 0} />
+                  </View>
                   <ThemedText type="smallBold">{FAMILY_LABELS[fam]}</ThemedText>
                   <ThemedText type="caption" themeColor="textSecondary">
                     {n ? `${n} ${n === 1 ? 'court' : 'courts'}` : 'Not yet'}
@@ -178,7 +191,7 @@ export default function ProfileScreen() {
               <LinkRow
                 key={f.courtId}
                 href={courtHref(f.courtId)}
-                marker={SurfaceColors[markerSurface(f.surfaces)]}
+                surface={markerSurface(f.surfaces)}
                 title={f.courtName}
                 subtitle={`${f.times} ${f.times === 1 ? 'time' : 'times'}`}
               />
@@ -207,8 +220,10 @@ const styles = StyleSheet.create({
   figures: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.four },
   figure: { flex: 1 },
   figureN: { fontFamily: BrandFonts.display, fontSize: 36, lineHeight: 40 },
-  tiles: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 10, borderRadius: Radius.control },
+  tiles: { flexDirection: 'row', gap: Spacing.three },
+  tile: { flex: 1, alignItems: 'flex-start', gap: Spacing.one },
+  tileArt: { marginBottom: Spacing.two },
+  emptyTop: { marginTop: Spacing.five },
   rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,7 +232,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rankNum: { width: 18, fontFamily: BrandFonts.display, fontSize: 18 },
-  name: { fontSize: 32, lineHeight: 38 },
   stats: { marginTop: Spacing.two },
   rows: { gap: Spacing.three },
 });

@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BusyHistogram } from '@/components/busyness/busy-histogram';
@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { COURT_M } from '@/lib/courts/geometry';
 import { useCourtSummary } from '@/hooks/use-court-summary';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,6 +36,7 @@ export default function CourtScreen() {
   const { court, loading, failed } = useCourt(id);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const summary = useCourtSummary(court?.id ?? null, loadCourtSummary);
 
   useEffect(() => {
@@ -71,17 +73,38 @@ export default function CourtScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
         contentInsetAdjustmentBehavior="automatic">
         <View style={styles.inner}>
-          <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
-            <CourtGlyph surface={markerSurface(court.surfaces)} width={260} orientation="landscape" />
-            <View style={[styles.ball, { backgroundColor: BallYellow }]} />
+          <View style={styles.hero}>
+            <CourtGlyph
+              surface={markerSurface(court.surfaces)}
+              width={Math.min(windowWidth - Spacing.gutter * 2, 420)}
+              orientation="landscape"
+              posts>
+              {(layout) => {
+                // A serve just landed in the deuce box, a ball's width inside the service line.
+                const p = layout.point(
+                  COURT_M.doublesWidth / 2 + 1.6,
+                  COURT_M.length / 2 + COURT_M.serviceFromNet - 0.5,
+                );
+                const d = Math.max(7, layout.scale * 0.8);
+                return (
+                  <View
+                    style={[
+                      styles.ball,
+                      { width: d, height: d, borderRadius: d / 2, left: p.x - d / 2, top: p.y - d / 2 },
+                      { backgroundColor: BallYellow },
+                    ]}
+                  />
+                );
+              }}
+            </CourtGlyph>
           </View>
 
           <View style={styles.header}>
-            <ThemedText type="courtName" accessibilityRole="header" style={styles.name}>
+            <ThemedText type="title" accessibilityRole="header">
               {court.name}
             </ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary" style={styles.facts}>
-              {[facts || null, court.borough].filter(Boolean).join(' · ')}
+            <ThemedText type="small" themeColor="textSecondary">
+              {[facts || null, court.borough].filter(Boolean).join(', ')}
             </ThemedText>
           </View>
 
@@ -104,8 +127,8 @@ export default function CourtScreen() {
           </View>
 
           {summary.live || summary.typical ? (
-            <View style={[styles.block, styles.ruled, { borderTopColor: theme.rule }]} testID="court-busy">
-              <ThemedText type="smallBold" accessibilityRole="header" style={styles.h2}>
+            <View style={styles.section} testID="court-busy">
+              <ThemedText type="heading" accessibilityRole="header">
                 Busy now
               </ThemedText>
               {summary.live ? <BusyTicks {...summary.live} /> : null}
@@ -119,8 +142,8 @@ export default function CourtScreen() {
             </View>
           ) : null}
 
-          <View style={[styles.block, styles.ruled, { borderTopColor: theme.rule }]} testID="court-ratings">
-            <ThemedText type="smallBold" accessibilityRole="header" style={styles.h2}>
+          <View style={styles.section} testID="court-ratings">
+            <ThemedText type="heading" accessibilityRole="header">
               What players say
             </ThemedText>
             {meters.length || summary.wait ? (
@@ -161,7 +184,11 @@ export default function CourtScreen() {
       <View
         style={[
           styles.bar,
-          { paddingBottom: insets.bottom + Spacing.three, backgroundColor: theme.background, shadowColor: '#000' },
+          {
+            paddingBottom: insets.bottom + Spacing.three,
+            backgroundColor: theme.background,
+            borderTopColor: theme.rule,
+          },
         ]}>
         {!closed ? (
           <Pressable
@@ -190,17 +217,14 @@ export default function CourtScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: Spacing.four - 4, paddingTop: Spacing.two, alignItems: 'center' },
+  content: { paddingHorizontal: Spacing.gutter, paddingTop: Spacing.three, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MaxContentWidth },
-  hero: { height: 150, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
-  ball: { position: 'absolute', width: 10, height: 10, borderRadius: 5, right: '27%', top: '30%' },
-  header: { gap: Spacing.two, marginTop: Spacing.four - 6 },
-  name: { fontSize: 31, lineHeight: 34 },
-  facts: { fontSize: 14, lineHeight: 20 },
+  hero: { alignItems: 'center', paddingVertical: Spacing.three },
+  ball: { position: 'absolute' },
+  header: { gap: Spacing.one, marginTop: Spacing.four },
   status: { marginTop: Spacing.three, fontSize: 15 },
-  block: { marginTop: Spacing.four - 4, gap: Spacing.two },
-  ruled: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three },
-  h2: { fontSize: 16 },
+  block: { marginTop: Spacing.four, gap: Spacing.two },
+  section: { marginTop: Spacing.five, gap: Spacing.two },
   credit: { marginTop: Spacing.five },
   bar: {
     position: 'absolute',
@@ -209,12 +233,10 @@ const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
     gap: 12,
-    paddingHorizontal: Spacing.four - 4,
-    paddingTop: Spacing.three - 2,
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 8,
+    paddingHorizontal: Spacing.gutter,
+    paddingTop: Spacing.three,
+    // Content scrolls under the bar; one chalk line marks its edge, no shadow.
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   primary: { flex: 1, minHeight: 52, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
   secondary: {

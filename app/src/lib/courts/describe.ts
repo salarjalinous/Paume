@@ -18,7 +18,7 @@ export function courtStatusLine(c: Pick<Court, 'status' | 'inSeason' | 'access' 
 }
 
 export function courtSubtitle(c: Court, distance: string | null): string {
-  return [courtSummary(c) || null, distance].filter(Boolean).join(' · ');
+  return [courtSummary(c) || null, distance].filter(Boolean).join(', ');
 }
 
 /** Map and list credit for the whole catalog. */

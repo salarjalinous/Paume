@@ -101,7 +101,7 @@ export default function RankScreen() {
       testID="rank-screen">
       <View style={styles.topRow}>
         <ThemedText type="caption" themeColor="textSecondary" style={styles.flex} numberOfLines={1}>
-          {done ? 'Placed' : `Placing ${nameOf(courtId)} · ${asked + 1} of about ${Math.max(about, 1)}`}
+          {done ? '' : `Question ${asked + 1} of about ${Math.max(about, 1)}`}
         </ThemedText>
         <Pressable
           onPress={() => router.back()}
@@ -148,12 +148,14 @@ export default function RankScreen() {
         </ThemedText>
       )}
 
-      <View style={[styles.list, { borderTopColor: theme.rule }]} testID="rank-list">
-        <ThemedText type="smallBold">{done ? 'Your list' : 'Your list so far'}</ThemedText>
+      <View style={styles.list} testID="rank-list">
+        <ThemedText type="heading" accessibilityRole="header">
+          {done ? 'Your list' : 'Your list so far'}
+        </ThemedText>
         {list.slice(0, 8).map((id, i) => (
           <View key={id} style={styles.listRow}>
             <ThemedText style={[styles.num, { color: theme.textSecondary }]}>{i + 1}</ThemedText>
-            <ThemedText type="small" style={[styles.flex, id === courtId && { fontFamily: BrandFonts.uiSemiBold }]}>
+            <ThemedText type="courtNameSmall" style={[styles.flex, id === courtId && { color: theme.accent }]}>
               {nameOf(id)}
             </ThemedText>
           </View>
@@ -204,7 +206,7 @@ function CourtCard({
         </ThemedText>
         {court ? (
           <ThemedText type="caption" themeColor="textSecondary">
-            {[court.borough, courtSummary(court)].filter(Boolean).join(' · ')}
+            {[court.borough, courtSummary(court)].filter(Boolean).join(', ')}
           </ThemedText>
         ) : null}
       </View>
@@ -225,19 +227,19 @@ function TextAction({ label, onPress, testID }: { label: string; onPress: () => 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two, padding: Spacing.four },
-  content: { paddingHorizontal: Spacing.four - 4, gap: Spacing.three },
+  content: { paddingHorizontal: Spacing.gutter, gap: Spacing.three },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   close: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   steps: { flexDirection: 'row', gap: 4 },
   step: { flex: 1, height: 3 },
-  question: { fontSize: 28, lineHeight: 32 },
+  question: { marginTop: Spacing.two },
   card: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center', padding: 18, borderRadius: Radius.control },
   cardName: { fontSize: 21, lineHeight: 25 },
   row: { flexDirection: 'row', gap: Spacing.two },
   textAction: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  list: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.three - 2, gap: Spacing.one },
+  list: { marginTop: Spacing.four, gap: Spacing.one },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36 },
-  num: { width: 18, fontFamily: BrandFonts.display, fontSize: 17 },
+  num: { width: 22, fontFamily: BrandFonts.display, fontSize: 19 },
   primary: { minHeight: 52, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 16 },
 });

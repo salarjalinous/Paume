@@ -125,7 +125,11 @@ export const Spacing = {
   four: 24,
   five: 32,
   six: 64,
+  /** Left and right margin of every screen, so titles, rows and buttons share one edge. */
+  gutter: 20,
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** The web preview draws its tab bar over the top of the page; native tabs sit at the bottom. */
+export const TopTabInset = Platform.OS === 'web' ? 64 : 0;
 export const MaxContentWidth = 800;
