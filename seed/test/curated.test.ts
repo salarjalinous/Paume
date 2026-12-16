@@ -77,6 +77,23 @@ test('NYC Parks winter bubbles are their own seasonal rows (D1)', () => {
   }
 });
 
+test('NYC Parks bubbles and concessions name their Parks site, so they link into one venue', () => {
+  const sites: Record<string, string> = {
+    'alley-pond-tennis-center': 'Alley Athletic Playground',
+    'cunningham-tennis-center': 'Cunningham Park',
+    'mccarren-tennis-center': 'McCarren Park',
+    'prospect-park-tennis-center': 'Parade Ground',
+    'cary-leeds-center': 'Crotona Park',
+    'stadium-tennis-center': 'Mill Pond Park',
+    'sutton-east-tennis': 'Queensboro Oval',
+    'sportime-randalls-island': "Randall's Island Park",
+    'matchpoint-bensonhurst': 'Bensonhurst Park',
+  };
+  for (const [id, site] of Object.entries(sites)) assert.equal(venues.find((x) => x.id === id)?.parks_site, site, id);
+  // Venues that are not on Parks land name none.
+  for (const x of venues) if (!(x.id in sites)) assert.ok(x.parks_site == null, `${x.id} names a Parks site`);
+});
+
 // Validation catches bad rows ------------------------------------------------------
 
 test('validation rejects bad rows', () => {
@@ -108,6 +125,9 @@ test('validation rejects bad rows', () => {
   has({ status: 'removed' as never }, /status/);
   has({ prices: [{ kind: 'court_time', label: 'x', amount_cents: 100, max_cents: null, unit: 'hour', note: null, source_url: 'http://x.org', checked_on: '2026-12-15' }] }, /price 0: source_url/);
   has({ prices: undefined as never }, /prices must be an array/);
+  has({ parks_site: '' }, /parks_site/);
+  has({ parks_site: 'x'.repeat(121) }, /parks_site/);
+  assert.deepEqual(venueErrors(v({ parks_site: 'McCarren Park' })), []);
   assert.deepEqual(venueErrors(v({ access: 'unknown', confirmed: false })), []);
   assert.deepEqual(fileErrors({ about: '', venues: [base, base] }), ['test-club: duplicate id']);
   assert.equal(isGoogleUrl('https://goodtennis.example.org'), false);
@@ -144,6 +164,12 @@ test('access details and prices travel with the venue, and a closed venue loads 
   assert.equal(courts[0].accessNote, 'Members only.');
   assert.deepEqual(courts[0].prices, [price]);
   assert.equal(courts[0].status, 'closed');
+});
+
+test('the Parks site travels in the source record for link_venues', () => {
+  const { courts } = mapCurated([v({ parks_site: 'Queensboro Oval' }), v({ id: 'plain' })]);
+  assert.equal((courts[0].sourceRecord as { parks_site: string | null }).parks_site, 'Queensboro Oval');
+  assert.equal((courts[1].sourceRecord as { parks_site: string | null }).parks_site, null);
 });
 
 test('unconfirmed venues and uncommitted CI pins load needs_review; venues without coordinates are skipped', () => {

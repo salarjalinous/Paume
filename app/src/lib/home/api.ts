@@ -6,6 +6,8 @@ import { withDistanceFrom } from '@/lib/courts/viewport';
 import { rowToActivity, type ActivityRow } from '@/lib/social/api';
 import type { ActivityItem } from '@/lib/social/activity';
 import { getSupabase } from '@/lib/supabase';
+import { loadVenues } from '@/lib/venues/api';
+import { EMPTY_VENUES, type VenueIndex } from '@/lib/venues/venues';
 
 import type { AreaWeather } from './briefs';
 import type { CourtBusyness } from './courts';
@@ -22,6 +24,8 @@ export type HomeCourts = {
   /** near: around the player (or the default center). city: nothing there, so New York. */
   scope: 'near' | 'city';
   radiusM: number;
+  /** Venues of the listed courts, so twin rows show as one entry. Empty when the lookup fails. */
+  venues: VenueIndex;
 };
 
 /**
@@ -36,7 +40,15 @@ export async function loadHomeCourts(center: LatLng): Promise<HomeCourts> {
     scope = 'city';
     result = await getNearbyCourts(NYC_CENTER, MAX_RADIUS_M);
   }
-  return { courts: withDistanceFrom(result.courts, center), source: result.source, scope, radiusM: MAX_RADIUS_M };
+  // Venues load with the list, so twin rows never flash as two entries first.
+  const venues = await loadVenues(result.courts.map((c) => c.id)).catch(() => EMPTY_VENUES);
+  return {
+    courts: withDistanceFrom(result.courts, center),
+    source: result.source,
+    scope,
+    radiusM: MAX_RADIUS_M,
+    venues,
+  };
 }
 
 /** The borough's latest weather row, or null (no row, no backend, table not there yet). */

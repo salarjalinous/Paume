@@ -37,6 +37,10 @@ export interface Candidate {
   courtId: string;
   distanceM: number;
   radiusM: number;
+  /** court_scores_points today: approved, open, in season, playable access (Rule 4). */
+  scoresPoints?: boolean;
+  /** The venue the row belongs to (courts.venue_id); null for a row that is its own venue. */
+  venueId?: string | null;
 }
 
 export interface ScoreInput {
@@ -89,12 +93,32 @@ export function behaviorScore(accountAgeH: number, checkinsLast10Min: number): n
   return clamp01(s);
 }
 
-/** The hinted court if it is in range, otherwise the nearest candidate. */
+const byDistance = (a: Candidate, b: Candidate) => a.distanceM - b.distanceM || a.courtId.localeCompare(b.courtId);
+/** Open and in season today first, then the nearest. */
+const byOpenThenDistance = (a: Candidate, b: Candidate) =>
+  Number(!!b.scoresPoints) - Number(!!a.scoresPoints) || byDistance(a, b);
+
+/**
+ * Which court row a check-in records (docs/specs/checkin.md section 2).
+ *
+ * First the place: the venue of the tapped court when it is in range, otherwise the venue
+ * of the nearest candidate. Then the row within that venue: the one open and in season
+ * today, then the nearest; the tapped row wins a tie. So at a Parks site with its winter
+ * bubble (one venue, two rows a few meters apart) the check-in lands on the bubble in
+ * January and on the outdoor courts in July, whichever row was tapped. A different venue
+ * is never preferred just because it is open: a player at a closed court is still there.
+ * A row without a venue is a venue of its own. The caller reports when the result is not
+ * the tapped row, so the swap is never silent.
+ */
 export function pickCourt(candidates: Candidate[], hint: string | null): Candidate | null {
   if (candidates.length === 0) return null;
   const hinted = hint ? candidates.find((c) => c.courtId === hint) : undefined;
-  if (hinted) return hinted;
-  return [...candidates].sort((a, b) => a.distanceM - b.distanceM || a.courtId.localeCompare(b.courtId))[0];
+  const anchor = hinted ?? [...candidates].sort(byDistance)[0];
+  const siblings = anchor.venueId ? candidates.filter((c) => c.venueId === anchor.venueId) : [anchor];
+  const best = [...siblings].sort(byOpenThenDistance)[0];
+  // The tapped row stays when it is as good as the best (open, or nothing in the venue is).
+  if (hinted && !!hinted.scoresPoints === !!best.scoresPoints) return hinted;
+  return best;
 }
 
 function hardFail(input: ScoreInput): string | null {

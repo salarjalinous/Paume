@@ -8,7 +8,9 @@
 //
 // NYC Parks winter bubbles are their own rows (indoor, seasonal), separate from the
 // outdoor Parks rows at the same park: outdoor rows stay out of season in winter, the
-// bubble rows are in season (docs/decisions.md, winter catalog entry).
+// bubble rows are in season (docs/decisions.md, winter catalog entry). Since 2026-12-16 the
+// two rows are one venue for players (courts.venue_id, linked by link_venues after load);
+// `parks_site` names the Parks site a bubble belongs to.
 
 import { inNyc } from '../geo.ts';
 import { MAX_ACCESS_NOTE, priceListErrors } from '../prices.ts';
@@ -32,6 +34,12 @@ export type CuratedVenue = {
   name: string;
   address: string;
   borough: string;
+  /**
+   * The NYC Parks site this venue shares, by its Parks name ("Queensboro Oval"), when the
+   * venue is a bubble or concession over Parks courts. link_venues joins the two rows into
+   * one venue (docs/specs/courts-catalog.md section 5). Omitted or null otherwise.
+   */
+  parks_site?: string | null;
   latitude: number | null;
   longitude: number | null;
   coordinate_source: CoordinateSource | null;
@@ -87,6 +95,10 @@ export function venueErrors(v: CuratedVenue, today = new Date().toISOString().sl
   req(typeof v.name === 'string' && v.name.trim().length >= 1 && v.name.length <= 120, 'name must be 1 to 120 characters');
   req(typeof v.address === 'string' && v.address.trim().length > 5, 'address is required');
   req((BOROUGHS as readonly string[]).includes(v.borough), `borough must be one of ${BOROUGHS.join(', ')}`);
+  req(
+    v.parks_site == null || (typeof v.parks_site === 'string' && v.parks_site.trim().length >= 1 && v.parks_site.length <= 120),
+    'parks_site must be null or a NYC Parks site name of 1 to 120 characters',
+  );
   req(v.indoor === true, 'curated venues are indoor or seasonal bubbles (indoor true)');
   req(Array.isArray(v.surfaces) && v.surfaces.length > 0 && v.surfaces.every((s) => SURFACES.includes(s)), 'surfaces must be valid court_surface values');
   req(!(v.surfaces?.includes('unknown') && v.surfaces.length > 1), "'unknown' cannot sit beside a known surface");
@@ -197,6 +209,8 @@ export function mapCurated(
         coordinate_source: v.coordinate_source,
         geocode_match: v.geocode_match ?? null,
         notes: v.notes,
+        // Read by link_venues (supabase/migrations/20261224100000_venues.sql).
+        parks_site: v.parks_site ?? null,
       },
     });
   }

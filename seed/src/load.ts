@@ -8,6 +8,10 @@
  * still awaiting review also take the seed's review decision (hidden OSM sites, approved
  * curated venues).
  *
+ * Then venues: link_venues (supabase/migrations/20261224100000_venues.sql) joins rows that
+ * are the same place (a Parks site and its bubble) into one venue. It only fills rows with
+ * no venue yet, so a person's link is kept.
+ *
  * Then prices: every seeded court that carries a price list (NYC Parks permits, curated
  * venues) has its court_prices replaced by the seed's list. The seed is their only writer.
  */
@@ -78,3 +82,7 @@ for (let i = 0; i < plan.rows.length; i += BATCH) {
   if (error) throw error;
 }
 console.log(`replaced prices on ${plan.replace.length} courts (${plan.rows.length} prices)`);
+
+const { data: linked, error: linkError } = await db.rpc('link_venues');
+if (linkError) throw linkError;
+console.log(`venues: ${JSON.stringify(linked)}`);

@@ -22,6 +22,7 @@ import { busyNowLine, closerCourtsLine, homeCourtList, homeRatingLine } from '@/
 import { openCheckin } from '@/lib/navigation';
 import { streakLine } from '@/lib/streak/weekly';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
+import { collapseByVenue, EMPTY_VENUES, pickInRange, venueOf, venueSeasonLine } from '@/lib/venues/venues';
 
 /**
  * Home, the first tab (docs/decisions.md, Home replaces the Check in tab): check in, the
@@ -37,9 +38,12 @@ export default function HomeScreen() {
   const located = location.origin === 'device';
   const { data, error } = useHomeCourts(location.center, !location.loading);
   const all = useMemo(() => data?.courts ?? [], [data]);
-  const list = useMemo(() => homeCourtList(all), [all]);
-  const extras = useCourtExtras(list.courts);
-  const inRange = located ? courtsInRange(all) : [];
+  const venues = data?.venues ?? EMPTY_VENUES;
+  // One entry per venue: a Parks site and its winter bubble are one place (decision log, venues).
+  const list = useMemo(() => homeCourtList(collapseByVenue(all, venues)), [all, venues]);
+  const extras = useCourtExtras(list.courts, venues);
+  // The court a check-in here would record: at a twin venue, the row open today.
+  const here = located ? pickInRange(courtsInRange(all), venues) : null;
   // Nothing within 10 km: the player is outside New York, so the list is the city's and
   // distances, the light and the "within" counts would only say how far away it is.
   const outside = data?.scope === 'city' && located;
@@ -123,9 +127,9 @@ export default function HomeScreen() {
   return (
     <Screen title={todayTitle(now)} testID="home-screen">
       <View style={styles.checkin} testID="home-checkin">
-        <PrimaryButton label="Check in" onPress={() => openCheckin(inRange[0]?.id)} testID="home-open-checkin" />
+        <PrimaryButton label="Check in" onPress={() => openCheckin(here?.id)} testID="home-open-checkin" />
         <ThemedText type="small" themeColor="textSecondary" testID="home-checkin-hint">
-          {inRange[0] ? `You're at ${inRange[0].name}` : "Check in when you're on court. No photo needed."}
+          {here ? `You're at ${here.name}` : "Check in when you're on court. No photo needed."}
         </ThemedText>
       </View>
 
@@ -169,10 +173,13 @@ export default function HomeScreen() {
           <View style={styles.rows}>
             {list.courts.map((c) => {
               const extra = extras.get(c.id);
+              const venue = venueOf(venues, c.id);
               return (
                 <HomeCourtRow
                   key={c.id}
                   court={c}
+                  name={venue?.name}
+                  seasons={venueSeasonLine(venue)}
                   distance={located && !outside ? formatDistance(c.distanceM) : null}
                   rating={extra?.summary ? homeRatingLine(extra.summary, now) : null}
                   busy={busyNowLine(extra?.busyness, now)}

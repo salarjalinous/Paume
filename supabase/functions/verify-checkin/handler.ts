@@ -36,6 +36,7 @@ export interface CandidateRow {
   distance_m: number;
   radius_m: number;
   scores_points: boolean;
+  venue_id?: string | null;
 }
 
 export interface Deps {
@@ -179,6 +180,8 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     courtId: r.court_id,
     distanceM: r.distance_m,
     radiusM: r.radius_m,
+    scoresPoints: r.scores_points,
+    venueId: r.venue_id ?? null,
   }));
 
   const accountAgeH = behavior?.account_created_at
@@ -241,6 +244,10 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
   }
 
   const court = rows.find((r) => r.court_id === result.courtId) ?? null;
+  // No silent swap: when the recorded court is not the one the player tapped (a closed
+  // twin's open sibling, or the tapped court out of range), the app says so.
+  const hintId = signals.court_id ?? null;
+  const hintRow = hintId ? rows.find((r) => r.court_id === hintId) ?? null : null;
   return json(200, {
     checkin_id: rec.checkin_id,
     status: rec.repeat ? rec.status : result.status,
@@ -252,5 +259,8 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     new_court: rec.new_court,
     scores_points: court?.scores_points ?? false,
     repeat: rec.repeat,
+    hint_court_id: hintId,
+    hint_court_name: hintRow?.court_name ?? null,
+    hint_used: !!hintId && !!court && court.court_id === hintId && result.status !== 'rejected',
   });
 }
