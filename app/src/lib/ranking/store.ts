@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { invalidate } from '@/lib/data/refresh';
 import type { Comparison } from '@/lib/ranking/insertion';
 import { getSupabase } from '@/lib/supabase';
 
@@ -76,10 +77,13 @@ export async function loadRanking(): Promise<string[]> {
  */
 export async function clearRanking(): Promise<void> {
   await AsyncStorage.removeItem(KEY).catch(() => undefined);
+  invalidate('ranking');
 }
 
 /** Saves the list here and, when signed in, on the server with the answers that placed a court. */
 export async function saveRanking(list: readonly string[], answers: readonly Comparison[] = []): Promise<void> {
   await saveLocal(list);
   await saveRemote(list, answers);
+  // Stadium's top courts, Ranked, and the court page's "You rank it" follow the new list.
+  invalidate('ranking', 'court-summary');
 }

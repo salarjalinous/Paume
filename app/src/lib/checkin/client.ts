@@ -1,3 +1,4 @@
+import { invalidate } from '@/lib/data/refresh';
 import { getSupabase } from '@/lib/supabase';
 
 import type { AppAttestField, RegisterOutcome } from './attest';
@@ -82,5 +83,8 @@ export async function submitCheckin(
     signal,
   });
   if (!res.ok) throw new CheckinError(`Check-in failed (${res.status}).`);
-  return res.json();
+  const result: VerifyResponse = await res.json();
+  // Home, Stadium, the check-ins list and the court page's busyness all change with a check-in.
+  if (result.status !== 'rejected') invalidate('checkins', 'court-summary');
+  return result;
 }

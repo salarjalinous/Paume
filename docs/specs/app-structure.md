@@ -20,6 +20,12 @@ Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-
 - The map works signed out and without location (falls back to New York).
 - The check-in modal asks for precise location with its own primer.
 - Every court row shows a surface marker: a line-drawn court in the surface color.
+- Every stack screen sits above the tabs (root `unstable_settings.anchor = '(tabs)'`), so a deep link such as `paume://court/<id>` opens with Back leading to the tabs.
+- A court page for a court the app has not loaded fetches it by id (`courts_by_id`) and shows a spinner, then the page. A failed fetch says so and offers Try again; "not in the public catalog" is only for a court the server answered without (private, removed, unknown).
+- Data stays fresh though native tabs stay mounted (`lib/data/refresh.ts`): a check-in refreshes your record and the court summary, a rating the court summary, a rank your list and the court summary, a username the profile, and sign-in or sign-out everything. Home, Map, Stadium, Ranked, the check-ins list and the court page also reload data older than 30 seconds when they come back into view, and the whole app does on returning to the foreground. Location is read again then too (never watched; a move under 50 m keeps the old center).
+- Signed out, nothing personal shows: Stadium, Ranked's own list and the court page's "You rank it" are gated on the session, and sign-out clears this phone's profile and ranking copies.
+- Sign-in and username setup carry `next`. With `next=checkin` (and the court hint), finishing either goes straight back to the check-in; a signed-in player without a username who taps Check in is sent to username setup this way. Stadium's "Choose a username" title and Settings both open username setup.
+- "lusi hic" is glossed in plain words where a new player first meets it: under the stamp on the check-in result, and on Stadium ("Latin for “played here”").
 
 ## Stadium
 

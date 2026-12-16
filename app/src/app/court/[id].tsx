@@ -34,6 +34,7 @@ import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
+import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { openCheckin } from '@/lib/navigation';
 import { WAIT_LABELS } from '@/lib/ratings/meters';
 
@@ -44,7 +45,9 @@ import { WAIT_LABELS } from '@/lib/ratings/meters';
  */
 export default function CourtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { court, loading, failed } = useCourt(id);
+  const { court, loading, failed, retry } = useCourt(id);
+  // Back from a check-in, rating or rank above this page, or another tab: reload what players say.
+  useRefreshOnFocus(['court-summary']);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -64,7 +67,12 @@ export default function CourtScreen() {
     return (
       <Screen underHeader>
         {loading ? (
-          <ActivityIndicator testID="court-loading" accessibilityLabel="Loading court" />
+          <View style={styles.missing}>
+            <ActivityIndicator testID="court-loading" accessibilityLabel="Loading court" />
+            <ThemedText type="small" themeColor="textSecondary" style={styles.loadingText}>
+              Loading the court
+            </ThemedText>
+          </View>
         ) : (
           <View style={styles.missing}>
             {/* Just a corner of a court: it exists, the rest is not ours to show. Errors stay plain. */}
@@ -74,6 +82,7 @@ export default function CourtScreen() {
                 ? 'Could not load this court. Check your connection and try again.'
                 : 'This court is not in the public catalog.'}
             </ThemedText>
+            {failed ? <TextButton label="Try again" onPress={retry} testID="court-retry" /> : null}
           </View>
         )}
       </Screen>
@@ -247,6 +256,7 @@ export default function CourtScreen() {
 
 const styles = StyleSheet.create({
   missing: { gap: Spacing.four, marginTop: Spacing.three },
+  loadingText: { textAlign: 'center' },
   flex: { flex: 1 },
   content: { paddingHorizontal: Spacing.gutter, paddingTop: Spacing.three, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MaxContentWidth },

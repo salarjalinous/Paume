@@ -9,6 +9,7 @@ import { CourtWithPlayer } from '@/components/illustrations/drawings';
 import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { BrandFonts, Spacing } from '@/constants/theme';
+import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { track } from '@/lib/analytics';
 import { useProfile } from '@/lib/auth/profile';
@@ -18,7 +19,7 @@ import { LOCATION_PRIMER } from '@/lib/checkin/copy';
 import { FIX_MAX_AGE_MS, freshFix } from '@/lib/checkin/fix';
 import { withTimeout } from '@/lib/checkin/timeout';
 import type { CheckinSignals } from '@/lib/checkin/types';
-import { findCourt } from '@/lib/courts/cache';
+import { accountStepParams } from '@/lib/navigation';
 
 type Session = { id: string; nonce: string; openedAt: number };
 
@@ -47,14 +48,16 @@ export default function CheckinScreen() {
       : true;
   const granted = !!locPerm?.granted && precise;
   const signedIn = !!profile?.username;
-  const hinted = courtId ? findCourt(courtId) : null;
+  // Reactive, so a hint for a court the map never loaded still gets its name once fetched.
+  const { court: hinted } = useCourt(courtId);
 
-  // Check-ins belong to an account: sign in, then pick the name for the stamp.
+  // Check-ins belong to an account: sign in, then pick the name for the stamp. Both steps
+  // carry `next=checkin` and the court hint, and come back here when done.
   useEffect(() => {
-    if (profile === null) router.replace({ pathname: '/sign-in', params: { next: 'checkin' } });
-    else if (profile && !profile.username)
-      router.replace({ pathname: '/choose-username', params: { next: 'checkin' } });
-  }, [profile]);
+    const params = accountStepParams({ next: 'checkin', courtId });
+    if (profile === null) router.replace({ pathname: '/sign-in', params });
+    else if (profile && !profile.username) router.replace({ pathname: '/choose-username', params });
+  }, [profile, courtId]);
 
   const openSession = useCallback(async (signal: AbortSignal) => {
     const opened = await startCheckinSession(signal)

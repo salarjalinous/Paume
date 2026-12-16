@@ -152,7 +152,7 @@ describe('useCourts', () => {
     serve([]);
     const { result } = await renderHook(() => useCourt(P));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current).toEqual({ court: null, loading: false, failed: false });
+    expect(result.current).toMatchObject({ court: null, loading: false, failed: false });
   });
 
   it('useCourt reports a failed fetch, so the page does not claim the court is not public', async () => {
@@ -160,6 +160,41 @@ describe('useCourts', () => {
     const { result } = await renderHook(() => useCourt(A));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.failed).toBe(true);
+  });
+
+  // The jest transform runs the React Compiler (jest.config.js), as the phone build does. Before the
+  // fix, the compiler memoized the lookup on the id, so this court stayed null after courts_by_id answered.
+  it('useCourt fetches a court the map never loaded by id and re-renders with it', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    mockRpc.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { result } = await renderHook(() => useCourt(A));
+    expect(result.current).toMatchObject({ court: null, loading: true, failed: false });
+    expect(mockRpc).toHaveBeenCalledWith('courts_by_id', { p_ids: [A] });
+    await act(async () => resolve({ data: [row()], error: null }));
+    await waitFor(() => expect(result.current.court?.name).toBe('Court A'));
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('useCourt picks up a court another screen loads later', async () => {
+    serve([]);
+    const { result } = await renderHook(() => useCourt(B));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.court).toBeNull();
+    await act(async () => rememberCourts([courtFromRow(row({ id: B, name: 'Court B' }))]));
+    expect(result.current.court?.name).toBe('Court B');
+  });
+
+  it('useCourt retries after a failed fetch: loading again, then the court', async () => {
+    mockRpc.mockRejectedValueOnce(new Error('offline'));
+    const { result } = await renderHook(() => useCourt(A));
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    let resolve: (v: unknown) => void = () => {};
+    mockRpc.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    await act(async () => result.current.retry());
+    expect(result.current).toMatchObject({ court: null, loading: true, failed: false });
+    await act(async () => resolve({ data: [row()], error: null }));
+    await waitFor(() => expect(result.current.court?.name).toBe('Court A'));
+    expect(result.current.failed).toBe(false);
   });
 
   it('useCourt needs no request for a court already loaded', async () => {

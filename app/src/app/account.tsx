@@ -66,7 +66,24 @@ export default function AccountScreen() {
       style={{ flex: 1, backgroundColor: theme.background }}
       contentContainerStyle={styles.fill}
       testID="account-screen">
-      <ThemedText type="subtitle">{profile?.username ?? 'Settings'}</ThemedText>
+      {/* The header already says Settings; the page names the account only when there is a name. */}
+      {profile?.username ? (
+        <ThemedText type="subtitle" testID="account-username">
+          {profile.username}
+        </ThemedText>
+      ) : null}
+      {profile && !profile.username ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/choose-username', params: { next: 'profile' } })}
+          testID="account-choose-username"
+          style={styles.row}>
+          <ThemedText>Choose a username</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            It signs every check-in stamp and is the only thing other players see.
+          </ThemedText>
+        </Pressable>
+      ) : null}
       {profile ? (
         <Pressable
           accessibilityRole="button"

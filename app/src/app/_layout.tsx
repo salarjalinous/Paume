@@ -18,9 +18,14 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { getAnalytics, POSTHOG_AUTOCAPTURE } from '@/lib/analytics';
 import { useScreenTracking } from '@/lib/analytics/use-screen-tracking';
+import { useRefreshOnAccountChange, useRefreshOnForeground } from '@/lib/data/use-refresh';
 import { loadThemePreference } from '@/lib/theme/preference';
 
 SplashScreen.preventAutoHideAsync();
+
+// The tabs sit under every other screen, so a deep link (paume://court/<id>) opens with
+// Back leading to them rather than a page with no way out.
+export const unstable_settings = { anchor: '(tabs)' };
 
 function Analytics({ children }: { children: ReactNode }) {
   useScreenTracking();
@@ -36,6 +41,9 @@ function Analytics({ children }: { children: ReactNode }) {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const colors = useTheme();
+  // Mounted tabs reload stale data on foreground, and everything on an account change.
+  useRefreshOnForeground();
+  useRefreshOnAccountChange();
   const [themeLoaded, setThemeLoaded] = useState(false);
   useEffect(() => {
     loadThemePreference().finally(() => setThemeLoaded(true));

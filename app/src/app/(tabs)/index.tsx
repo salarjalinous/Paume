@@ -27,6 +27,7 @@ import { withDistanceFrom, type Viewport } from '@/lib/courts/viewport';
 import { distanceMeters } from '@/lib/geo/distance';
 import { formatDistance } from '@/lib/geo/format';
 import { openCheckin } from '@/lib/navigation';
+import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 
 type Mode = 'map' | 'list';
 
@@ -50,6 +51,8 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const router = useRouter();
+  // Native tabs stay mounted: coming back to the map re-reads location and the selected court.
+  useRefreshOnFocus(['location', 'court-summary']);
   const { center, origin, loading, permission, request } = useMapCenter();
   const [primerDismissed, setPrimerDismissed] = useState(false);
   // The list starts below the search bar, filters, notes and primer, however tall they get.

@@ -67,7 +67,9 @@ it('has a Theme setting that changes the theme', async () => {
 it('opens signed out with theme and links, and hides the account rows', async () => {
   mockAuth.profile = null;
   await render(<AccountScreen />);
-  expect(screen.getByText('Settings')).toBeTruthy();
+  // The stack header says Settings; the page does not say it again.
+  expect(screen.queryByText('Settings')).toBeNull();
+  expect(screen.queryByTestId('account-username')).toBeNull();
   expect(screen.getByTestId('account-sign-in')).toBeTruthy();
   expect(screen.getByTestId('account-analytics')).toBeTruthy();
   expect(screen.getByTestId('theme-picker')).toBeTruthy();
@@ -85,4 +87,20 @@ it('shows neither sign in nor sign out while the session is loading', async () =
   expect(screen.queryByTestId('account-sign-in')).toBeNull();
   expect(screen.queryByTestId('account-sign-out')).toBeNull();
   expect(screen.queryByTestId('account-delete')).toBeNull();
+});
+
+it('names the account once, under the Settings header', async () => {
+  await render(<AccountScreen />);
+  expect(screen.getByTestId('account-username')).toHaveTextContent('salar');
+  expect(screen.queryByText('Settings')).toBeNull();
+  expect(screen.queryByTestId('account-choose-username')).toBeNull();
+});
+
+it('offers username setup to a signed-in player without one, and no duplicate title', async () => {
+  mockAuth.profile = { id: 'u1', username: null, memberSince: '2026-12-13' };
+  await render(<AccountScreen />);
+  expect(screen.queryByText('Settings')).toBeNull();
+  expect(screen.queryByTestId('account-username')).toBeNull();
+  await fireEvent.press(screen.getByTestId('account-choose-username'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/choose-username', params: { next: 'profile' } });
 });

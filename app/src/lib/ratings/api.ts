@@ -1,3 +1,4 @@
+import { invalidate } from '@/lib/data/refresh';
 import { getSupabase } from '@/lib/supabase';
 
 export type RateResult = { ok: true } | { ok: false; reason: 'unavailable' | 'rejected'; message: string };
@@ -14,7 +15,11 @@ export async function rateCourt(checkinId: string, meters: Record<string, unknow
   const supabase = getSupabase();
   if (!supabase) return { ok: false, reason: 'unavailable', message: 'Ratings need an account and a connection.' };
   const { error } = await supabase.rpc('rate_court', { p_checkin_id: checkinId, p_meters: meters });
-  if (!error) return { ok: true };
+  if (!error) {
+    // The court page's meters and counts include this rating now.
+    invalidate('court-summary');
+    return { ok: true };
+  }
   if (error.code && MISSING_FUNCTION.has(error.code)) {
     return { ok: false, reason: 'unavailable', message: 'Ratings open soon. Thanks for trying.' };
   }

@@ -14,8 +14,27 @@ const inflight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 let version = 0;
 
+/**
+ * An immutable view of the cache for React. A new object on every change, so a
+ * component (or the React Compiler's memoization) that reads through it sees new
+ * courts arrive; reading the module-level map directly would be memoized away.
+ */
+export type CourtCacheSnapshot = {
+  version: number;
+  find: (id: string) => Court | null;
+  isAbsent: (id: string) => boolean;
+};
+
+function makeSnapshot(v: number): CourtCacheSnapshot {
+  // Fresh functions per snapshot: a memoized `find(id)` must not outlive the cache it read.
+  return { version: v, find: (id) => findCourt(id), isAbsent: (id) => isKnownAbsent(id) };
+}
+
+let snapshot = makeSnapshot(version);
+
 function changed(): void {
   version += 1;
+  snapshot = makeSnapshot(version);
   for (const l of listeners) l();
 }
 
@@ -74,6 +93,11 @@ export function subscribeCourts(listener: () => void): () => void {
 
 export function courtCacheVersion(): number {
   return version;
+}
+
+/** For useSyncExternalStore: the current snapshot, stable until the cache changes. */
+export function courtCacheSnapshot(): CourtCacheSnapshot {
+  return snapshot;
 }
 
 export function clearCourtCacheForTests(): void {

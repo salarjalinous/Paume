@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
+import { invalidate, invalidateAll, useTopicVersion } from '@/lib/data/refresh';
 import { clearRanking } from '@/lib/ranking/store';
 import { getSupabase } from '@/lib/supabase';
 
@@ -41,18 +42,25 @@ export async function loadProfile(userId: string): Promise<Profile | null> {
 /** The signed-in user's own profile. `undefined` while loading, null when signed out. */
 export function useProfile(): { profile: Profile | null | undefined; reload(): void } {
   const session = useSession();
-  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
-  const [tick, setTick] = useState(0);
+  const userId = session?.user.id ?? null;
+  const version = useTopicVersion('profile');
+  const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null } | null>(null);
   useEffect(() => {
-    if (session === undefined) return;
+    if (!userId) return;
     let alive = true;
-    const load = async (): Promise<Profile | null> => (session ? loadProfile(session.user.id) : null);
-    load().then((p) => alive && setProfile(p));
+    loadProfile(userId).then(
+      (profile) => alive && setLoaded({ userId, profile }),
+      () => undefined,
+    );
     return () => {
       alive = false;
     };
-  }, [session, tick]);
-  return { profile, reload: useCallback(() => setTick((t) => t + 1), []) };
+  }, [userId, version]);
+  const reload = useCallback(() => invalidate('profile'), []);
+  if (session === undefined) return { profile: undefined, reload };
+  // Gated on the session: signed out is null at once, and one account's profile never shows for another.
+  if (!userId) return { profile: null, reload };
+  return { profile: loaded?.userId === userId ? loaded.profile : undefined, reload };
 }
 
 export async function usernameAvailable(name: string): Promise<boolean> {
@@ -66,7 +74,11 @@ export async function saveUsername(userId: string, name: string): Promise<'ok' |
     .from('profiles')
     .update({ username: normalizeUsername(name) })
     .eq('id', userId);
-  if (!error) return 'ok';
+  if (!error) {
+    // Stadium's title, Settings and the check-in stamp all read the username.
+    invalidate('profile');
+    return 'ok';
+  }
   if (error.code === '23505' || error.code === '23514') return 'taken';
   throw new Error(error.message);
 }
@@ -80,6 +92,8 @@ async function clearLocalAccountData(): Promise<void> {
 export async function signOut(): Promise<void> {
   await clearLocalAccountData();
   await getSupabase()?.auth.signOut();
+  // Mounted tabs drop what they showed for this account.
+  invalidateAll();
 }
 
 /** Deletes the account, check-ins, points, and photos, then signs out (which clears this phone's copy). */

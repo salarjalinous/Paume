@@ -3,6 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { NYC_CENTER } from '@/lib/courts/discover';
 import type { LatLng } from '@/lib/courts/types';
+import { useTopicVersion } from '@/lib/data/refresh';
+import { distanceMeters } from '@/lib/geo/distance';
+
+/** A new reading closer than this to the last one keeps the old center, so screens do not reload for GPS jitter. */
+export const MOVE_THRESHOLD_M = 50;
 
 /** Central Park: used when location is off or denied. */
 export const NYC_DEFAULT_CENTER: LatLng = NYC_CENTER;
@@ -24,6 +29,9 @@ export type MapCenterState = {
  * Never shows the system prompt on its own: it reads the position only if
  * location was already granted. Screens explain why first (an in-app primer)
  * and call `request()` from the player's tap.
+ *
+ * Read again when the screen comes back into view or the app returns to the foreground
+ * (topic `location`), never watched: a player who walked to another court sees it.
  */
 export function useMapCenter() {
   const [state, setState] = useState<MapCenterState>({
@@ -33,6 +41,7 @@ export function useMapCenter() {
     permission: 'undetermined',
   });
 
+  const version = useTopicVersion('location');
   const locate = useCallback(async (prompt: boolean, isCancelled: () => boolean) => {
     try {
       const perm = prompt
@@ -45,12 +54,13 @@ export function useMapCenter() {
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       if (!isCancelled()) {
-        setState({
-          center: { latitude: pos.coords.latitude, longitude: pos.coords.longitude },
+        const next = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+        setState((s) => ({
+          center: s.origin === 'device' && distanceMeters(s.center, next) < MOVE_THRESHOLD_M ? s.center : next,
           origin: 'device',
           loading: false,
           permission: 'granted',
-        });
+        }));
       }
     } catch {
       if (!isCancelled()) setState((s) => ({ ...s, loading: false }));
@@ -65,7 +75,7 @@ export function useMapCenter() {
     return () => {
       cancelled = true;
     };
-  }, [locate]);
+  }, [locate, version]);
 
   const request = useCallback(() => locate(true, () => false), [locate]);
 

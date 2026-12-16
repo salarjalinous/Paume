@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,12 +10,14 @@ import { saveUsername, usernameAvailable } from '@/lib/auth/profile';
 import { useSession } from '@/lib/auth/session';
 import { normalizeUsername, usernameProblem } from '@/lib/auth/username';
 import { formatStamp } from '@/lib/checkin/stamp';
+import { resumeAfterAccountStep } from '@/lib/navigation';
 
 /** First-run username. It signs every stamp, so the preview shows exactly that. */
 export default function ChooseUsernameScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const session = useSession();
+  const { next, courtId } = useLocalSearchParams<{ next?: string; courtId?: string }>();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +33,8 @@ export default function ChooseUsernameScreen() {
         setError('That name is taken. Try another.');
         return;
       }
-      router.dismissAll();
+      // From the check-in flow: straight back to it. Otherwise close, as before.
+      if (!resumeAfterAccountStep({ next, courtId })) router.dismissAll();
     } catch {
       setError('Could not save. Check your connection and try again.');
     } finally {

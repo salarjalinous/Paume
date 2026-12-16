@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '@/lib/auth/session';
+import { useTopicVersion } from '@/lib/data/refresh';
 import { surfaceFamily, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
 import { getSupabase } from '@/lib/supabase';
 
@@ -107,10 +108,14 @@ export type MyRecord =
 
 type Loaded = { userId: string; checkins: MyCheckin[]; points: number; error: string | null };
 
-/** The signed-in player's check-ins and points. Signed out, there is nothing to show. */
+/**
+ * The signed-in player's check-ins and points. Signed out, there is nothing to show.
+ * Reloads in place after a check-in (topic `checkins`), keeping the last answer on screen meanwhile.
+ */
 export function useMyRecord(): MyRecord {
   const session = useSession();
   const userId = session?.user.id;
+  const version = useTopicVersion('checkins');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
@@ -124,7 +129,7 @@ export function useMyRecord(): MyRecord {
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, version]);
 
   if (session === undefined) return { mode: 'loading' };
   if (!userId) return { mode: 'signed-out' };
