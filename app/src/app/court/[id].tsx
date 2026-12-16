@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +30,7 @@ import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
 import { useCourtFriends } from '@/hooks/use-court-friends';
+import { useLoggedSessions } from '@/hooks/use-logged-sessions';
 import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useMyCourtRating } from '@/hooks/use-my-court-rating';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,7 +47,8 @@ import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
-import { openCheckin, openRank, openRate } from '@/lib/navigation';
+import { logSessionHref, openCheckin, openRank, openRate } from '@/lib/navigation';
+import { canLog, LOGGED_CAPTION } from '@/lib/logged/logged';
 import { loadMyCourtRating } from '@/lib/ratings/api';
 import { loadCourtFriends } from '@/lib/social/friends';
 import { LEAD_SUMMARY, WAIT_LABELS } from '@/lib/ratings/meters';
@@ -80,6 +82,8 @@ export default function CourtScreen() {
   const mine = useMyCourtRating(court?.id ?? null, loadMyCourtRating);
   // Friends who played here, released two days on, and how many rank it (Rule 1).
   const friends = useCourtFriends(court?.id ?? null, loadCourtFriends);
+  // Played here before Paume: logged to the player's own record, earning nothing (docs/specs/logged-sessions.md).
+  const logged = useLoggedSessions();
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -196,6 +200,22 @@ export default function CourtScreen() {
             <SaveControl courtId={court.id} venueId={venue?.id ?? null} saved={saved} />
             {/* An invite link for a time here; never listed on this page (docs/specs/hits.md). */}
             <PlanHitEntry courtId={court.id} />
+            {canLog(court.access) ? (
+              logged.isLogged(court.id, venue?.id ?? null) ? (
+                <ThemedText type="caption" themeColor="textSecondary" testID="court-logged">
+                  {`In your Stadium: ${LOGGED_CAPTION.toLowerCase()}. Check in next time you play here.`}
+                </ThemedText>
+              ) : (
+                <TextButton
+                  label="I've played here before"
+                  accessibilityLabel="I've played here before. Adds this court to your Stadium record"
+                  onPress={() =>
+                    logged.status === 'signed-out' ? router.push('/sign-in') : router.push(logSessionHref(court.id))
+                  }
+                  testID="court-log-session"
+                />
+              )
+            ) : null}
           </View>
 
           <View style={styles.block}>

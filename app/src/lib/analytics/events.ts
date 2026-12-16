@@ -52,6 +52,8 @@ export type AnalyticsEvents = {
   invite_redeemed: Record<string, never>;
   /** A court went onto (`saved: true`) or off a private list. Never the court. */
   save_toggled: { list: SavedKind; saved: boolean };
+  /** A court the player played without checking in was added to their record. Whether a month was given; never the court or the month. */
+  session_logged: { dated: boolean };
   /** The stamp share sheet opened and closed without an error (the OS does not say whether it was sent). */
   stamp_shared: Record<string, never>;
   /** The server found no court for a search. Only how many characters were typed, never the words. */

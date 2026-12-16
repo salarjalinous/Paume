@@ -7,17 +7,33 @@ import { useCallback, useSyncExternalStore } from 'react';
  * kind of data has a version; a write bumps it and every hook that reads that data
  * reloads in place (keeping what it shows until the new answer lands).
  *
- * Dependency-free on purpose: six topics and a counter do not need a query library.
+ * Dependency-free on purpose: a few topics and a counter do not need a query library.
  * Screens opt in to focus and foreground refreshes with the hooks in `use-refresh.ts`.
  */
-export type Topic = 'checkins' | 'profile' | 'court-summary' | 'location' | 'ranking' | 'saved';
+export type Topic = 'checkins' | 'profile' | 'court-summary' | 'location' | 'ranking' | 'saved' | 'logged';
 
-export const ALL_TOPICS: readonly Topic[] = ['checkins', 'profile', 'court-summary', 'location', 'ranking', 'saved'];
+export const ALL_TOPICS: readonly Topic[] = [
+  'checkins',
+  'profile',
+  'court-summary',
+  'location',
+  'ranking',
+  'saved',
+  'logged',
+];
 
 /** A focus or foreground refresh skips data reloaded more recently than this. Writes always reload. */
 export const STALE_AFTER_MS = 30_000;
 
-const versions: Record<Topic, number> = { checkins: 0, profile: 0, 'court-summary': 0, location: 0, ranking: 0, saved: 0 };
+const versions: Record<Topic, number> = {
+  checkins: 0,
+  profile: 0,
+  'court-summary': 0,
+  location: 0,
+  ranking: 0,
+  saved: 0,
+  logged: 0,
+};
 const refreshedAt: Record<Topic, number> = {
   checkins: 0,
   profile: 0,
@@ -25,6 +41,7 @@ const refreshedAt: Record<Topic, number> = {
   location: 0,
   ranking: 0,
   saved: 0,
+  logged: 0,
 };
 const listeners = new Set<() => void>();
 

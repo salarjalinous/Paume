@@ -44,6 +44,7 @@ const SAMPLES: { [E in keyof AnalyticsEvents]: AnalyticsEvents[E] } = {
   invite_opened: { signed_in: true },
   invite_redeemed: {},
   save_toggled: { list: 'want_to_play', saved: true },
+  session_logged: { dated: true },
   stamp_shared: {},
   search_no_results: { query_length: 11 },
   filter_used: { filter: 'indoor', on: true, active: 2 },

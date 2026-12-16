@@ -74,3 +74,7 @@ export const friendInviteHref: Href = '/friends/invite' as Href;
 /** The stamp share card for one verified check-in: the court's public name and the day only. */
 export const shareStampHref = (s: { date: string; court: string }): Href =>
   ({ pathname: '/share-stamp', params: s }) as unknown as Href;
+
+/** "Add a court you've played" (app/log.tsx): a court that was played without a check-in. */
+export const logSessionHref = (courtId?: string): Href =>
+  ({ pathname: '/log', params: courtId ? { courtId } : {} }) as unknown as Href;
