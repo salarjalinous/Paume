@@ -123,6 +123,7 @@ export default function RootLayout() {
           <Stack.Screen name="share-stamp" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="checkins" options={{ title: 'Check-ins', headerBackTitle: 'Back' }} />
           <Stack.Screen name="points" options={{ title: 'How points work', presentation: 'modal' }} />
+          <Stack.Screen name="scores" options={{ title: 'How scores work', presentation: 'modal' }} />
           <Stack.Screen name="moderation" options={{ title: 'Moderation', headerBackTitle: 'Back' }} />
           <Stack.Screen name="camera-primer" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="hit/plan" options={{ title: '', presentation: 'modal' }} />

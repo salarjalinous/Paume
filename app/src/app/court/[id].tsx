@@ -18,6 +18,7 @@ import { GooglePlaceSection } from '@/components/google/google-place-section';
 import { PlanHitEntry } from '@/components/hits/plan-hit-entry';
 import { Sketch } from '@/components/illustrations/sketch';
 import { MeterBar } from '@/components/ratings/meter-bar';
+import { RatingsTrust } from '@/components/ratings/ratings-trust';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -33,6 +34,7 @@ import { useCourtFriends } from '@/hooks/use-court-friends';
 import { useLoggedSessions } from '@/hooks/use-logged-sessions';
 import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useMyCourtRating } from '@/hooks/use-my-court-rating';
+import { useRatingTrust } from '@/hooks/use-rating-trust';
 import { useTheme } from '@/hooks/use-theme';
 import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
@@ -47,16 +49,19 @@ import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
-import { logSessionHref, openCheckin, openRank, openRate } from '@/lib/navigation';
+import { logSessionHref, openCheckin, openRank, openRate, scoresHref } from '@/lib/navigation';
 import { canLog, LOGGED_CAPTION } from '@/lib/logged/logged';
 import { loadMyCourtRating } from '@/lib/ratings/api';
+import { HOW_SCORES_WORK } from '@/lib/ratings/score-copy';
+import { loadRatingTrust } from '@/lib/ratings/trust';
 import { loadCourtFriends } from '@/lib/social/friends';
 import { LEAD_SUMMARY, WAIT_LABELS } from '@/lib/ratings/meters';
 import { venueOf } from '@/lib/venues/venues';
 
 /**
  * Court page (docs/specs/ui-build.md, Court page): the court drawn from above, what it
- * is, players' score, busy now and a typical day, and what players say per meter.
+ * is, what players say per meter (condition first), then players' preference (the
+ * head-to-head score), busy now and a typical day.
  * Every opinion shows its count and recency, never stated as fact (Rule 2).
  */
 export default function CourtScreen() {
@@ -80,6 +85,8 @@ export default function CourtScreen() {
   const saved = useSavedCourts();
   // The player's own rating (private to them) and the Rate and Rank entries.
   const mine = useMyCourtRating(court?.id ?? null, loadMyCourtRating);
+  // How players answered, regulars beside first visits: aggregates only (Rule 2).
+  const trust = useRatingTrust(court?.id ?? null, loadRatingTrust);
   // Friends who played here, released two days on, and how many rank it (Rule 1).
   const friends = useCourtFriends(court?.id ?? null, loadCourtFriends);
   // Played here before Paume: logged to the player's own record, earning nothing (docs/specs/logged-sessions.md).
@@ -218,33 +225,6 @@ export default function CourtScreen() {
             ) : null}
           </View>
 
-          <View style={styles.block}>
-            <ScoreFigure
-              score={summary.score}
-              n={summary.scorePlayers}
-              isNew={summary.scoreNew}
-              lastRatedAt={summary.lastRatedAt}
-              yourRank={summary.yourRank}
-            />
-          </View>
-
-          {venue ? <VenueRows venue={venue} currentId={court.id} /> : null}
-
-          <WhoCanPlay court={court} info={access.data} loaded={access.loaded} />
-
-          {summary.live || summary.typical ? (
-            <Section title="Busy now" gap={Spacing.two} testID="court-busy">
-              {summary.live ? <BusyTicks {...summary.live} /> : null}
-              {summary.typical ? (
-                <BusyHistogram
-                  hours={summary.typical.hours}
-                  dayLabel={summary.typical.dayLabel}
-                  nowHour={new Date().getHours()}
-                />
-              ) : null}
-            </Section>
-          ) : null}
-
           <Section title="What players say" gap={Spacing.two} testID="court-ratings">
             {meters.length || summary.wait || summary.leadTime ? (
               <>
@@ -275,6 +255,7 @@ export default function CourtScreen() {
                 <ThemedText type="caption" themeColor="textSecondary" testID="court-ratings-count">
                   {ratingsLine(summary.ratings, summary.lastRatedAt)}
                 </ThemedText>
+                <RatingsTrust trust={trust} courtId={court.id} courtName={venue?.name ?? court.name} />
               </>
             ) : (
               <ThemedText type="caption" themeColor="textSecondary">
@@ -282,9 +263,37 @@ export default function CourtScreen() {
                 shows how many players rated it and when.
               </ThemedText>
             )}
+            {/* The overall number follows the meters: players' preference, not the court's condition (Rule 2). */}
+            <View style={styles.score}>
+              <ScoreFigure
+                score={summary.score}
+                n={summary.scorePlayers}
+                isNew={summary.scoreNew}
+                lastRatedAt={summary.lastRatedAt}
+                yourRank={summary.yourRank}
+              />
+              <TextButton label={HOW_SCORES_WORK} onPress={() => router.push(scoresHref)} testID="court-scores-help" />
+            </View>
           </Section>
 
           <YourRating mine={mine} onRate={openRate} onRank={openRank} />
+
+          {venue ? <VenueRows venue={venue} currentId={court.id} /> : null}
+
+          <WhoCanPlay court={court} info={access.data} loaded={access.loaded} />
+
+          {summary.live || summary.typical ? (
+            <Section title="Busy now" gap={Spacing.two} testID="court-busy">
+              {summary.live ? <BusyTicks {...summary.live} /> : null}
+              {summary.typical ? (
+                <BusyHistogram
+                  hours={summary.typical.hours}
+                  dayLabel={summary.typical.dayLabel}
+                  nowHour={new Date().getHours()}
+                />
+              ) : null}
+            </Section>
+          ) : null}
 
           <FriendsHere friends={friends} />
 
@@ -354,6 +363,7 @@ const styles = StyleSheet.create({
   facts: { marginTop: Spacing.four },
   status: { marginTop: Spacing.three, fontSize: 15 },
   block: { marginTop: Spacing.four, gap: Spacing.two },
+  score: { marginTop: Spacing.three, gap: Spacing.one },
   google: { marginTop: Spacing.five, gap: Spacing.two },
   credit: { marginTop: Spacing.five },
   bar: {

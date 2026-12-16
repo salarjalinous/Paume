@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { meterLine } from '@/lib/ratings/score-copy';
 
 const STEPS = [1, 2, 3, 4, 5] as const;
 
@@ -33,22 +34,20 @@ export function MeterBar(props: ReadProps | InputProps) {
   const fill = (k: number) => (k <= filled ? theme.accent : theme.meterEmpty);
 
   if (props.mode === 'read') {
+    // "4.3 of 5 from 198 players" under the label: a scale and a count, never a bare number (Rule 2).
     return (
-      <View
-        style={styles.readRow}
-        accessible
-        accessibilityLabel={`${props.label} ${props.value.toFixed(1)} of 5 from ${props.n} players`}>
-        <ThemedText type="small" style={styles.flex}>
-          {props.label}
-        </ThemedText>
+      <View style={styles.readRow} accessible accessibilityLabel={`${props.label} ${meterLine(props.value, props.n)}`}>
+        <View style={styles.flex}>
+          <ThemedText type="small">{props.label}</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {meterLine(props.value, props.n)}
+          </ThemedText>
+        </View>
         <View style={styles.readSteps}>
           {STEPS.map((k) => (
             <View key={k} style={[styles.readStep, { backgroundColor: fill(k) }]} />
           ))}
         </View>
-        <ThemedText type="caption" themeColor="textSecondary" style={styles.count}>
-          {props.value.toFixed(1)} · {props.n}
-        </ThemedText>
       </View>
     );
   }
@@ -93,11 +92,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 36,
+    minHeight: 44,
   },
   readSteps: { flexDirection: 'row', gap: 3 },
   readStep: { width: 16, height: 6 },
-  count: { width: 64, textAlign: 'right' },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
