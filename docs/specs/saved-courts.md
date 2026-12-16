@@ -50,7 +50,8 @@ Data map: `docs/privacy/data-map.md` (Ratings and ranking). Public policy: `site
 
 Shipped with this work: the map draws one pin per venue (`mapPins` and `courtsToGeoJSON(courts, venues)` in `app/src/lib/courts/geojson.ts`). The pin looks like the venue's row open today (surface, faint when nothing there earns points), counts the courts of every loaded row, and opens that row's sheet and court page, which shows the whole venue. A row picked from search highlights its venue's pin (`pinIdFor`).
 
+Home shows "Want to play" after "Play this week": up to 3 saved courts open this week, newest saved first (`useSavedCourts`, `playableSaved` in `app/src/lib/home/plans.ts`). A saved Parks court whose bubble is up counts through the bubble.
+
 ## Later
 
-- Home leads with "Want to play" courts that are open today (reads `useSavedCourts`).
 - Sharing a list with friends would be a founder decision (court rule 1) and is out of scope at launch.

@@ -882,3 +882,87 @@ describe('tennis kit drawings sit in empty, waiting and finished moments, one pe
     expect(screen.getByTestId('checkins-empty-can', HIDDEN)).toBeTruthy();
   });
 });
+
+describe('Stadium NYC goals and Next up', () => {
+  it('shows goals quietly from verified check-ins: counts, a tick when done, no points', async () => {
+    mine.checkins = [
+      ...mine.checkins,
+      checkin('k5', 'sample-club', 'A members club', '2026-12-14', {
+        access: 'members',
+        borough: 'Queens',
+      }),
+    ];
+    await open('/profile');
+    const goals = screen.getByTestId('profile-goals');
+    expect(goals).toHaveTextContent(/NYC goals/);
+    expect(goals).toHaveTextContent(/Only you see these, and they earn no points/);
+    // Brooklyn, Manhattan and Queens: the pending Fort Greene check-in adds nothing.
+    expect(screen.getByTestId('goal-boroughs-progress')).toHaveTextContent('3 of 5');
+    expect(screen.getByLabelText(/^All five boroughs: 3 of 5\. The Bronx and Staten Island to go$/)).toBeTruthy();
+    expect(screen.getByTestId('goal-venues-progress')).toHaveTextContent('3 of 10');
+    expect(screen.getByTestId('goal-club-progress')).toHaveTextContent('Done');
+    expect(screen.getByTestId('goal-club-tick', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('goal-night-tick', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('goal-night-progress')).toHaveTextContent('Not yet');
+    // A goal is never a badge wall or a public figure: no Next up once you have played.
+    expect(screen.queryByTestId('profile-next-up')).toBeNull();
+  });
+
+  it('a brand new player gets Next up: a court open this week and how check-in works', async () => {
+    mine.checkins = [];
+    mine.points = 0;
+    const repo = jest.requireMock('@/lib/courts/repository') as typeof import('@/lib/courts/repository');
+    const nearby = jest.spyOn(repo, 'getNearbyCourts').mockResolvedValue({
+      source: 'supabase',
+      courts: [
+        {
+          ...uncachedCourt,
+          id: 'resting',
+          name: 'Resting Parks courts',
+          inSeason: false,
+          distanceM: 300,
+        },
+        {
+          ...uncachedCourt,
+          id: 'bubble',
+          name: 'Indoor venue',
+          indoor: true,
+          access: 'pay_and_play',
+          distanceM: 900,
+        },
+      ],
+    } as never);
+    await open('/profile');
+    expect(screen.getByTestId('profile-empty')).toBeTruthy();
+    expect(screen.getByTestId('profile-next-up')).toBeTruthy();
+    expect(screen.getByTestId('profile-next-up-how')).toHaveTextContent(/tap Check in.*No photo needed/);
+    const court = await screen.findByTestId('profile-next-up-court');
+    // Location was never allowed here: the suggestion says where it is measured from, and Stadium never prompts.
+    expect(court).toHaveTextContent(/Near Central Park/);
+    expect(jest.mocked(Location.requestForegroundPermissionsAsync)).not.toHaveBeenCalled();
+    expect(court).toHaveTextContent(/Indoor venue/);
+    // Every goal starts at zero.
+    expect(screen.getByTestId('goal-boroughs-progress')).toHaveTextContent('0 of 5');
+    nearby.mockRestore();
+  });
+
+  it('with nothing open near, Next up still offers the map', async () => {
+    mine.checkins = [];
+    const repo = jest.requireMock('@/lib/courts/repository') as typeof import('@/lib/courts/repository');
+    const nearby = jest.spyOn(repo, 'getNearbyCourts').mockResolvedValue({
+      source: 'supabase',
+      courts: [{ ...uncachedCourt, id: 'resting', inSeason: false, distanceM: 300 }],
+    } as never);
+    await open('/profile');
+    expect(await screen.findByTestId('profile-next-up-map')).toHaveTextContent('See courts on the map');
+    nearby.mockRestore();
+  });
+
+  it('signed out, no goals and no Next up', async () => {
+    auth.session = null;
+    auth.profile = null;
+    await open('/profile');
+    expect(screen.queryByTestId('profile-goals')).toBeNull();
+    expect(screen.queryByTestId('profile-next-up')).toBeNull();
+  });
+});

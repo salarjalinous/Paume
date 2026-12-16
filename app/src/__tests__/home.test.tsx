@@ -46,6 +46,8 @@ const mockDb = {
   weather: null as AreaWeather | null,
   friends: [] as ActivityRow[],
   prices: {} as Record<string, Record<string, unknown>[]>,
+  hits: [] as Record<string, unknown>[],
+  saved: [] as Record<string, unknown>[],
 };
 /** courts.hours by court id, as the hours read (lib/courts/hours-api.ts) gets them. */
 const mockHours: Record<string, unknown> = {};
@@ -53,11 +55,16 @@ jest.mock('@/lib/supabase', () => {
   const client = {
     rpc: async (name: string, args: Record<string, unknown>) => {
       mockDb.calls.push({ kind: 'rpc', name, args });
-      const id = args.p_court_id as string;
+      const id = args?.p_court_id as string;
       if (name === 'nearby_courts') return { data: mockDb.courts, error: null };
       if (name === 'court_summary') return { data: mockDb.summaries[id] ?? null, error: null };
       if (name === 'court_busyness') return { data: mockDb.busyness[id] ?? null, error: null };
       if (name === 'friends_activity') return { data: mockDb.friends, error: null };
+      if (name === 'my_hits') return { data: mockDb.hits, error: null };
+      if (name === 'courts_by_id') {
+        const ids = args.p_ids as string[];
+        return { data: mockDb.courts.filter((c) => ids.includes(c.id)), error: null };
+      }
       return { data: null, error: { message: `unexpected ${name}` } };
     },
     from: (table: string) => {
@@ -65,6 +72,11 @@ jest.mock('@/lib/supabase', () => {
       const builder = {
         select: (cols: string) => (query.push(['select', cols]), builder),
         eq: (col: string, value: unknown) => (query.push(['eq', col, value]), builder),
+        order: (col: string) => (query.push(['order', col]), builder),
+        limit: async (k: number) => {
+          mockDb.calls.push({ kind: 'from', name: table, args: [...query, ['limit', k]] });
+          return { data: table === 'saved_courts' ? mockDb.saved : [], error: null };
+        },
         in: async (col: string, ids: string[]) => {
           mockDb.calls.push({ kind: 'from', name: table, args: [...query, ['in', col, ids]] });
           if (table === 'courts') return { data: ids.filter((id) => id in mockHours).map((id) => ({ id, hours: mockHours[id] })), error: null };
@@ -227,6 +239,8 @@ beforeEach(() => {
   auth.session = null;
   auth.profile = null;
   mine.checkins = [];
+  mockDb.hits = [];
+  mockDb.saved = [];
 });
 
 function CheckinFlowStub() {
@@ -578,4 +592,109 @@ it('the open line reads the venue\'s posted hours when it has them', async () =>
   const read = mockDb.calls.find((c) => c.kind === 'from' && c.name === 'courts');
   expect(JSON.stringify(read?.args)).toContain('id, hours');
   expect(JSON.stringify(read?.args)).not.toMatch(/40\.7|-73\.9/);
+});
+
+describe("the player's own plans: Plan a hit, the next hit, and saved courts open this week", () => {
+  const hitIn = (hours: number, extra: Record<string, unknown> = {}) => ({
+    code: `Xq7k2mWp9r${String(hours).padStart(2, '0')}`,
+    status: 'open',
+    starts_at: new Date(Date.now() + hours * 3_600_000).toISOString(),
+    duration_min: 90,
+    court_id: courts.indoor.id,
+    court_name: 'Manhattan Plaza Racquet Club',
+    venue_name: null,
+    role: 'host',
+    spots: 2,
+    players_in: 1,
+    ...extra,
+  });
+  const save = (courtId: string, createdAt: string, note: string | null = null) => ({
+    court_id: courtId,
+    kind: 'want_to_play',
+    note,
+    created_at: createdAt,
+    courts: { venue_id: null },
+  });
+  const ORDER = [
+    'home-checkin',
+    'home-upcoming',
+    'home-play',
+    'home-want-to-play',
+    'home-plan-hit',
+    'home-briefs',
+    'home-activity',
+  ];
+
+  it('with neither: no Upcoming line, no Want to play, and Plan a hit beside Check in', async () => {
+    signIn();
+    await openHome();
+    await screen.findByTestId(`home-court-${courts.indoor.id}`);
+    expect(treeOrder(ORDER)).toEqual(['home-play', 'home-checkin', 'home-plan-hit', 'home-briefs', 'home-activity']);
+    expect(screen.queryByTestId('home-upcoming')).toBeNull();
+    expect(screen.queryByTestId('home-want-to-play')).toBeNull();
+    expect(screen.getByTestId('home-plan-hit-button')).toHaveTextContent('Plan a hit');
+    expect(screen.getByRole('button', { name: 'Plan a hit' })).toBeTruthy();
+  });
+
+  it('with a hit and saved courts: Upcoming above Play this week, Want to play after it', async () => {
+    signIn();
+    // A cancelled hit sooner than the live one is skipped.
+    mockDb.hits = [hitIn(2, { status: 'cancelled' }), hitIn(30), hitIn(80)];
+    mockDb.saved = [
+      save(courts.bubble.id, '2026-12-14T10:00:00Z', 'Try the 8 am slot'),
+      // Closed for the season: saved, but not playable this week.
+      save(courts.parksNear.id, '2026-12-15T10:00:00Z'),
+      save(courts.indoor.id, '2026-12-13T10:00:00Z'),
+    ];
+    await openHome();
+    expect(await screen.findByTestId('home-want-to-play')).toBeTruthy();
+    expect(await screen.findByTestId('home-upcoming')).toBeTruthy();
+    expect(treeOrder(ORDER)).toEqual([
+      'home-upcoming',
+      'home-play',
+      'home-want-to-play',
+      'home-checkin',
+      'home-plan-hit',
+      'home-briefs',
+      'home-activity',
+    ]);
+    // The soonest live hit, in one line, opening the hit.
+    expect(screen.getByTestId('home-upcoming')).toHaveTextContent(/Manhattan Plaza Racquet Club/);
+    expect(screen.getByLabelText(/^Upcoming hit: .+, Manhattan Plaza Racquet Club$/)).toBeTruthy();
+    // With a line above it, Play this week opens with a chalk line.
+    expect(screen.getByTestId('home-play-chalk', HIDDEN)).toBeTruthy();
+    // Newest saved first; the out-of-season Parks court is left out.
+    const rows = within(screen.getByTestId('home-want-to-play')).getAllByTestId(/^home-want-[0-9a-f-]+$/);
+    expect(rows.map((r) => r.props.testID)).toEqual([`home-want-${courts.bubble.id}`, `home-want-${courts.indoor.id}`]);
+    expect(screen.getByTestId(`home-want-${courts.bubble.id}`)).toHaveTextContent(/Try the 8 am slot/);
+    expect(screen.queryByTestId(`home-want-${courts.parksNear.id}`)).toBeNull();
+    // Saved courts are private: nothing about them goes to analytics, and no coordinate leaves.
+    expect(JSON.stringify(mockDb.calls)).not.toMatch(/40\.7359|73\.9911/);
+  });
+
+  it('at a court: Check in first, then Upcoming, then Play this week; Plan a hit stays below', async () => {
+    signIn();
+    mockDb.hits = [hitIn(5)];
+    mockDb.courts = [row(80, { name: 'Courts right here', access: 'public' }), ...mockDb.courts];
+    await openHome();
+    await screen.findByTestId('home-upcoming');
+    expect(treeOrder(ORDER)).toEqual([
+      'home-checkin',
+      'home-upcoming',
+      'home-play',
+      'home-plan-hit',
+      'home-briefs',
+      'home-activity',
+    ]);
+    expect(screen.getAllByTestId('home-open-checkin')).toHaveLength(1);
+  });
+
+  it('signed out: no hits or saved courts are asked for', async () => {
+    await openHome();
+    await screen.findByTestId(`home-court-${courts.indoor.id}`);
+    expect(screen.queryByTestId('home-upcoming')).toBeNull();
+    expect(screen.queryByTestId('home-want-to-play')).toBeNull();
+    expect(screen.getByTestId('home-plan-hit')).toBeTruthy();
+    expect(mockDb.calls.some((c) => c.name === 'my_hits' || c.name === 'saved_courts')).toBe(false);
+  });
 });
