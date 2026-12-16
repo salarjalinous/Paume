@@ -234,6 +234,16 @@ Why: founder's own example of what to add; a hit is the host's choice to share o
 
 Reversibility: high. Drop the two tables and nine functions; the app pieces are isolated in `components/hits` and `lib/hits`, with one line each on the court page, Stadium and the check-in result.
 
+## 2026-12-16 Friends on courts: who played here, friends rank it, grouped feed (Claude's decision under the founder's 2026-12-16 "lean on adding")
+
+Decision: no new tables. Two security definer readers, both built on the one predicate `checkin_visible_to_friend` that `friends_activity` and photos already use, so the release rule cannot drift: `court_friends(court_id)` returns, for this court and the rows of its venue, up to 5 friends with their latest released day and how many days they played there, how many more friends there are, and `ranked_top10`, the number of friends with the court (or a venue row) in their top 10, or null under 3. `friends_feed(before_day, after_username, limit)` returns released activity grouped by friend and day for the last 30 days (a venue shows once, by its name), in keyset pages of up to 50. Both need the social gate and are rate limited (`court_friends` 240 an hour, `friends_feed` 120 an hour). Members clubs, schools and courts that are not public answer empty. The predicate now mutes the whole venue when a player mutes any of its rows. A friend counts toward the ranking number only once one of their check-ins at that court is released to the viewer. The Friends tab moves from per check-in items to the grouped feed with "Show earlier" and an empty state that links to the invite screen; Home keeps `friends_activity`.
+
+Alternatives: group in the app from `friends_activity` (pagination would cut a friend's day in half, and 100 rows cap the 30 days); a separate filter for the court page (two copies of the release rule); names or positions for "Friends rank it" (exposes private lists); counting every friend ranking (a fresh ranking would reveal where a friend played today, before the release); muting one row only (a Parks site and its bubble are one place since the venues merge, so a muted home bubble would still leak through the outdoor row).
+
+Why: courts feel social once friends join, without new data, and every rule in AGENTS.md rule 1 stays enforced in one SQL function.
+
+Reversibility: high. Drop the two functions and restore `checkin_visible_to_friend` from `20261217000000_photos.sql`; the app pieces are `components/court/friends-here.tsx`, `hooks/use-court-friends.ts`, `hooks/use-friends-feed.ts` and `lib/social/friends.ts`.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |

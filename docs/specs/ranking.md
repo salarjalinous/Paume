@@ -12,6 +12,8 @@ Binary insertion: compare the new court with the middle of your list, then halve
 
 Data: `court_rankings (user_id, court_id, position, updated_at)` plus `ranking_comparisons (user_id, winner_court_id, loser_court_id, created_at)`. Only courts with a verified check-in can be ranked (Rule 3).
 
+Lists stay private to their owner. The one thing friends learn is a number on the court page, "4 friends have it in their top 10" (`court_friends`, docs/specs/social-safety.md "Friends on courts"): no names, lists or positions, only from 3 friends up, and a friend counts only once a check-in of theirs at that court is released to the viewer.
+
 ## 3. Aggregate score
 
 Bradley-Terry over all comparisons in the last 12 months, recomputed nightly, shown as a 0 to 10 score only with at least 10 players. Always beside "from N players". Ranked lists by borough and surface. Members clubs appear only if the founder decides they belong on the map.
