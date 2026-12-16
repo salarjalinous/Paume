@@ -140,13 +140,31 @@ export async function loadCourtAccess(courtId: string): Promise<CourtAccessInfo 
 
 const PARKS = 'NYC Parks';
 
-/** The first line of "Who can play": the rule a player needs before going. */
-export function accessHeadline(c: Pick<Court, 'access'>, operator: string | null): string {
+/**
+ * True when a members club also sells court time to non-members (SPORTIME's associates):
+ * a court-time price whose label is not for members.
+ */
+export function sellsNonMemberCourtTime(prices: readonly Pick<CourtPrice, 'kind' | 'label'>[]): boolean {
+  return prices.some((p) => p.kind === 'court_time' && !/^members?\b/i.test(p.label));
+}
+
+/**
+ * The first line of "Who can play": the rule a player needs before going. A members club
+ * that also sells non-members court time says so, so the headline never contradicts the
+ * note under it.
+ */
+export function accessHeadline(
+  c: Pick<Court, 'access'>,
+  operator: string | null,
+  prices: readonly Pick<CourtPrice, 'kind' | 'label'>[] = [],
+): string {
   const headlines: Record<CourtAccess, string> = {
     public: 'Free and open to everyone',
     permit: operator === PARKS ? 'NYC Parks permit needed in season' : 'Permit needed',
     pay_and_play: 'Anyone can book and pay',
-    members: 'Members and their guests',
+    members: sellsNonMemberCourtTime(prices)
+      ? 'Members first. Non-members can book some court time'
+      : 'Members and their guests',
     school: 'School courts, public hours vary',
     private: 'Private',
     unknown: 'Access not confirmed yet',
@@ -197,18 +215,29 @@ const LINK_LABELS: Record<PriceKind, string> = {
 export type AccessLink = { label: string; url: string };
 
 /**
- * The links under "Who can play", most useful first: book, buy a permit or reserve, then
- * the venue's website. One link per address.
+ * What the venue's own link is called. At a members club it is the way in, so it says
+ * "Membership", never "Book a court", unless the club sells non-members court time.
+ */
+export function bookingLinkLabel(
+  c: Partial<Pick<Court, 'access'>>,
+  prices: readonly Pick<CourtPrice, 'kind' | 'label'>[] = [],
+): string {
+  return c.access === 'members' && !sellsNonMemberCourtTime(prices) ? 'Membership' : 'Book a court';
+}
+
+/**
+ * The links under "Who can play", most useful first: book (or membership at a members club),
+ * buy a permit or reserve, then the venue's website. One link per address.
  */
 export function accessLinks(
-  c: Pick<Court, 'bookingUrl'>,
+  c: Pick<Court, 'bookingUrl'> & Partial<Pick<Court, 'access'>>,
   info: Pick<CourtAccessInfo, 'websiteUrl' | 'prices'>,
 ): AccessLink[] {
   const links: AccessLink[] = [];
   const add = (label: string, url: string | null) => {
     if (url && !links.some((l) => l.url === url || l.label === label)) links.push({ label, url });
   };
-  add('Book a court', httpsOrNull(c.bookingUrl));
+  add(bookingLinkLabel(c, info.prices), httpsOrNull(c.bookingUrl));
   for (const p of info.prices) add(LINK_LABELS[p.kind], p.url);
   add('Venue website', info.websiteUrl);
   return links;

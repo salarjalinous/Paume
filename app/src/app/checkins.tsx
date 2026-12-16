@@ -1,5 +1,5 @@
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
@@ -8,16 +8,37 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { checkinSubtitle } from '@/lib/checkin/describe';
 import { useMyRecord } from '@/lib/checkin/mine';
-import { setCheckinHidden } from '@/lib/social/api';
+import { loadMutedCourts, muteCourt, setCheckinHidden, unmuteCourt } from '@/lib/social/api';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtHref } from '@/lib/navigation';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 
-/** Every check-in, newest first. Each can be hidden from friends' activity. Only you see this list. */
+/**
+ * Every check-in, newest first. Only you see this list. Each check-in can be hidden from
+ * friends' activity, and each court muted: a muted court (a home court, say) never shows in
+ * friends' activity, past or future (`activity_court_mutes`, Court Rule 1).
+ */
 export default function CheckinsScreen() {
   useRefreshOnFocus(['checkins']);
   const record = useMyRecord();
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
+  const [muted, setMuted] = useState<Record<string, boolean>>({});
+  const signedIn = record.mode === 'mine';
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    loadMutedCourts()
+      .then((ids) => {
+        if (live) setMuted((m) => ({ ...Object.fromEntries(ids.map((id) => [id, true])), ...m }));
+      })
+      // Without the list every court reads unmuted; muting still works.
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
+
   if (record.mode !== 'mine') return <Screen underHeader>{null}</Screen>;
 
   const toggle = (id: string, next: boolean) => {
@@ -26,6 +47,25 @@ export default function CheckinsScreen() {
       setHidden((h) => ({ ...h, [id]: !next }));
       Alert.alert('Could not update', 'Check your connection and try again.');
     });
+  };
+
+  const setMute = (courtId: string, next: boolean) => {
+    setMuted((m) => ({ ...m, [courtId]: next }));
+    (next ? muteCourt(courtId) : unmuteCourt(courtId)).catch(() => {
+      setMuted((m) => ({ ...m, [courtId]: !next }));
+      Alert.alert('Could not update', 'Check your connection and try again.');
+    });
+  };
+
+  const confirmMute = (courtId: string, courtName: string) => {
+    Alert.alert(
+      `Mute ${courtName}?`,
+      'Friends will never see your check-ins here, past or future. Your record keeps them. You can unmute it here.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Mute', onPress: () => setMute(courtId, true) },
+      ],
+    );
   };
 
   return (
@@ -40,23 +80,46 @@ export default function CheckinsScreen() {
         <View style={styles.rows}>
           {record.checkins.map((c) => {
             const isHidden = hidden[c.id] ?? c.hidden;
+            const isMuted = c.courtId ? muted[c.courtId] === true : false;
             return (
               <View key={c.id} style={styles.item}>
                 <LinkRow
                   href={c.courtId ? courtHref(c.courtId) : undefined}
                   surface={markerSurface(c.surfaces)}
                   title={c.courtName}
-                  subtitle={checkinSubtitle({ ...c, hidden: isHidden })}
+                  subtitle={
+                    isMuted
+                      ? `${checkinSubtitle({ ...c, hidden: isHidden })}. Court muted for friends`
+                      : checkinSubtitle({ ...c, hidden: isHidden })
+                  }
                 />
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => toggle(c.id, !isHidden)}
-                  hitSlop={8}
-                  testID={`checkin-hide-${c.id}`}>
-                  <ThemedText type="link" themeColor="textSecondary">
-                    {isHidden ? 'Show to friends' : 'Hide from friends'}
-                  </ThemedText>
-                </Pressable>
+                <View style={styles.actions}>
+                  {isMuted ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => toggle(c.id, !isHidden)}
+                      hitSlop={8}
+                      testID={`checkin-hide-${c.id}`}>
+                      <ThemedText type="link" themeColor="textSecondary">
+                        {isHidden ? 'Show to friends' : 'Hide from friends'}
+                      </ThemedText>
+                    </Pressable>
+                  )}
+                  {c.courtId ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isMuted ? `Unmute ${c.courtName} for friends` : `Mute ${c.courtName} for friends`
+                      }
+                      onPress={() => (isMuted ? setMute(c.courtId!, false) : confirmMute(c.courtId!, c.courtName))}
+                      hitSlop={8}
+                      testID={`checkin-mute-${c.id}`}>
+                      <ThemedText type="link" themeColor="textSecondary">
+                        {isMuted ? 'Unmute court' : 'Mute this court'}
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             );
           })}
@@ -70,4 +133,5 @@ const styles = StyleSheet.create({
   empty: { gap: Spacing.four, marginTop: Spacing.three },
   rows: { gap: Spacing.four, marginTop: Spacing.three },
   item: { gap: Spacing.one },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one },
 });

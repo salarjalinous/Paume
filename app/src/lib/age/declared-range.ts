@@ -44,6 +44,18 @@ export async function askDeviceAgeBand(): Promise<AgeBand | 'unavailable'> {
  * Band from a birth year, for devices without Declared Age Range. Worked out on
  * the device; the year is never sent. `hadBirthday` settles the year someone turns 18.
  */
+/**
+ * Why a typed birth year was refused, in words that match the mistake: a year still to
+ * come, one too long ago, or not a year at all.
+ */
+export function birthYearProblem(typed: string, now: Date): string {
+  const year = Number(typed.trim());
+  const thisYear = now.getFullYear();
+  if (!/^\d{4}$/.test(typed.trim()) || !Number.isInteger(year)) return 'Enter the four-digit year you were born, like 1990.';
+  if (year > thisYear) return `${year} has not happened yet. Enter the year you were born.`;
+  return `Enter the year you were born, between ${thisYear - 120} and ${thisYear}.`;
+}
+
 export function bandFromBirthYear(
   year: number,
   now: Date,

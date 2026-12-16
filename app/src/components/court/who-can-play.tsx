@@ -35,7 +35,7 @@ export function WhoCanPlay({ court, info, loaded }: Props) {
   return (
     <Section title="Who can play" gap={Spacing.two} testID="court-access">
       <ThemedText style={styles.headline} testID="court-access-headline">
-        {accessHeadline(court, info.operator)}
+        {accessHeadline(court, info.operator, info.prices)}
       </ThemedText>
       {info.operator ? (
         <ThemedText type="small" themeColor="textSecondary" testID="court-operator">

@@ -216,6 +216,15 @@ export async function unmuteCourt(courtId: string): Promise<void> {
   if (error) throw new Error(friendlyError(error.message));
 }
 
+/** Ids of the courts you muted (RLS returns only your own rows). Empty without a backend. */
+export async function loadMutedCourts(): Promise<string[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('activity_court_mutes').select('court_id');
+  if (error) throw new Error(friendlyError(error.message));
+  return ((data ?? []) as { court_id: string }[]).map((r) => r.court_id);
+}
+
 export const acceptTerms = () => rpc<void>('accept_terms', { p_version: TERMS_VERSION });
 export const setAgeBand = (band: AgeBand) => rpc<void>('set_age_band', { p_band: band });
 

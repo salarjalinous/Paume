@@ -40,6 +40,9 @@ export default function HomeScreen() {
   const list = useMemo(() => homeCourtList(all), [all]);
   const extras = useCourtExtras(list.courts);
   const inRange = located ? courtsInRange(all) : [];
+  // Nothing within 10 km: the player is outside New York, so the list is the city's and
+  // distances, the light and the "within" counts would only say how far away it is.
+  const outside = data?.scope === 'city' && located;
 
   const session = useSession();
   const signedIn = session === undefined ? undefined : !!session;
@@ -49,9 +52,9 @@ export default function HomeScreen() {
   const weatherRow = useAreaWeather(area?.key ?? null);
   const weather = weatherBrief(weatherRow, area?.label ?? '', now);
   const nearest = all[0] ?? null;
-  const sunset = sunsetBrief(nearest?.location ?? null, list.courts, now);
+  const sunset = outside ? null : sunsetBrief(nearest?.location ?? null, list.courts, now);
   const within = data ? formatDistance(Math.min(data.radiusM, Math.max(0, ...all.map((c) => c.distanceM)))) : '';
-  const season = data ? seasonBrief(all, within) : null;
+  const season = data && !outside ? seasonBrief(all, within) : null;
   const streak =
     record.mode === 'mine' && !record.error
       ? streakLine(
@@ -114,7 +117,7 @@ export default function HomeScreen() {
     });
   }
   const briefs = briefRows.length > 0;
-  const closer = closerCourtsLine(list.closer);
+  const closer = outside ? null : closerCourtsLine(list.closer, located ? formatDistance : undefined);
   const credits = [...new Set(list.courts.filter((c) => c.sourceLicense === 'ODbL-1.0').map(sourceCredit))];
 
   return (
@@ -139,10 +142,14 @@ export default function HomeScreen() {
             )}
           </View>
         ) : null}
-        {data?.scope === 'city' && located ? (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-            No courts mapped near you yet. Showing New York
-          </ThemedText>
+        {outside ? (
+          <View style={styles.outside} testID="home-outside-nyc">
+            <ThemedText type="smallBold">Paume covers New York City for now</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              You look to be outside the city, so these are courts in New York. Check-ins work once you are on a court
+              there.
+            </ThemedText>
+          </View>
         ) : null}
         {data?.source === 'sample' ? (
           <ThemedText type="caption" themeColor="textSecondary" style={styles.note}>
@@ -166,7 +173,7 @@ export default function HomeScreen() {
                 <HomeCourtRow
                   key={c.id}
                   court={c}
-                  distance={located ? formatDistance(c.distanceM) : null}
+                  distance={located && !outside ? formatDistance(c.distanceM) : null}
                   rating={extra?.summary ? homeRatingLine(extra.summary, now) : null}
                   busy={busyNowLine(extra?.busyness, now)}
                   testID={`home-court-${c.id}`}
@@ -216,6 +223,7 @@ const styles = StyleSheet.create({
   checkin: { marginTop: Spacing.four, gap: Spacing.two },
   primer: { gap: Spacing.one, marginBottom: Spacing.three },
   note: { marginBottom: Spacing.three },
+  outside: { gap: Spacing.one, marginBottom: Spacing.three },
   rows: { gap: Spacing.four },
   after: { marginTop: Spacing.three },
   briefRow: { flexDirection: 'row', gap: Spacing.three },
