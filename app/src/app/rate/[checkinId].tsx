@@ -44,7 +44,13 @@ import { venueOf } from '@/lib/venues/venues';
  * with the same matrix (`rating_meters_allowed`).
  */
 export default function RateScreen() {
-  const { checkinId, courtId, at } = useLocalSearchParams<{ checkinId: string; courtId?: string; at?: string }>();
+  const { checkinId, courtId, at, surface } = useLocalSearchParams<{
+    checkinId: string;
+    courtId?: string;
+    at?: string;
+    /** The surface the player picked on the check-in result, so it is not asked twice. */
+    surface?: string;
+  }>();
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -59,7 +65,9 @@ export default function RateScreen() {
       live = false;
     };
   }, [checkinId]);
-  const [draft, setDraft] = useState<RatingDraft>({});
+  const [draft, setDraft] = useState<RatingDraft>(() =>
+    surface && surface in SURFACE_LABELS ? { surfacePlayed: surface as CourtSurface } : {},
+  );
   const profile: RatingProfile = useMemo(() => {
     if (form) return form;
     // No server form (offline or an older backend): the court and its venue's rows say enough.

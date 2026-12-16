@@ -76,7 +76,9 @@
 <li><strong>The check-in.</strong> Court, date and time, the result (verified, pending, or rejected), a score, the reasons, and verification details without coordinates: location accuracy, timing, the device check result, and how many courts were nearby. Rejected attempts are kept too, so we can spot abuse.</li>
 <li><strong>The precise location.</strong> Stored separately, where neither the app nor other players can ever read it. A daily job deletes it once it is 30 days old. Until then we also use it to catch impossible travel between check-ins.</li>
 <li><strong>Points.</strong> The points a check-in earned and the rule that earned them.</li>
+<li><strong>The surface you played.</strong> Taken from the court when it has one kind of surface. At a venue with more than one, such as hard courts and a clay bubble, the app asks which one you played, and your answer is kept with the check-in. Only you see it.</li>
 </ul>
+<p>You can delete a check-in that landed on the wrong court, up to 3 a week. It leaves your record, Stadium and your friends' view at once, its points come off, and a rating from it is withdrawn. We keep the deleted check-in, marked as deleted, so that deleting cannot be used to get around the points and rating limits or the travel check. It is deleted with your account.</p>
 <p>Pending check-ins, and check-ins at courts we list as closed or out of season, go to a review queue so a person can confirm them or update the court. The queue shows the court, never your location.</p>
 <p>The app asks for location only while you use it ("While Using the App"), never in the background. If you say no, you can still browse the map and court pages. Approximate location is not enough to check in, because a check-in confirms you are within about 100 meters of the court.</p>
 
@@ -110,7 +112,8 @@
 <p>You can add a court you played before you had Paume, or without checking in, to your Stadium. We store the court, the month you played (or "a while ago"), an optional short note to yourself, and when you added it. No location is asked for or sent. Only you can see these, friends included. They are marked as logged, not checked in, and they earn no points and do not count toward streaks, goals, ratings, rankings, or how busy a court is.</p>
 
 <h3 id="friends">Friends</h3>
-<p>If you use Friends, we store follow requests and their status, the people you block, the courts you mute, and the check-ins you hide.</p>
+<p>If you use Friends, we store follow requests and their status, the people you block, the courts you mute, and the check-ins you hide. Friends starts with one screen for your age and the community terms, the first time you invite, add a friend or plan a hit.</p>
+<p>When you ask to follow someone, they see how many friends you have in common (a number, not who), the month you joined Paume, and how many check-ins your friends could already see. Never which courts, boroughs, days, or times.</p>
 <p>Friends you approve see your verified check-ins as your username, the court, its borough and surfaces, and the day. A check-in appears at midnight New York time two days after the day you played, and never sooner than 24 hours after you checked in. Friends never see:</p>
 <ul>
 <li>the time you played, or any location;</li>
@@ -209,7 +212,7 @@
 <tr><td>Precise check-in location</td><td>30 days, then a daily job deletes it</td></tr>
 <tr><td>Map query point</td><td>Not stored</td></tr>
 <tr><td>Check-in session codes</td><td>1 day</td></tr>
-<tr><td>Profile, check-ins, points, ratings, rankings, saved courts, courts you added, follows, blocks, mutes, device keys</td><td>Until you delete your account</td></tr>
+<tr><td>Profile, check-ins (deleted ones included, marked as deleted), points, ratings, rankings, saved courts, courts you added, follows, blocks, mutes, device keys</td><td>Until you delete your account</td></tr>
 <tr><td>Friend invite code</td><td>Until you make a new link or delete your account</td></tr>
 <tr><td>Hits and answers to them</td><td>30 days after the hit starts (the link stops working after 24 hours), or sooner if the host deletes their account</td></tr>
 <tr><td>Records used for rate limits (what kind of request and when)</td><td>Until you delete your account</td></tr>
@@ -230,6 +233,7 @@
 <h2 id="choices">Your choices</h2>
 <ul>
 <li><strong>Location.</strong> Allow, deny, or change location access in iOS Settings. Without it you can still browse.</li>
+<li><strong>Check-ins.</strong> Delete one that landed on the wrong court, from your check-ins list.</li>
 <li><strong>Friends.</strong> Use it or not. Hide any check-in, mute a court so it never shows, remove a follower, or block anyone. Make a new invite link to stop the old one.</li>
 <li><strong>Hits.</strong> Share a link only with people you choose. Cancel a hit you host, or say you can't make it, at any time.</li>
 <li><strong>Notifications.</strong> Allow or deny them when asked, switch each kind on or off in Settings, Notifications, and keep quiet hours (10 PM to 8 AM New York time, on by default).</li>

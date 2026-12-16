@@ -7,7 +7,8 @@ import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { checkinSubtitle } from '@/lib/checkin/describe';
-import { useMyRecord } from '@/lib/checkin/mine';
+import { deleteCheckin } from '@/lib/checkin/manage';
+import { checkinSurfaces, useMyRecord } from '@/lib/checkin/mine';
 import { loadMutedCourts, muteCourt, setCheckinHidden, unmuteCourt } from '@/lib/social/api';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtHref } from '@/lib/navigation';
@@ -16,13 +17,17 @@ import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 /**
  * Every check-in, newest first. Only you see this list. Each check-in can be hidden from
  * friends' activity, and each court muted: a muted court (a home court, say) never shows in
- * friends' activity, past or future (`activity_court_mutes`, Court Rule 1).
+ * friends' activity, past or future (`activity_court_mutes`, Court Rule 1). A wrong check-in
+ * can be deleted: it leaves the record, Stadium and friends' activity, and its points come off
+ * (`delete_checkin`, docs/specs/checkin.md section 6).
  */
 export default function CheckinsScreen() {
   useRefreshOnFocus(['checkins']);
   const record = useMyRecord();
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [muted, setMuted] = useState<Record<string, boolean>>({});
+  // Deleted here: gone from the list at once, before the record reloads.
+  const [deleted, setDeleted] = useState<Record<string, boolean>>({});
   const signedIn = record.mode === 'mine';
 
   useEffect(() => {
@@ -68,9 +73,32 @@ export default function CheckinsScreen() {
     );
   };
 
+  const confirmDelete = (id: string, courtName: string) => {
+    Alert.alert(
+      'Delete this check-in?',
+      `${courtName} comes off your record, Stadium and friends' activity, and so do its points. A rating from it is withdrawn. You can delete 3 check-ins a week.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setDeleted((d) => ({ ...d, [id]: true }));
+            deleteCheckin(id).catch((e: unknown) => {
+              setDeleted((d) => ({ ...d, [id]: false }));
+              Alert.alert('Could not delete', e instanceof Error ? e.message : undefined);
+            });
+          },
+        },
+      ],
+    );
+  };
+
+  const shown = record.checkins.filter((c) => !deleted[c.id]);
+
   return (
     <Screen underHeader testID="checkins-screen">
-      {!record.checkins.length ? (
+      {!shown.length ? (
         <View style={styles.empty} testID="checkins-empty">
           {/* A can still to open: the first check-in opens it. */}
           <Sketch name="ball-can" testID="checkins-empty-can" />
@@ -78,14 +106,14 @@ export default function CheckinsScreen() {
         </View>
       ) : (
         <View style={styles.rows}>
-          {record.checkins.map((c) => {
+          {shown.map((c) => {
             const isHidden = hidden[c.id] ?? c.hidden;
             const isMuted = c.courtId ? muted[c.courtId] === true : false;
             return (
               <View key={c.id} style={styles.item}>
                 <LinkRow
                   href={c.courtId ? courtHref(c.courtId) : undefined}
-                  surface={markerSurface(c.surfaces)}
+                  surface={markerSurface(checkinSurfaces(c))}
                   title={c.courtName}
                   subtitle={
                     isMuted
@@ -119,6 +147,16 @@ export default function CheckinsScreen() {
                       </ThemedText>
                     </Pressable>
                   ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete check-in at ${c.courtName}`}
+                    onPress={() => confirmDelete(c.id, c.courtName)}
+                    hitSlop={8}
+                    testID={`checkin-delete-${c.id}`}>
+                    <ThemedText type="link" themeColor="textSecondary">
+                      Delete check-in
+                    </ThemedText>
+                  </Pressable>
                 </View>
               </View>
             );

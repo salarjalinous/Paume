@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LusiHicStamp } from '@/components/checkin/stamp';
+import { SurfaceQuestion } from '@/components/checkin/surface-question';
 import { PlayedWithNote } from '@/components/hits/played-with-note';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
+import type { CourtSurface } from '@/lib/courts/types';
 import { pointsHref, shareStampHref } from '@/lib/navigation';
 import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { recordedElsewhereLine } from '@/lib/venues/venues';
@@ -36,8 +38,8 @@ type Props = {
   tappedName?: string | null;
   onDone(): void;
   onRetry(): void;
-  /** Opens the rating sheet for a verified check-in. */
-  onRate?(checkinId: string, courtId: string): void;
+  /** Opens the rating sheet for a verified check-in, with the surface picked here, if any. */
+  onRate?(checkinId: string, courtId: string, surface?: CourtSurface | null): void;
   /** Quick busyness report; shown only when the reporting endpoint is live (docs/specs/busyness.md). */
   onReportFree?(choice: FreeCourts): void;
 };
@@ -55,6 +57,7 @@ export function ResultView({
 }: Props) {
   const theme = useTheme();
   const [free, setFree] = useState<FreeCourts | null>(null);
+  const [surface, setSurface] = useState<CourtSurface | null>(null);
 
   if (state.kind === 'verifying') {
     return (
@@ -160,6 +163,8 @@ export function ResultView({
           <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="checkin-points-help" />
         </View>
       ) : null}
+      {/* At a venue with more than one surface: which one, so Stadium never counts both. */}
+      {r.repeat ? null : <SurfaceQuestion checkinId={r.checkin_id} onAnswer={setSurface} />}
       {onReportFree ? (
         <View style={[styles.report, { borderTopColor: theme.rule }]} testID="checkin-free-report">
           <ThemedText type="smallBold">How many courts were free when you arrived?</ThemedText>
@@ -179,7 +184,7 @@ export function ResultView({
         {canRate ? (
           <Button
             label="Rate this court"
-            onPress={() => onRate!(r.checkin_id!, court.id)}
+            onPress={() => onRate!(r.checkin_id!, court.id, surface)}
             primary
             testID="checkin-rate"
           />

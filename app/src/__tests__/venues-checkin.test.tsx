@@ -15,9 +15,14 @@ import { clearVenuesForTests, venuesFromRows, type CourtVenueRow } from '@/lib/v
 
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/checkin/stamp', () => ({ LusiHicStamp: () => null }));
+// A live fix the watch hands over at once, when a test sets one.
+const mockWatchFix: { value: unknown } = { value: null };
 jest.mock('expo-location', () => ({
   useForegroundPermissions: () => [{ granted: true, canAskAgain: true, ios: { accuracy: 'full' } }, jest.fn()],
-  watchPositionAsync: jest.fn().mockResolvedValue({ remove: () => {} }),
+  watchPositionAsync: jest.fn(async (_opts: unknown, cb: (l: unknown) => void) => {
+    if (mockWatchFix.value) cb(mockWatchFix.value);
+    return { remove: () => {} };
+  }),
   getLastKnownPositionAsync: jest.fn(async () => ({
     coords: { latitude: 40.7208, longitude: -73.9507, accuracy: 8 },
     timestamp: Date.now(),
@@ -112,6 +117,7 @@ const recorded: VerifyResponse = {
 };
 
 beforeEach(() => {
+  mockWatchFix.value = null;
   clearCourtCacheForTests();
   clearVenuesForTests();
   rememberCourts([courtFromRow(base)]);
@@ -149,6 +155,29 @@ it('says nothing extra when the tapped court is the one recorded', async () => {
   await fireEvent.press(screen.getByTestId('checkin-submit'));
   expect(await screen.findByTestId('checkin-done')).toBeTruthy();
   expect(screen.queryByTestId('checkin-recorded-elsewhere')).toBeNull();
+});
+
+it("says You're not at X when the live fix is far from the tapped court", async () => {
+  mockVenues.rows = [];
+  // In Prospect Park, about 7.5 km from McCarren Park.
+  mockWatchFix.value = { coords: { latitude: 40.6512, longitude: -73.9716, accuracy: 8 }, timestamp: Date.now(), mocked: false };
+  await renderRouter({ checkin: CheckinScreen }, { initialUrl: `/checkin?courtId=${OUTDOOR}` });
+  await act(async () => {});
+  expect(await screen.findByTestId('checkin-not-here')).toHaveTextContent(
+    /You're not at McCarren Park \(.+ away\)\. A check-in records the court you are on\./,
+  );
+  expect(screen.queryByText(/At McCarren Park\?/)).toBeNull();
+  // The tap still goes through: the server records the court the player is on.
+  expect(screen.getByTestId('checkin-submit')).toBeTruthy();
+});
+
+it('at the twin row the player is at the venue: no "not at" line', async () => {
+  // Standing at the bubble while the outdoor row was tapped.
+  mockWatchFix.value = { coords: { latitude: 40.72083, longitude: -73.9507, accuracy: 8 }, timestamp: Date.now(), mocked: false };
+  await renderRouter({ checkin: CheckinScreen }, { initialUrl: `/checkin?courtId=${OUTDOOR}` });
+  await act(async () => {});
+  expect(await screen.findByTestId('checkin-swap-notice')).toBeTruthy();
+  expect(screen.queryByTestId('checkin-not-here')).toBeNull();
 });
 
 it('the court page lists the venue rows as sections, the current one marked', async () => {

@@ -25,7 +25,16 @@ import type { CheckinSignals } from '@/lib/checkin/types';
 import { computeGoals, goalCelebration, type Goal } from '@/lib/goals/goals';
 import { accountStepParams } from '@/lib/navigation';
 import { extendedStreak } from '@/lib/streak/weekly';
-import { checkinSwapNotice, expectedCheckinRow, venueOf } from '@/lib/venues/venues';
+import { formatDistance } from '@/lib/geo/format';
+import {
+  checkinSwapNotice,
+  distanceFromTapped,
+  expectedCheckinRow,
+  notHereLine,
+  venueOf,
+  type Venue,
+} from '@/lib/venues/venues';
+import type { Court } from '@/lib/courts/types';
 
 type Session = { id: string; nonce: string; openedAt: number };
 
@@ -61,6 +70,24 @@ export default function CheckinScreen() {
   const venue = hinted ? venueOf(venues, hinted.id) : null;
   const expected = hinted ? expectedCheckinRow(hinted, venue) : null;
   const swapNotice = hinted && expected ? checkinSwapNotice(hinted, expected, venue) : null;
+  // The live fix against the tapped court's place: "You're not at X" before the tap, rounded
+  // to 100 m so the line does not flicker. Null while it could still be recorded there.
+  const place = useRef<{ tapped: Court; venue: Venue | null } | null>(null);
+  const [away, setAway] = useState<number | null>(null);
+  const updateAway = useCallback((l: Location.LocationObject | null) => {
+    const p = place.current;
+    if (!p || !l) return;
+    const d = distanceFromTapped(
+      { latitude: l.coords.latitude, longitude: l.coords.longitude, accuracyM: l.coords.accuracy ?? null },
+      p.tapped,
+      p.venue,
+    );
+    setAway(d === null ? null : Math.round(d / 100) * 100);
+  }, []);
+  useEffect(() => {
+    place.current = hinted ? { tapped: hinted, venue } : null;
+    updateAway(fix.current);
+  }, [hinted, venue, updateAway]);
 
   // Check-ins belong to an account: sign in, then pick the name for the stamp. Both steps
   // carry `next=checkin` and the court hint, and come back here when done.
@@ -96,12 +123,13 @@ export default function CheckinScreen() {
     // Every update, even standing still, so a fresh fix is on hand at the tap.
     Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 0 }, (l) => {
       fix.current = l;
+      updateAway(l);
     }).then((s) => (alive ? (sub = s) : s.remove()));
     return () => {
       alive = false;
       sub?.remove();
     };
-  }, [granted, signedIn, prepareSession]);
+  }, [granted, signedIn, prepareSession, updateAway]);
 
   async function checkIn() {
     if (state?.kind === 'verifying') return;
@@ -178,10 +206,10 @@ export default function CheckinScreen() {
         username={profile?.username ?? null}
         tappedName={hinted?.name ?? null}
         onDone={() => router.back()}
-        onRate={(checkinId, courtId) =>
+        onRate={(checkinId, courtId, surface) =>
           router.replace({
             pathname: '/rate/[checkinId]',
-            params: { checkinId, courtId, at: new Date().toISOString() },
+            params: { checkinId, courtId, at: new Date().toISOString(), ...(surface ? { surface } : {}) },
           } as unknown as Href)
         }
         onRetry={() => {
@@ -242,12 +270,18 @@ export default function CheckinScreen() {
         <Sketch name="racket" size="small" testID="checkin-ready-racket" />
       </View>
       <ThemedText type="title">Check in</ThemedText>
-      <ThemedText themeColor="textSecondary">
-        {expected
-          ? `At ${expected.name}? Tap once you are on court.`
-          : 'Tap once you are on court. Paume finds the court from your location.'}
-      </ThemedText>
-      {swapNotice ? (
+      {away !== null && hinted ? (
+        <ThemedText type="smallBold" testID="checkin-not-here">
+          {notHereLine(venue?.name ?? hinted.name, formatDistance(away))}
+        </ThemedText>
+      ) : (
+        <ThemedText themeColor="textSecondary">
+          {expected
+            ? `At ${expected.name}? Tap once you are on court.`
+            : 'Tap once you are on court. Paume finds the court from your location.'}
+        </ThemedText>
+      )}
+      {swapNotice && away === null ? (
         <ThemedText type="small" testID="checkin-swap-notice">
           {swapNotice}
         </ThemedText>

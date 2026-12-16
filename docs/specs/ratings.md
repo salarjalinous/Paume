@@ -68,7 +68,7 @@ At a venue with more than one surface (a hard outdoor Parks site and a clay bubb
 - `my_court_rating(p_court_id)` (authenticated, own rows only), over the court and its venue's rows: `rating` (the caller's latest meters, day and court), `rate` (a check-in they can still rate: rate_court's gates), `rank_court_id` (a court there with their verified check-in, this one first). Null signed out.
 - `rating_form(p_checkin_id)` (authenticated, own check-in only): `kind`, `access`, `lit`, and `surfaces` when there are 2 or more.
 - Low rating: scale meters (now including air and temperature) average 2 or less.
-- `status`: `counted`, `quarantined` (held for review), `removed` (moderation or a reviewer). Businesses never change it. `hold_reason` (`rater_burst`, `young_accounts`, `low_new_accounts`) says why a rating is held; `reviewed_at` marks a reviewer's decision.
+- `status`: `counted`, `quarantined` (held for review), `removed` (moderation or a reviewer), `withdrawn` (its check-in was deleted by the player, `delete_checkin`; out of every summary and of "Your rating", still counted for the 7 day rule). Businesses never change it. `hold_reason` (`rater_burst`, `young_accounts`, `low_new_accounts`) says why a rating is held; `reviewed_at` marks a reviewer's decision.
 
 ## 4. Anti-gaming
 

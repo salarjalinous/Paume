@@ -10,11 +10,11 @@ User story: "After my match at McCarren I open Paume, tap I played here, and see
 
 ## 2. Flow
 
-1. **Open check-in** (Check in tab, or a court page, which passes its id as a hint). Signed out goes to sign-in; no username goes to choose-username.
+1. **Open check-in** (Check in tab, or a court page, which passes its id as a hint). Signed out goes to sign-in; no username goes to choose-username. With a hint, the screen compares the live fix to the hinted court before the tap: when no row of its venue is within 500 m plus up to 100 m of fix uncertainty (the most `checkin_candidates` could match), it says "You're not at Central Park Tennis Center (3.2 km away). A check-in records the court you are on." in place of "At X?". Twin rows count as one place.
 2. **Location primer**, then the OS prompt. Approximate location is refused with a Settings link: the geofence means nothing at 1 km.
 3. **Session.** `checkin-session` returns a one-time nonce valid 5 minutes. On iOS the app registers its App Attest key in the background.
 4. **Tap.** The app needs a fix under 30 s old (`freshFix`), builds the signals, signs them with App Attest where available, and posts to `verify-checkin`.
-5. **Result.** Verified: stamp in clay ink, points line ("+35 points, a new court for you"; "On your record. This court earns no points right now."; past the daily limit "On your record. No points this time; your stamp and streak still count."). Pending: stamp in pencil, "We couldn't confirm this one right away, so we'll check it. You can rate the court once it is confirmed." Under the points line, "How points work" opens `app/points.tsx`, the plain rules from `lib/checkin/points.ts` (also linked from Stadium; a test checks its numbers against the migrations). Rejected: reason and one tip. No network: "Try again when you have signal" (an offline queue is a follow-up task, below).
+5. **Result.** Verified: stamp in clay ink, points line ("+35 points, a new court for you"; "On your record. This court earns no points right now."; past the daily limit "On your record. No points this time; your stamp and streak still count."). Pending: stamp in pencil, "We couldn't confirm this one right away, so we'll check it. You can rate the court once it is confirmed." Under the points line, "How points work" opens `app/points.tsx`, the plain rules from `lib/checkin/points.ts` (also linked from Stadium; a test checks its numbers against the migrations). When the server recorded another court than the one tapped (`hint_used: false`), the result says "Recorded at X, not Y." At a venue with two surface families or more, "Which surface did you play?" sits under the stamp (section 5). Rejected: reason and one tip. No network: "Try again when you have signal" (an offline queue is a follow-up task, below).
 
 ## 3. Scoring (server only, `supabase/functions/_shared/score.ts`)
 
@@ -83,7 +83,9 @@ Response:
 
   Keys `mon` to `sun`; a missing day or `[]` is closed that day; up to 4 intervals a day, `HH:MM` from `00:00` to `24:00`, open before close. A venue open past midnight lists the rest on the next day. `null` means hours unknown: no hours check. `{}` is refused (`court_hours_valid` check constraint). `court_open_at(hours, at)` counts the 30 minutes after each close as open, because players check in as they walk off. A check-in outside the hours is verified and on the record, earns no points, cannot be rated, and goes to `review_queue` as `court_status` with `outside_hours: true`, so wrong hours get fixed. Clients may read `hours` (public venue facts). The seed fills it per venue from the venue's own page, null when unclear (`courts-catalog.md` section 3a).
 - Verified check-ins at closed or out-of-season courts count for the record and go to `review_queue` as `court_status`, so the catalog learns when a court reopens.
-- Clients read their own check-ins without signals, and may only toggle `hide_from_activity`.
+- Clients read their own check-ins without signals, and may only toggle `hide_from_activity`. Deleted check-ins are not readable by their owner.
+- `played_surface` (nullable): the surface played. A trigger sets it from the court when its place (venue rows, or the row alone) has one surface family (hard; clay with green clay; grass with artificial grass; carpet). At a place with two families or more it stays null until the player answers on the result screen (`checkin_surface_form`, `set_checkin_surface`: own check-in, a surface the place has, 30 days) or the rate screen's surface question (copied by a trigger on `court_ratings`). Stadium surface counts, NYC goals and the history glyph and subtitle count only the played surface: a mixed venue without an answer counts no surface, never both.
+- Delete (`delete_checkin`, owner only, verified or pending, at most 3 in 7 days): status becomes `deleted` with `deleted_at` and `deleted_status`; the row is kept for abuse checks. One negative `checkin_deleted` ledger row takes its points off; when it carried the `new_court` bonus and another scoring check-in at the venue remains, the bonus moves to the earliest of those. Its rating is `withdrawn` (still counts toward the 7 day rule at that court). When no other verified check-in at the court remains, the court leaves the player's ranked list and its comparisons go. Live busyness reports from it become `held`; open review items are dismissed. It leaves the record, Stadium, streaks, goals and friends' activity at once. Its `played` ledger row stays, so the 12 hour cooldown and the daily cap still count it (a delete never frees a cooldown), and the travel check and hourly cap still see it. Check-ins it blocked are not re-scored.
 
 ## 6. Edge cases
 
@@ -99,6 +101,9 @@ Response:
 | 23:50 and 00:10 at one court | Two stamps, the second earns nothing (`points_cooldown`) |
 | Check-in 12 km from one made 5 minutes earlier | Pending (`fast_travel`), a person reviews it |
 | Account deleted | Check-ins, points, locations cascade |
+| Wrong court recorded | "Delete check-in" in the check-ins list, with one plain confirm; points come off, the rating is withdrawn |
+| Delete, then check in again at the same court within 12 hours | Allowed, verified, no points (`points_cooldown`) |
+| Prospect Park Tennis Center (green clay and hard) | "Which surface did you play?" on the result; Stadium counts the answer only |
 
 ## 7. Follow-ups (agent-sized)
 

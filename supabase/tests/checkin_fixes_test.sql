@@ -271,6 +271,18 @@ do $$ begin
   assert not has_function_privilege('anon', 'public.set_checkin_surface(uuid, text)', 'execute'), 'anon can set surfaces';
 end $$;
 
+-- Guard: readers of check-ins list the statuses they want (verified, pending), so a
+-- deleted check-in drops out. A reader that only excludes 'rejected' would let it back in.
+do $$
+declare got text;
+begin
+  select coalesce(string_agg(p.proname, ',' order by p.proname), '') into got
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosrc ilike '%public.checkins%'
+      and p.prosrc ~* '[a-z_]+\.status\s*(<>|!=)\s*''rejected''';
+  assert got = '', format('check-in readers that only exclude rejected: %s', got);
+end $$;
+
 -- Follow request context ------------------------------------------------------------------
 -- Rex: two released check-ins, one hidden, one from today (not released yet).
 insert into public.checkins (user_id, court_id, checked_in_at, played_on, status, score, hide_from_activity) values

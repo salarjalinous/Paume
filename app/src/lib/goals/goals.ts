@@ -1,4 +1,5 @@
 import type { MyCheckin } from '@/lib/checkin/mine';
+import { checkinSurfaces } from '@/lib/checkin/surface';
 import { NYC_CENTER } from '@/lib/courts/discover';
 import { surfaceFamily, type SurfaceFamily } from '@/lib/courts/types';
 import { isNightAt } from '@/lib/time/sunset';
@@ -82,8 +83,8 @@ const GOAL_SURFACE_WORDS: Record<GoalSurface, string> = {
   indoor: 'an indoor or carpet court',
 };
 
-export function goalSurfaces(c: Pick<MyCheckin, 'surfaces' | 'indoor'>): GoalSurface[] {
-  const fams = new Set<SurfaceFamily>(c.surfaces.map(surfaceFamily).filter((f): f is SurfaceFamily => f !== null));
+export function goalSurfaces(c: Pick<MyCheckin, 'surfaces' | 'indoor' | 'playedSurface'>): GoalSurface[] {
+  const fams = new Set<SurfaceFamily>(checkinSurfaces(c).map(surfaceFamily).filter((f): f is SurfaceFamily => f !== null));
   return GOAL_SURFACES.filter((s) => (s === 'indoor' ? fams.has('carpet') || c.indoor === true : fams.has(s)));
 }
 
