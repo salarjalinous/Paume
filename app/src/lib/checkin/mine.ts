@@ -23,6 +23,10 @@ export type MyCheckin = {
   access?: CourtAccess | null;
   /** Season start as month * 100 + day; with `indoor` it marks a winter bubble. */
   seasonOpenMd?: number | null;
+  /** Season end as month * 100 + day, for the Court Passport's in-season check. */
+  seasonCloseMd?: number | null;
+  /** The server's reason codes (a no-points reason such as court_not_scoring lands here). */
+  reasons?: string[];
   playedOn: string;
   checkedInAt: Date;
   status: CheckinStatus;
@@ -36,6 +40,7 @@ type Row = {
   checked_in_at: string;
   status: CheckinStatus;
   hide_from_activity: boolean;
+  reasons?: string[] | null;
   courts: {
     name: string;
     surfaces: CourtSurface[] | null;
@@ -46,6 +51,7 @@ type Row = {
     lit?: boolean | null;
     access?: CourtAccess | null;
     season_open_md?: number | null;
+    season_close_md?: number | null;
   } | null;
 };
 
@@ -63,6 +69,8 @@ export function rowToCheckin(r: Row): MyCheckin {
     lit: r.courts?.lit ?? null,
     access: r.courts?.access ?? null,
     seasonOpenMd: r.courts?.season_open_md ?? null,
+    seasonCloseMd: r.courts?.season_close_md ?? null,
+    reasons: r.reasons ?? [],
     playedOn: r.played_on,
     checkedInAt: new Date(r.checked_in_at),
     status: r.status,
@@ -77,7 +85,7 @@ export async function loadMyCheckins(): Promise<MyCheckin[]> {
   const { data, error } = await supabase
     .from('checkins')
     .select(
-      'id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough, venue_id, venues(name), indoor, lit, access, season_open_md)',
+      'id, court_id, played_on, checked_in_at, status, hide_from_activity, reasons, courts(name, surfaces, borough, venue_id, venues(name), indoor, lit, access, season_open_md, season_close_md)',
     )
     .in('status', ['verified', 'pending'])
     .order('checked_in_at', { ascending: false })

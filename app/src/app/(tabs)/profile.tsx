@@ -18,6 +18,7 @@ import { Section } from '@/components/ui/section';
 import { TextButton } from '@/components/ui/button';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
+import { useHitLogs } from '@/hooks/use-hit-logs';
 import { useLoggedSessions } from '@/hooks/use-logged-sessions';
 import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,8 +31,19 @@ import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
 import { computeGoals } from '@/lib/goals/goals';
+import { partnerLine, partnerStats } from '@/lib/hitlog/hitlog';
 import { courtsPlayedLine, loggedPlaces } from '@/lib/logged/logged';
-import { checkinsHref, courtHref, friendInviteHref, logSessionHref, pointsHref, shareStampHref } from '@/lib/navigation';
+import {
+  checkinsHref,
+  courtHref,
+  friendInviteHref,
+  logSessionHref,
+  passportHref,
+  pointsHref,
+  shareStampHref,
+  yearReviewHref,
+} from '@/lib/navigation';
+import { passportPages, passportSummary } from '@/lib/passport/passport';
 import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { useMyRanking } from '@/lib/ranking/use-my-ranking';
@@ -48,7 +60,9 @@ const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
 /**
  * Stadium (docs/specs/ui-build.md): your figures, the surfaces you have played drawn as
  * courts, your ranked list, your courts by how often you play them, the courts you want to
- * play and your favorites (docs/specs/saved-courts.md), NYC goals, and a link to every check-in.
+ * play and your favorites (docs/specs/saved-courts.md), NYC goals, the Court Passport, and a link
+ * to every check-in. Hit log figures ("Played with", doubles) and the year in review come from the
+ * player's own private hit log and check-ins (docs/specs/hit-log.md).
  * Courts played without a check-in can be logged (docs/specs/logged-sessions.md): they join
  * the courts figure ("12 checked in, 5 logged") and their own section with a plain outline
  * stamp, and never touch the streak, points, goals, surfaces or boroughs, which stay on
@@ -58,7 +72,7 @@ const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
  */
 export default function ProfileScreen() {
   const now = useMemo(() => new Date(), []);
-  useRefreshOnFocus(['checkins', 'profile', 'ranking', 'saved', 'logged']);
+  useRefreshOnFocus(['checkins', 'profile', 'ranking', 'saved', 'logged', 'hitlog']);
   const session = useSession();
   const record = useMyRecord();
   const { profile: loadedProfile } = useProfile();
@@ -83,6 +97,12 @@ export default function ProfileScreen() {
   const rankedCourts = useCourts(topIds);
   const saved = useSavedCourts();
   const logged = useLoggedSessions();
+  // Hit log figures (docs/specs/hit-log.md): friends tagged and doubles, from the player's own
+  // logs on verified check-ins. Private, no points.
+  const hitLogs = useHitLogs();
+  const partners = partnerStats(signedIn ? hitLogs.logs : [], verified);
+  const passport = passportSummary(passportPages(verified));
+  const latestYear = verified[0] ? Number(verified[0].playedOn.slice(0, 4)) : null;
   // Logged courts not since checked in at (a check-in at the court or its venue supersedes them).
   const logPlaces = loggedPlaces(signedIn ? logged.sessions : [], checkins);
   const courtsPlayed = stadium.courts + logPlaces.length;
@@ -164,6 +184,11 @@ export default function ProfileScreen() {
           {points.toLocaleString('en-US')} points
         </ThemedText>
       ) : null}
+      {signedIn && (partners.playedWith || partners.doubles) ? (
+        <ThemedText type="caption" themeColor="textSecondary" testID="profile-partners">
+          {partnerLine(partners.playedWith, partners.doubles)}
+        </ThemedText>
+      ) : null}
       {signedIn ? (
         <View style={styles.links}>
           <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="profile-points-help" />
@@ -175,6 +200,14 @@ export default function ProfileScreen() {
             />
           ) : null}
           <TextButton label="Invite a friend" onPress={() => router.push(friendInviteHref)} testID="profile-invite" />
+          {latestYear ? (
+            <TextButton
+              label={`Your ${latestYear}`}
+              accessibilityLabel={`Your ${latestYear} in review`}
+              onPress={() => router.push(yearReviewHref(latestYear))}
+              testID="profile-year"
+            />
+          ) : null}
           {!firstTime && !logPlaces.length ? (
             <TextButton
               label="Add a court you've played"
@@ -237,6 +270,17 @@ export default function ProfileScreen() {
       ) : null}
 
       {signedIn && record.mode === 'mine' && !record.error ? <GoalList goals={goals} /> : null}
+      {signedIn && record.mode === 'mine' && !record.error ? (
+        <Section title="Court Passport" seeAll={passportHref} testID="profile-passport">
+          <Pressable
+            accessibilityRole="link"
+            accessibilityHint="Opens your NYC Court Passport"
+            onPress={() => router.push(passportHref)}
+            testID="profile-passport-open">
+            <ThemedText type="small">{passport}</ThemedText>
+          </Pressable>
+        </Section>
+      ) : null}
 
       {ranking.length ? (
         <Section title="Your top courts" testID="profile-ranking">

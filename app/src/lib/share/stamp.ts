@@ -42,11 +42,15 @@ export type ShareOutcome = 'shared' | 'unavailable';
 
 /**
  * Captures the card as a PNG (react-native-view-shot, Expo's documented `captureRef`)
- * and opens the share sheet (expo-sharing). The file sits in the app's cache.
+ * and opens the share sheet (expo-sharing). The file sits in the app's cache. The year in
+ * review card (app/year.tsx) goes out the same way.
  */
-export async function shareStampImage(card: RefObject<ComponentRef<typeof View> | null>): Promise<ShareOutcome> {
+export async function shareStampImage(
+  card: RefObject<ComponentRef<typeof View> | null>,
+  dialogTitle = 'Share your stamp',
+): Promise<ShareOutcome> {
   if (!(await Sharing.isAvailableAsync())) return 'unavailable';
   const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile' });
-  await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share your stamp' });
+  await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle });
   return 'shared';
 }

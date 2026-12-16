@@ -78,3 +78,14 @@ export const shareStampHref = (s: { date: string; court: string }): Href =>
 /** "Add a court you've played" (app/log.tsx): a court that was played without a check-in. */
 export const logSessionHref = (courtId?: string): Href =>
   ({ pathname: '/log', params: courtId ? { courtId } : {} }) as unknown as Href;
+
+/** The private hit log for one of the player's own check-ins (app/hit-log/[checkinId].tsx). */
+export const hitLogHref = (checkinId: string): Href =>
+  ({ pathname: '/hit-log/[checkinId]', params: { checkinId } }) as unknown as Href;
+
+/** Year in review (app/year.tsx), for one calendar year or the latest played. */
+export const yearReviewHref = (year?: number): Href =>
+  ({ pathname: '/year', params: year ? { year: String(year) } : {} }) as unknown as Href;
+
+/** The NYC Court Passport (app/passport.tsx). */
+export const passportHref: Href = '/passport' as Href;
