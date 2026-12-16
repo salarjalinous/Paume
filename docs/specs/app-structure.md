@@ -12,7 +12,7 @@ Status: v3, 2026-12-15. Tabs renamed and reordered with the founder's OK (Map, R
 | Friends | `(tabs)/social` | Friends activity (court and day), find friends, requests; can be hidden by a PostHog flag |
 | Stadium | `(tabs)/profile` | your figures (courts, boroughs, week streak); before the first check-in, "Next up" (a court open this week and how check-in works); surfaces played drawn as courts; NYC goals; the Court Passport (`passport`); "Played with" and doubles counts and "Your <year>" (`year`) from the private hit log (`docs/specs/hit-log.md`); your top courts from your ranking, your courts by plays, points |
 
-Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*` (including `friends/invite` and the full-screen `friends/qr`), `moderation`, `share-stamp` (modal), `u/[code]` (friend invite), `c/[id]` (redirects to `court/[id]`), `guides/index` and `guides/[id]` (winter guides).
+Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*` (including `friends/invite` and the full-screen `friends/qr`), `moderation`, `share-stamp` (modal), `u/[code]` (friend invite), `c/[id]` (redirects to `court/[id]`), `guides/index` and `guides/[id]` (winter guides and the editorial `guides/permits`), `seasons` (season calendar) and `permit` (permit wallet, `docs/specs/seasons-permits.md`).
 
 ## Links
 

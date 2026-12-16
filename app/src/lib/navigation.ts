@@ -92,3 +92,8 @@ export const yearReviewHref = (year?: number): Href =>
 
 /** The NYC Court Passport (app/passport.tsx). */
 export const passportHref: Href = '/passport' as Href;
+
+/** The season calendar, the permit wallet and the permit guide (docs/specs/seasons-permits.md). */
+export const seasonsHref = '/seasons' as Href;
+export const permitHref = '/permit' as Href;
+export const permitGuideHref = { pathname: '/guides/[id]', params: { id: 'permits' } } as unknown as Href;

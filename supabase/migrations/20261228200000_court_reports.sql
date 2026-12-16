@@ -116,6 +116,9 @@ alter table public.moderation_removals add constraint moderation_removals_target
 -- A tip the word filter held files a report with no reporter, so it reaches the moderator
 -- inbox and the email alert like any other report.
 alter table public.content_reports alter column reporter_id drop not null;
+-- Only the word filter files a report with no reporter, and only on a tip.
+alter table public.content_reports add constraint content_reports_reporter_or_filter
+  check (reporter_id is not null or target_kind = 'tip');
 
 create function public.court_tips_on_removal() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -139,8 +142,12 @@ language sql stable security definer set search_path = '' as $$
     and (viewer is null or not public.is_blocked_between(viewer, t.user_id))
     and exists (
       select 1 from public.checkins k join public.courts c on c.id = t.court_id
-      where k.id = t.checkin_id and k.status = 'verified' and public.court_reports_ok(c)
+      where k.id = t.checkin_id and k.status = 'verified' and not k.hide_from_activity
+        and public.court_reports_ok(c)
     )
+    -- A tip says "this username played here", so it follows the author's activity choices:
+    -- a hidden check-in or a muted court keeps it off the page.
+    and not exists (select 1 from public.activity_court_mutes m where m.user_id = t.user_id and m.court_id = t.court_id)
     and not exists (select 1 from public.moderation_removals r where r.target_kind = 'tip' and r.target_id = t.id)
     and not exists (select 1 from public.moderation_removals r where r.target_kind = 'checkin' and r.target_id = t.checkin_id),
   false)
@@ -551,7 +558,11 @@ begin
     select count(distinct r.reporter_id) into reporters
       from public.content_reports r
       where r.target_kind = 'tip' and r.target_id = t.id and r.status = 'open' and r.reporter_id is not null;
-    if p_reason in ('sexual', 'stalking', 'privacy', 'harassment', 'hate', 'child_safety') or reporters >= 2 then
+    -- One report holds a tip at once only from an account at least 7 days old, so a new account
+    -- cannot blank a court's tips; younger accounts need a second reporter.
+    if (p_reason in ('sexual', 'stalking', 'privacy', 'harassment', 'hate', 'child_safety')
+        and exists (select 1 from public.profiles pr where pr.id = me and pr.created_at < now() - interval '7 days'))
+       or reporters >= 2 then
       update public.court_tips set state = 'held', held_reason = 'reports' where id = t.id and state = 'live';
     end if;
   end if;

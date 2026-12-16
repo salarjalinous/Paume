@@ -26,6 +26,9 @@ const mockDb = {
 };
 const mockRecord: { checkins: MyCheckin[] } = { checkins: [] };
 
+// Stadium's "Rank later" list keeps set-aside courts on the phone (lib/ranking/set-aside.ts).
+jest.mock('@/lib/ranking/set-aside', () => ({ loadSetAside: async () => [], setAsideForLater: async () => {} }));
+
 jest.mock('@/lib/supabase', () => {
   const client = {
     from: (table: string) => {

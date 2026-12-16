@@ -105,8 +105,8 @@ fi
 PRIVACY="$SITE/privacy/index.html"
 if [ -f "$PRIVACY" ]; then
   grep -q '<p class="draft">Draft pending review</p>' "$PRIVACY" || fail "privacy/index.html lost its draft banner"
-  for id in checkins map ratings tips rankings saved hits sharing friends invites reports notifications analytics \
-    providers retention delete; do
+  for id in checkins map ratings tips rankings saved hits sharing friends invites reports notifications \
+    planning-notifications permit-wallet analytics providers retention delete; do
     grep -q "id=\"$id\"" "$PRIVACY" || fail "privacy/index.html has no #$id section"
   done
   grep -q 'Expo' "$PRIVACY" || fail "privacy/index.html does not name Expo (push notifications)"

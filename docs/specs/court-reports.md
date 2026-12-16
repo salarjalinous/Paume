@@ -67,3 +67,9 @@ Functions: `court_reports(court)` (anon and authenticated: everything the page s
 - Filing 311 reports from Paume or showing their status (the city's API needs an account per filer; later, with the Parks conservancies).
 - Tips on a venue as a whole (each court row keeps its own; a Parks site and its bubble have different nets).
 - Venue responses to tips.
+
+## Security review changes (2026-12-16)
+
+- A tip follows its author's activity choices: a hidden check-in or a muted court keeps the tip off the court page (`court_tip_visible`).
+- One report for sexual content, stalking, privacy, harassment, hate or child safety holds a tip at once only when the reporter's account is at least 7 days old; younger accounts need a second reporter, so a new account cannot blank a court's tips.
+- Only tip reports (word filter holds) may have no reporter.

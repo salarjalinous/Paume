@@ -264,14 +264,47 @@ begin
   -- Live busyness reports from it stop counting; open review items for it are moot.
   update public.busyness_reports set status = 'held'
     where checkin_id = k.id and status in ('counted', 'quarantined');
-  update public.review_queue set status = 'dismissed'
+  -- The item keeps a note that the player, not a reviewer, closed it, so a reviewer looking
+  -- back at a pending check-in (mock location, fast travel) sees that it was deleted.
+  update public.review_queue
+    set status = 'dismissed', payload = payload || jsonb_build_object('owner_deleted_at', now())
     where checkin_id = k.id and status = 'open';
+  -- A "Rate X?" nudge for it that has not gone out yet is dropped.
+  update public.notification_outbox set status = 'skipped', title = null, body = null
+    where dedupe_key = 'rate_nudge:' || k.id::text and status = 'pending';
 
   return jsonb_build_object(
     'points_removed', v_total - case when v_heir is not null then v_new else 0 end,
     'ratings_withdrawn', v_ratings,
     'unranked', v_unranked
   );
+end;
+$$;
+
+-- confirm_checkin as in 20261214020000_checkins.sql, but it takes the check-in lock before it
+-- reads the status, so a reviewer's confirm racing the owner's delete cannot turn a deleted
+-- check-in back into a verified one with points.
+create or replace function public.confirm_checkin(p_checkin_id uuid)
+returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare k record; v_points int;
+begin
+  select ck.user_id into k from public.checkins ck where ck.id = p_checkin_id;
+  if found then
+    perform pg_advisory_xact_lock(hashtextextended(k.user_id::text, 0));
+  end if;
+  select ck.id, ck.user_id into k
+    from public.checkins ck where ck.id = p_checkin_id and ck.status = 'pending' and ck.court_id is not null
+    for update;
+  if not found then
+    raise exception 'check-in % is not pending with a court', p_checkin_id;
+  end if;
+  update public.checkins set status = 'verified' where id = k.id;
+  update public.review_queue set status = 'resolved'
+    where checkin_id = k.id and kind = 'pending_checkin' and status = 'open';
+  select a.points into v_points from public.award_checkin_points(k.id) a;
+  return v_points;
 end;
 $$;
 
@@ -369,7 +402,7 @@ $$;
 -- friends delay). No courts, no days, no times.
 create function public.follow_requests_context()
 returns table (username text, mutual_friends integer, joined_month text, checkins integer)
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.require_social();
 begin
   perform public.bump_rate('follow_requests_context', 120, 1000);

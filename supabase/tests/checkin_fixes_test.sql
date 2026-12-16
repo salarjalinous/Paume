@@ -246,6 +246,10 @@ insert into pg_temp.ids values
   ('cat_2', pg_temp.checkin('c5000000-0000-0000-0000-000000000003', 'c5100000-0000-0000-0000-000000000021', pg_temp.at_ny(3))),
   ('cat_3', pg_temp.checkin('c5000000-0000-0000-0000-000000000003', 'c5100000-0000-0000-0000-000000000041', pg_temp.at_ny(4))),
   ('cat_4', pg_temp.checkin('c5000000-0000-0000-0000-000000000003', 'c5100000-0000-0000-0000-000000000031', pg_temp.at_ny(5)));
+-- A "Rate X?" nudge waiting to go out for cat_2.
+insert into public.notification_outbox (user_id, kind, title, body, url, dedupe_key, send_after)
+  select 'c5000000-0000-0000-0000-000000000003', 'rate_nudge', 'Rate it?', 'b', '/rate/' || id, 'rate_nudge:' || id, now() + interval '1 hour'
+  from pg_temp.ids where name = 'cat_2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "c5000000-0000-0000-0000-000000000003"}';
 do $$ begin
@@ -262,6 +266,12 @@ reset role;
 do $$ begin
   assert not exists (select 1 from public.review_queue where checkin_id = (select id from pg_temp.ids where name = 'cat_p') and status = 'open'),
     'review item for a deleted check-in left open';
+  assert exists (select 1 from public.review_queue where checkin_id = (select id from pg_temp.ids where name = 'cat_p')
+                   and status = 'dismissed' and payload ? 'owner_deleted_at'),
+    'a review item closed by a delete does not say so';
+  assert (select status from public.notification_outbox
+          where dedupe_key = 'rate_nudge:' || (select id from pg_temp.ids where name = 'cat_2')) = 'skipped',
+    'a rate nudge for a deleted check-in still goes out';
   begin
     perform public.confirm_checkin((select id from pg_temp.ids where name = 'cat_p'));
     assert false, 'a deleted pending check-in was confirmed';

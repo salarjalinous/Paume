@@ -39,3 +39,7 @@ Intros are in the house voice (copywriter rules): plain, warm, exact, no hype wo
 ## Tests
 
 `lib/__tests__/guides.test.ts` (selectors: bubble season and the 45-day window, cheapest hour with restricted rates, lights with listed hours and past-midnight intervals, clay, empty lines, copy, the catalog read and its filter), `src/__tests__/screens.test.tsx` "winter guides" (Home section under Play this week, a guide opening with its intro and courts and linking to the court page, the map list link, an unknown guide).
+
+## Editorial guides
+
+Where the catalog cannot answer a question, a guide is written text instead of a list: `lib/guides/permits.ts` holds "How NYC permits work" (id `permits`). `guides/[id]` renders an editorial guide's sections (prices in unframed panel rows), a link to the permit wallet, and, under a chalk line, "Checked <date> on the NYC Parks pages below" with each source as a link. Every fact is read on nycgovparks.org and dated (`docs/specs/seasons-permits.md`). It is listed on `guides/index` under the winter guides, beside the season calendar; Home's winter guides section is unchanged.

@@ -9,7 +9,8 @@ import { type NotificationPrefs, withDefaults } from './kinds';
 const TOKEN_KEY = 'paume.push.token.v1';
 
 const PREF_COLUMNS =
-  'friend_request, friend_accepted, hit_joined, hit_left, hit_cancelled, hit_reminder, weekly_open, weekly_prompted_at, quiet_hours';
+  'friend_request, friend_accepted, hit_joined, hit_left, hit_cancelled, hit_reminder, weekly_open, ' +
+  'court_alert, rate_nudge, streak_reminder, permit_reminder, weekly_prompted_at, quiet_hours';
 
 /**
  * Saves this phone's push token for the signed-in player (register_push_token), when

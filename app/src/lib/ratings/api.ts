@@ -45,6 +45,7 @@ export function toRatingProfile(row: RatingFormRow | null | undefined): RatingPr
     access: row.access as CourtAccess,
     lit: row.lit ?? null,
     surfaces: surfaces.length >= 2 ? surfaces : [],
+    ...(typeof row.court_id === 'string' && row.court_id ? { courtId: row.court_id } : {}),
   };
 }
 

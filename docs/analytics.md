@@ -41,7 +41,7 @@ Every event below is sent today.
 | `filter_used` | `filter` (`open`, `indoor`, `clay`, `hard`, `grass`, `lights`, `public`, `paid`, `members`), `on` (bool), `active` (filters on after the tap) | Map tab filter row | Filter use |
 | `rating_submitted` | `kind` (`outdoor`, `indoor`, `bubble`), `answered` (questions answered) | `app/rate/[checkinId].tsx` after the server saves it | Ratings, ratings per check-in |
 | `rank_compared` | `verdict` (`better`, `worse`, `same`), `asked` (question number in this ranking) | `app/rank/[courtId].tsx` | Rank comparisons |
-| `guide_opened` | `guide` (`bubbles`, `cheapest-indoor`, `lights`, `clay`) | `app/guides/[id].tsx` | Which winter guide helps |
+| `guide_opened` | `guide` (`bubbles`, `cheapest-indoor`, `lights`, `clay`, and the editorial `permits`) | `app/guides/[id].tsx` | Which guide helps |
 | `court_report_sent` | `kind` (`tip`, `nets`, `clay`, `price`) | `components/court/court-reports.tsx`, `components/court/crowd-prices.tsx` after the server accepts it | Do players leave tips and condition and price reports (`docs/specs/court-reports.md`) |
 
 Why some things are left out: a save, a hit and a rating each tie a player to a court they care about or were at, which can reveal home courts (court rule 1), so even the borough stays out. The venue kind on `rating_submitted` is there because ratings v2 asks different questions by kind, and the question "do bubble players answer fewer questions" needs it; it names no court and NYC has dozens of venues of each kind.

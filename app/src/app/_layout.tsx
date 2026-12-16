@@ -134,6 +134,8 @@ export default function RootLayout() {
           <Stack.Screen name="h/[code]" options={{ title: '', headerBackTitle: 'Back' }} />
           <Stack.Screen name="guides/index" options={{ title: 'Winter guides', headerBackTitle: 'Back' }} />
           <Stack.Screen name="guides/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="seasons" options={{ title: 'Season calendar', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="permit" options={{ title: 'Permit wallet', headerBackTitle: 'Back' }} />
         </Stack>
       </ThemeProvider>
     </Analytics>
