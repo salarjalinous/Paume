@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { PlanHitEntry } from '@/components/hits/plan-hit-entry';
+import { GuideLinks, guidesHref } from '@/components/guides/guide-links';
 import { HomeActivity } from '@/components/home/home-activity';
 import { HomeCourtRow } from '@/components/home/home-court-row';
 import { HomeWantToPlay, UpcomingHitLine } from '@/components/home/home-plans';
@@ -258,6 +259,11 @@ export default function HomeScreen() {
       {signedIn ? <HomeWantToPlay saved={saved} /> : null}
 
       {entries}
+
+      {/* Winter guides: lists built from the live catalog (docs/specs/guides.md). */}
+      <Section title="Winter guides" seeAll={guidesHref} testID="home-guides">
+        <GuideLinks />
+      </Section>
 
       {briefs ? (
         <Section title="Before you play" testID="home-briefs">

@@ -10,6 +10,8 @@ import SignInScreen from '@/app/sign-in';
 import InviteScreen from '@/app/u/[code]';
 import { requestFollow, respondFollow, rpc, type SocialGate } from '@/lib/social/api';
 
+import { captureAnalytics, expectNoPlace } from './support/analytics';
+
 jest.mock('@/global.css', () => ({}));
 
 // A session store the screens subscribe to, so signing in re-renders the invite screen.
@@ -125,6 +127,7 @@ describe('opening an invite link signed in', () => {
   });
 
   it('names the inviter, says what they will see, and asks to follow in one tap', async () => {
+    const analytics = captureAnalytics();
     await renderRouter(routes, { initialUrl: `/u/${CODE.toUpperCase()}` });
     await waitFor(() => expect(screen.getByTestId('invite-ready')).toBeTruthy());
     expect(screen.getByText('ann invited you')).toBeTruthy();
@@ -136,11 +139,20 @@ describe('opening an invite link signed in', () => {
     await waitFor(() => expect(screen.getByTestId('invite-sent')).toBeTruthy());
     expect(rpc).toHaveBeenCalledWith('redeem_invite', { p_code: CODE });
     expect(screen.getByText('Asked ann')).toBeTruthy();
+    // Opened once, redeemed once; never the code or whose link it was.
+    expect(analytics.events('invite_opened')).toEqual([{ signed_in: true }]);
+    expect(analytics.events('invite_redeemed')).toEqual([{}]);
+    for (const [, p] of analytics.capture.mock.calls) expectNoPlace(p, [CODE, CODE.toUpperCase(), 'ann']);
+    analytics.restore();
   });
 
   it('a link that no longer works says so', async () => {
+    const analytics = captureAnalytics();
     await renderRouter(routes, { initialUrl: '/u/zzzzzzzzzzzz' });
     await waitFor(() => expect(screen.getByTestId('invite-dead')).toBeTruthy());
+    expect(analytics.events('invite_opened')).toEqual([{ signed_in: true }]);
+    expect(analytics.events('invite_redeemed')).toEqual([]);
+    analytics.restore();
   });
 
   it('a malformed link never reaches the server', async () => {

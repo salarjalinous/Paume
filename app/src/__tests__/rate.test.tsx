@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ResultView } from '@/components/checkin/result-view';
 import type { VerifyResponse } from '@/lib/checkin/types';
 
+import { captureAnalytics, expectNoPlace } from './support/analytics';
+
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/checkin/stamp', () => ({ LusiHicStamp: () => null }));
 
@@ -117,6 +119,7 @@ describe('rating screen', () => {
   it('asks only the meters that fit the court and saves the answers', async () => {
     mockParams.value = { checkinId: 'ck1', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
     mockRate.mockResolvedValue({ ok: true });
+    const analytics = captureAnalytics();
     await render(<RateScreen />);
     expect(screen.getByText(/How was McCarren Park tennis courts today\?/)).toBeTruthy();
     // Outdoor, daytime: wind and shade are asked, lighting is not.
@@ -131,6 +134,10 @@ describe('rating screen', () => {
       expect(mockReplace).toHaveBeenCalledWith({ pathname: '/rank/[courtId]', params: { courtId: 'sample-mccarren' } }),
     );
     expect(mockRate).toHaveBeenCalledWith('ck1', { wait: 'under_15', surface: 4, amenities: { water: true } });
+    // The venue kind and how many questions were answered: never the court, the check-in or the answers.
+    expect(analytics.events('rating_submitted')).toEqual([{ kind: 'outdoor', answered: 3 }]);
+    expectNoPlace(analytics.events('rating_submitted')[0], ['sample-mccarren', 'ck1']);
+    analytics.restore();
   });
 
   it('asks a bubble about air and temperature, a paid court about lead time, and never wind', async () => {
@@ -191,6 +198,7 @@ describe('ranking screen', () => {
     mockParams.value = { courtId: 'sample-mccarren' };
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const RankScreen = require('@/app/rank/[courtId]').default as () => React.JSX.Element;
+    const analytics = captureAnalytics();
     await render(<RankScreen />);
     expect(await screen.findByText('Which court did you like more?')).toBeTruthy();
     // Middle of three is asked first; worse, then better, lands it third.
@@ -198,6 +206,14 @@ describe('ranking screen', () => {
     expect(screen.queryByTestId('rank-done-towel', { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByTestId('rank-pick-new'));
     expect(await screen.findByText('#3 on your list')).toBeTruthy();
+    // Each answer: the verdict and how far in, never either court.
+    const answers = analytics.events('rank_compared');
+    expect(answers).toEqual([
+      { verdict: 'worse', asked: 1 },
+      { verdict: 'better', asked: 2 },
+    ]);
+    for (const a of answers) expectNoPlace(a, ['sample-mccarren', 'sample-riverside-96', 'sample-central-park-tennis-center']);
+    analytics.restore();
     // Towel over the net: the drawing waits for the end of the session.
     expect(screen.getByTestId('rank-done-towel', { includeHiddenElements: true })).toBeTruthy();
     await waitFor(() =>

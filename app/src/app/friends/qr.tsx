@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QrCode } from '@/components/share/qr-code';
 import { BrandFonts, Spacing } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { useProfile } from '@/lib/auth/profile';
 import { loadMyInviteLink } from '@/lib/share/invites';
 
@@ -20,7 +21,12 @@ export default function InviteQrScreen() {
   useEffect(() => {
     let alive = true;
     loadMyInviteLink().then(
-      (l) => alive && setLink(l),
+      (l) => {
+        if (!alive) return;
+        setLink(l);
+        // Shown on screen for a friend to scan: the invite goes out, but nobody can say whether it was scanned.
+        track('invite_shared', { method: 'qr', completed: null });
+      },
       () => alive && setLink(null),
     );
     return () => {

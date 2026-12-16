@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { useSession } from '@/lib/auth/session';
 import { accountStepParams } from '@/lib/navigation';
 import { acceptInvite, previewInvite, type InvitePreview } from '@/lib/share/invites';
@@ -33,6 +34,13 @@ export default function InviteScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const ready = !!session && gate === 'ready' && !!code;
+  // Once per link opened, as soon as we know whether the person is signed in. Never the code.
+  const signedIn = session === undefined ? undefined : !!session;
+  useEffect(() => {
+    if (code && signedIn !== undefined) track('invite_opened', { signed_in: signedIn });
+    // Only the first answer counts: signing in later on this screen is not a second open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, signedIn === undefined]);
   useEffect(() => {
     if (!ready || !code) return;
     let alive = true;
@@ -51,7 +59,10 @@ export default function InviteScreen() {
     setError(null);
     try {
       const result = await acceptInvite(code);
-      if (result) setSent(result);
+      if (result) {
+        setSent(result);
+        track('invite_redeemed', {});
+      }
       else setLoad({ state: 'dead' });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That did not go through.');

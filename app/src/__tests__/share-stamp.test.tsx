@@ -5,6 +5,8 @@ import ShareStampScreen from '@/app/share-stamp';
 import { ResultView } from '@/components/checkin/result-view';
 import type { VerifyResponse } from '@/lib/checkin/types';
 
+import { captureAnalytics, expectNoPlace } from './support/analytics';
+
 jest.mock('@/global.css', () => ({}));
 // The real stamp needs Reanimated's native side; this stand-in shows the props it gets.
 jest.mock('@/components/checkin/stamp', () => ({
@@ -60,8 +62,23 @@ describe('share stamp screen', () => {
     });
     expect(screen.getByTestId('share-stamp-note')).toHaveTextContent(/this court and this date\. Never where you are or the time/);
     expect(mockShare).not.toHaveBeenCalled();
+    const analytics = captureAnalytics();
     await fireEvent.press(screen.getByTestId('share-stamp-go'));
     await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
+    // That a stamp was shared, nothing about it: no court, no day, no name.
+    await waitFor(() => expect(analytics.events('stamp_shared')).toEqual([{}]));
+    expectNoPlace(analytics.events('stamp_shared')[0], ['Central Park Tennis Center', '2027-01-14', 'ana']);
+    analytics.restore();
+  });
+
+  it('sends nothing when the phone cannot share', async () => {
+    mockShare.mockResolvedValueOnce('unavailable');
+    const analytics = captureAnalytics();
+    await render(<ShareStampScreen />);
+    await fireEvent.press(screen.getByTestId('share-stamp-go'));
+    await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
+    expect(analytics.events('stamp_shared')).toEqual([]);
+    analytics.restore();
   });
 
   it('refuses anything that is not a stamp', async () => {
