@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { SurfacesToPlay } from '@/components/illustrations/drawings';
+import { SavedSections } from '@/components/saved/saved-sections';
 import { ThemedText } from '@/components/themed-text';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
@@ -13,6 +14,7 @@ import { Section } from '@/components/ui/section';
 import { TextButton } from '@/components/ui/button';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
+import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '@/lib/auth/profile';
 import { useSession } from '@/lib/auth/session';
@@ -37,13 +39,13 @@ const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
 
 /**
  * Stadium (docs/specs/ui-build.md): your figures, the surfaces you have played drawn as
- * courts, your ranked list, your courts by how often you play them, and a link to every
- * check-in. Only you see this page, and only while signed in: every personal section is
+ * courts, your ranked list, your courts by how often you play them, the courts you want to
+ * play and your favorites (docs/specs/saved-courts.md), and a link to every check-in. Only you see this page, and only while signed in: every personal section is
  * gated on the session, so nothing from the last account stays after sign-out.
  */
 export default function ProfileScreen() {
   const now = useMemo(() => new Date(), []);
-  useRefreshOnFocus(['checkins', 'profile', 'ranking']);
+  useRefreshOnFocus(['checkins', 'profile', 'ranking', 'saved']);
   const session = useSession();
   const record = useMyRecord();
   const { profile: loadedProfile } = useProfile();
@@ -63,6 +65,7 @@ export default function ProfileScreen() {
   const ranking = signedIn && myRanking ? myRanking : [];
   const topIds = ranking.slice(0, 5);
   const rankedCourts = useCourts(topIds);
+  const saved = useSavedCourts();
 
   return (
     <Screen
@@ -216,6 +219,8 @@ export default function ProfileScreen() {
           </View>
         </Section>
       ) : null}
+
+      {signedIn ? <SavedSections saved={saved} /> : null}
     </Screen>
   );
 }
