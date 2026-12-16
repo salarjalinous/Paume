@@ -116,6 +116,8 @@ export default function RootLayout() {
           <Stack.Screen name="points" options={{ title: 'How points work', presentation: 'modal' }} />
           <Stack.Screen name="moderation" options={{ title: 'Moderation', headerBackTitle: 'Back' }} />
           <Stack.Screen name="camera-primer" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="hit/plan" options={{ title: '', presentation: 'modal' }} />
+          <Stack.Screen name="h/[code]" options={{ title: '', headerBackTitle: 'Back' }} />
         </Stack>
       </ThemeProvider>
     </Analytics>

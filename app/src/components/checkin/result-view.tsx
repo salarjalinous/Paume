@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LusiHicStamp } from '@/components/checkin/stamp';
+import { PlayedWithNote } from '@/components/hits/played-with-note';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { ChoiceRow } from '@/components/ui/choice-row';
@@ -109,6 +110,8 @@ export function ResultView({ state, username, tappedName = null, onDone, onRetry
       <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText} testID="checkin-gloss">
         lusi hic is Latin: “{username ? `${username} played here` : 'played here'}”. A name, a court, a date.
       </ThemedText>
+      {/* After a planned hit: who else was in. No points (docs/specs/hits.md). */}
+      <PlayedWithNote checkinId={r.checkin_id} />
       {elsewhere ? (
         <ThemedText type="smallBold" style={styles.centerText} testID="checkin-recorded-elsewhere">
           {elsewhere}

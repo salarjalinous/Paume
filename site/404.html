@@ -8,6 +8,14 @@
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/style.css">
+<script>
+// Hit invite links (/h/<code>, docs/specs/hits.md) have no file of their own on a static
+// host: send them to the hit page with the code as a query.
+(function () {
+  var m = /^\/h\/([a-km-np-zA-HJ-NP-Z2-9]{12})\/?$/.exec(location.pathname);
+  if (m) location.replace('/h/?code=' + m[1]);
+})();
+</script>
 </head>
 <body>
 <div class="page">

@@ -12,6 +12,7 @@ import { ScoreFigure } from '@/components/court/score-figure';
 import { WhoCanPlay } from '@/components/court/who-can-play';
 import { VenueRows } from '@/components/venue/venue-rows';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
+import { PlanHitEntry } from '@/components/hits/plan-hit-entry';
 import { Sketch } from '@/components/illustrations/sketch';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { ThemedText } from '@/components/themed-text';
@@ -172,6 +173,11 @@ export default function CourtScreen() {
               From open map data, not yet checked by Paume. Details may be out of date.
             </ThemedText>
           ) : null}
+
+          <View style={styles.block}>
+            {/* An invite link for a time here; never listed on this page (docs/specs/hits.md). */}
+            <PlanHitEntry courtId={court.id} />
+          </View>
 
           <View style={styles.block}>
             <ScoreFigure
