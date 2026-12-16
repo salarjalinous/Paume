@@ -49,3 +49,7 @@ Re-run the seed workflow with load checked after editing the venue file or the P
 3. Clients cannot write prices or the new columns (DB test).
 4. Every Parks site carries the four permit fees, and only the reservation parks carry the reservation fee; every curated price has an https first-party source and a past check date (seed tests).
 5. Court count and surface show at 52 and 28 point on the court page and bold on the map card.
+
+## What players paid (added 2026-12-16)
+
+At pay and play venues, "Who can play" also shows crowd price reports under the published prices: "Players report paying $95 an hour at peak times (median of 5, latest Dec 14)", then "What players say they paid, not the venue's price." They never replace or edit `court_prices`. A big gap between the players' median and the published hourly price, or no published hourly price at all, files a `price_gap` review item for the court-data researcher. Details in `docs/specs/court-reports.md`.

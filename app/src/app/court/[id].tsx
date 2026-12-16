@@ -7,6 +7,9 @@ import { BusyHistogram } from '@/components/busyness/busy-histogram';
 import { BusyTicks } from '@/components/busyness/busy-ticks';
 import { CourtBrief } from '@/components/court/court-brief';
 import { CourtFactsRow } from '@/components/court/court-facts';
+import { CourtReports } from '@/components/court/court-reports';
+import { CrowdPrices } from '@/components/court/crowd-prices';
+import { Report311 } from '@/components/court/report-311';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { FriendsHere } from '@/components/court/friends-here';
 import { SaveControl } from '@/components/court/save-control';
@@ -27,6 +30,7 @@ import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/cons
 import { COURT_M } from '@/lib/courts/geometry';
 import { useCourtAccess } from '@/hooks/use-court-access';
 import { useCourtBrief } from '@/hooks/use-court-brief';
+import { useCourtReports } from '@/hooks/use-court-reports';
 import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
@@ -41,6 +45,7 @@ import { track } from '@/lib/analytics';
 import { courtType } from '@/lib/analytics/court-type';
 import { loadCourtAccess } from '@/lib/courts/access';
 import { loadCourtBrief } from '@/lib/courts/brief';
+import { loadCourtReports } from '@/lib/courts/reports';
 import { courtOpenLine, sourceCredit } from '@/lib/courts/describe';
 import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
 import { markerSurface } from '@/lib/courts/geojson';
@@ -89,6 +94,8 @@ export default function CourtScreen() {
   const trust = useRatingTrust(court?.id ?? null, loadRatingTrust);
   // Friends who played here, released two days on, and how many rank it (Rule 1).
   const friends = useCourtFriends(court?.id ?? null, loadCourtFriends);
+  // Tips, nets and clay reports, and what players paid, from verified check-ins (docs/specs/court-reports.md).
+  const reports = useCourtReports(court?.id ?? null, loadCourtReports);
   // Played here before Paume: logged to the player's own record, earning nothing (docs/specs/logged-sessions.md).
   const logged = useLoggedSessions();
 
@@ -280,7 +287,9 @@ export default function CourtScreen() {
 
           {venue ? <VenueRows venue={venue} currentId={court.id} /> : null}
 
-          <WhoCanPlay court={court} info={access.data} loaded={access.loaded} />
+          <WhoCanPlay court={court} info={access.data} loaded={access.loaded}>
+            <CrowdPrices reports={reports.data} onChanged={reports.reload} />
+          </WhoCanPlay>
 
           {summary.live || summary.typical ? (
             <Section title="Busy now" gap={Spacing.two} testID="court-busy">
@@ -294,6 +303,9 @@ export default function CourtScreen() {
               ) : null}
             </Section>
           ) : null}
+
+          <CourtReports reports={reports.data} onChanged={reports.reload} />
+          <Report311 court={court} />
 
           <FriendsHere friends={friends} />
 
