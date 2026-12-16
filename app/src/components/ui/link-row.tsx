@@ -9,7 +9,8 @@ import type { CourtSurface } from '@/lib/courts/types';
 
 /**
  * One tappable row: a small court drawn from above in the surface color, the name, one
- * quiet line, chevron. Rows without a court keep the same text edge.
+ * quiet line, chevron. Rows without a court keep the same text edge. Court lists may add
+ * a detail line (open today, season) and a small note (where the data came from).
  */
 export function LinkRow({
   href,
@@ -17,6 +18,8 @@ export function LinkRow({
   surface,
   title,
   subtitle,
+  detail,
+  note,
   testID,
 }: {
   /** Either a route to open, or an action. */
@@ -26,6 +29,10 @@ export function LinkRow({
   surface?: CourtSurface | null;
   title: string;
   subtitle?: string | null;
+  /** A second quiet line, such as "Closed for the season, reopens Apr 7". */
+  detail?: string | null;
+  /** A small last line, such as the data source. */
+  note?: string | null;
   testID?: string;
 }) {
   const row = (
@@ -42,6 +49,21 @@ export function LinkRow({
         {subtitle ? (
           <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
             {subtitle}
+          </ThemedText>
+        ) : null}
+        {detail ? (
+          <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} testID={testID && `${testID}-detail`}>
+            {detail}
+          </ThemedText>
+        ) : null}
+        {note ? (
+          <ThemedText
+            type="caption"
+            themeColor="textSecondary"
+            numberOfLines={1}
+            style={styles.note}
+            testID={testID && `${testID}-note`}>
+            {note}
           </ThemedText>
         ) : null}
       </View>
@@ -61,4 +83,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 52 },
   marker: { width: 22, alignItems: 'center' },
   text: { flex: 1, gap: Spacing.half },
+  note: { fontSize: 11, lineHeight: 15 },
 });

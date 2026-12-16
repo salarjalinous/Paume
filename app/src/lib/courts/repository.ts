@@ -23,6 +23,9 @@ export type CourtRow = {
   source_name: string;
   source_url: string | null;
   source_license: string;
+  /** Only from find_courts and search_courts. */
+  season_open_md?: number | null;
+  season_close_md?: number | null;
 };
 
 /** Row shape returned by the `nearby_courts` Postgres function. */
@@ -46,6 +49,7 @@ export function courtFromRow(row: CourtRow): Court {
     sourceName: row.source_name,
     sourceUrl: row.source_url,
     sourceLicense: row.source_license,
+    ...(row.season_open_md !== undefined ? { seasonOpenMd: row.season_open_md, seasonCloseMd: row.season_close_md ?? null } : {}),
   };
 }
 

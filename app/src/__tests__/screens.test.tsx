@@ -315,7 +315,8 @@ it('Explore filters and searches the list', async () => {
   const all = (await screen.findAllByTestId(/^explore-court-/)).length;
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
   expect(screen.queryAllByTestId(/^explore-court-/)).toHaveLength(0);
-  expect(screen.getByTestId('map-list-empty')).toHaveTextContent(/Try fewer filters/);
+  // The server (here the sample catalog) has no grass court anywhere.
+  expect(await screen.findByText(/No court in the catalog matches these filters\. Try fewer filters/)).toBeTruthy();
   // Filters that match nothing get no drawing, so it does not pop in and out with each tap.
   expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
@@ -325,6 +326,33 @@ it('Explore filters and searches the list', async () => {
   expect(await screen.findByText(/No courts by that name/)).toBeTruthy();
   // Never while typing, so it does not flicker on each keystroke.
   expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
+});
+
+it('Explore filters cover 10 km and name the nearest match when nothing is near', async () => {
+  await open('/');
+  await screen.findAllByTestId(/^explore-court-/);
+  // From Central Park the only indoor sample court (BJK, Flushing) is past 10 km: the list
+  // says so and still shows it, instead of going blank.
+  await fireEvent.press(screen.getByTestId('explore-filter-indoor'));
+  expect(await screen.findByTestId('map-list-nothing-near')).toHaveTextContent(
+    /^Nothing that matches within (6\.2 mi|10\.0 km)\. Nearest: USTA Billie Jean King National Tennis Center, [\d.]+ (mi|km)$/,
+  );
+  expect(screen.getByTestId('explore-court-sample-usta-bjk')).toBeTruthy();
+  // Clay is within 10 km: matching courts, no "nothing near" line.
+  await fireEvent.press(screen.getByTestId('explore-filter-indoor'));
+  await fireEvent.press(screen.getByTestId('explore-filter-clay'));
+  // McCarren (hard, 7 km away) is past what the map loaded first; Central Park's green clay counts as clay.
+  expect(await screen.findByTestId('explore-court-sample-central-park-tennis-center')).toBeTruthy();
+  expect(screen.getByTestId('explore-court-sample-riverside-96')).toBeTruthy();
+  expect(screen.queryByTestId('map-list-nothing-near')).toBeNull();
+  expect(screen.queryByTestId('explore-court-sample-mccarren')).toBeNull();
+});
+
+it('Explore rows say whether the court is open and where the data came from', async () => {
+  await open('/');
+  const detail = await screen.findByTestId('explore-court-sample-riverside-96-detail');
+  expect(detail).toHaveTextContent(/^(Open today|Closed for the season|Opening hours not confirmed|Closed)/);
+  expect(screen.getByTestId('explore-court-sample-riverside-96-note')).toHaveTextContent(/Example court/);
 });
 
 it('Explore search finds a court in the catalog and opens it', async () => {
