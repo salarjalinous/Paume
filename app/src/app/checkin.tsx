@@ -10,6 +10,7 @@ import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
 import { useProfile } from '@/lib/auth/profile';
 import { checkinAttester, prepareAttestKey } from '@/lib/checkin/attest-native';
@@ -19,6 +20,7 @@ import { FIX_MAX_AGE_MS, freshFix } from '@/lib/checkin/fix';
 import { withTimeout } from '@/lib/checkin/timeout';
 import type { CheckinSignals } from '@/lib/checkin/types';
 import { findCourt } from '@/lib/courts/cache';
+import { checkinSwapNotice, expectedCheckinRow, venueOf } from '@/lib/venues/venues';
 
 type Session = { id: string; nonce: string; openedAt: number };
 
@@ -48,6 +50,11 @@ export default function CheckinScreen() {
   const granted = !!locPerm?.granted && precise;
   const signedIn = !!profile?.username;
   const hinted = courtId ? findCourt(courtId) : null;
+  // At a twin venue the server records the row open today (pickCourt); say so before the tap.
+  const venues = useVenues(courtId ? [courtId] : []);
+  const venue = hinted ? venueOf(venues, hinted.id) : null;
+  const expected = hinted ? expectedCheckinRow(hinted, venue) : null;
+  const swapNotice = hinted && expected ? checkinSwapNotice(hinted, expected, venue) : null;
 
   // Check-ins belong to an account: sign in, then pick the name for the stamp.
   useEffect(() => {
@@ -145,6 +152,7 @@ export default function CheckinScreen() {
       <ResultView
         state={state}
         username={profile?.username ?? null}
+        tappedName={hinted?.name ?? null}
         onDone={() => router.back()}
         onRate={(checkinId, courtId) =>
           router.replace({
@@ -204,10 +212,15 @@ export default function CheckinScreen() {
       </View>
       <ThemedText type="title">Check in</ThemedText>
       <ThemedText themeColor="textSecondary">
-        {hinted
-          ? `At ${hinted.name}? Tap once you are on court.`
+        {expected
+          ? `At ${expected.name}? Tap once you are on court.`
           : 'Tap once you are on court. Paume finds the court from your location.'}
       </ThemedText>
+      {swapNotice ? (
+        <ThemedText type="small" testID="checkin-swap-notice">
+          {swapNotice}
+        </ThemedText>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         style={[styles.primary, { backgroundColor: theme.text }]}

@@ -14,6 +14,8 @@ import {
 import type { AreaWeather } from '@/lib/home/briefs';
 import { wantsBusyness, type CourtBusyness } from '@/lib/home/courts';
 import type { ActivityItem } from '@/lib/social/activity';
+import { loadVenueSummary } from '@/lib/venues/api';
+import { EMPTY_VENUES, venueOf, type VenueIndex } from '@/lib/venues/venues';
 
 /** Courts near `center` once the location check has finished (so it loads once, not twice). */
 export function useHomeCourts(center: LatLng, ready: boolean): { data: HomeCourts | null; error: string | null } {
@@ -43,19 +45,28 @@ export function useHomeCourts(center: LatLng, ready: boolean): { data: HomeCourt
 
 export type CourtExtras = { summary: CourtSummaryData | null; busyness: CourtBusyness | null };
 
-/** Players' opinions for each listed court, and busyness where it can exist. */
-export function useCourtExtras(courts: readonly Court[]): ReadonlyMap<string, CourtExtras> {
+/**
+ * Players' opinions for each listed court, and busyness where it can exist. A court that
+ * stands for its venue gets the venue's opinions (venue_summary), with counts and recency.
+ */
+export function useCourtExtras(
+  courts: readonly Court[],
+  venues: VenueIndex = EMPTY_VENUES,
+): ReadonlyMap<string, CourtExtras> {
   const [extras, setExtras] = useState<ReadonlyMap<string, CourtExtras>>(new Map());
-  const key = courts.map((c) => c.id).join(',');
-  const [list, setList] = useState(courts);
-  if (list.map((c) => c.id).join(',') !== key) setList(courts);
+  const venueKey = (c: Court) => venueOf(venues, c.id)?.id ?? '';
+  const key = courts.map((c) => `${c.id}:${venueKey(c)}`).join(',');
+  const [list, setList] = useState(() => courts.map((c) => ({ court: c, venueId: venueKey(c) })));
+  if (list.map((x) => `${x.court.id}:${x.venueId}`).join(',') !== key) {
+    setList(courts.map((c) => ({ court: c, venueId: venueKey(c) })));
+  }
   useEffect(() => {
     if (!list.length) return;
     let live = true;
     Promise.all(
-      list.map(async (c): Promise<[string, CourtExtras]> => {
+      list.map(async ({ court: c, venueId }): Promise<[string, CourtExtras]> => {
         const [summary, busyness] = await Promise.all([
-          loadCourtSummary(c.id).catch(() => null),
+          (venueId ? loadVenueSummary(venueId) : loadCourtSummary(c.id)).catch(() => null),
           wantsBusyness(c) ? loadCourtBusyness(c.id).catch(() => null) : Promise.resolve(null),
         ]);
         return [c.id, { summary, busyness }];

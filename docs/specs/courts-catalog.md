@@ -1,6 +1,6 @@
 # Courts catalog
 
-Status: v1.1, 2026-12-15 (winter catalog). Owner: court-data-researcher with backend-engineer.
+Status: v1.2, 2026-12-16 (venues). Owner: court-data-researcher with backend-engineer.
 
 ## 1. Model
 
@@ -17,6 +17,7 @@ One row per **court site** (a park's bank of courts, a club, an indoor center), 
 | `borough`, `address`, `operator`, `booking_url`, `google_place_id` | Place id is the only Google data stored |
 | `source_name`, `source_id`, `source_url`, `source_license`, `source_record` | `source_record` hidden from clients |
 | `opted_out` | Venue asked to be removed; hidden everywhere |
+| `venue_id` | The venue this row is part of (section 5); null for a row that is its own place |
 
 Clients read courts that are not private, removed, rejected, or opted out (RLS), through `nearby_courts(lat, lng, radius_m)` (max 10 km, 300 rows) for the map and `courts_by_id(ids)` (max 200 ids, same columns without distance) for court pages and lists, and `search_courts(p_query, lat, lng)` (at most 20 rows, by name, borough or address, nearest to the optional coarsened map center first) for the map's search box. All three are SECURITY INVOKER, so RLS applies. The map calls `nearby_courts` again for each new area the player pans to (decision log, 2026-12-15).
 
@@ -58,3 +59,20 @@ Members clubs appear on the map as `members` and never in friends activity (foun
 ## 4. Review
 
 `seed/out/courts-review.csv` lists every `needs_review` row and every `rejected` (hidden) row, with a map link to check the pin. Unreviewed courts show on the map with a note and earn no points. Verified check-ins at closed or out-of-season courts land in `review_queue` (`court_status`).
+
+## 5. Venues
+
+Founder decision 2026-12-16: a NYC Parks outdoor court site and its winter bubble (and other same-place rows, such as a club's indoor and outdoor rows) are **one venue for players**, while each stays its own court row for season, surface, access and points. `supabase/migrations/20261224100000_venues.sql`.
+
+| Part | Rule |
+| --- | --- |
+| `venues` | id, name, borough, centroid, created_at. Clients read a venue only while at least one visible court belongs to it (RLS). No client writes |
+| `courts.venue_id` | Nullable, indexed. Only public rows are linked; a row that stops being public is unlinked |
+| `link_venues()` | Service role. Links public rows within 250 m that are within 60 m of each other, share a distinctive name word ("McCarren" in McCarren Park and McCarren Tennis Center), or where a curated venue's `parks_site` names the row. Groups join transitively. A new venue takes the curated row's name, else the Parks row's, else the shortest. Only empty links are filled: a person's link, a venue's name and separate venues are never changed. Venues left with no rows are deleted |
+| Seed | `seed/src/load.ts` calls `link_venues` after every load. Curated venues on Parks land carry `parks_site` (the Parks site name) in `nyc-indoor.json`, stored in `source_record` |
+| `court_venues(ids)` | Invoker, at most 200 ids: every visible row of the venues those courts belong to, with seasons. Courts without a venue return nothing |
+| `venue_summary(id)` | `court_summary` over every visible row of the venue: counts and recency with the same thresholds (Rule 2); the score of the row with the most ranking players, from 10 players |
+| Check-in | `checkin_candidates` returns `venue_id`. `pickCourt` takes the venue of the tapped court (when in range) or of the nearest candidate, then its row open and in season today, then the nearest. An open court at another venue never wins. See docs/specs/checkin.md section 3 |
+| App | Home, the map list and search show one entry per venue, by its open row, with "Outdoor closed until Apr 7, bubble open now". The court page names the venue and lists its rows as a section. Stadium counts a venue once |
+
+On the 2026-12-16 local load (141 rows) this gives 10 venues and 20 linked rows: Alley Pond, Cary Leeds (Crotona Park), Cunningham, MatchPoint Bensonhurst, McCarren, Prospect Park Tennis Center (Parade Ground), SPORTIME Randall's Island, Stadium Tennis Center (Mill Pond Park), Sutton East (Queensboro Oval), and St. Mary's Park north and south courts.

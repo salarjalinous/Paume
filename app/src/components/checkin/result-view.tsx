@@ -8,6 +8,7 @@ import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
+import { recordedElsewhereLine } from '@/lib/venues/venues';
 
 export type ResultState =
   | { kind: 'verifying' }
@@ -24,6 +25,8 @@ const FREE_OPTIONS: { id: FreeCourts; label: string }[] = [
 type Props = {
   state: ResultState;
   username: string | null;
+  /** Name of the court the player tapped, if any, for "Recorded at X, not Y". */
+  tappedName?: string | null;
   onDone(): void;
   onRetry(): void;
   /** Opens the rating sheet for a verified check-in. */
@@ -33,7 +36,7 @@ type Props = {
 };
 
 /** Verifying, verified, pending, rejected, and error states after "I played here". */
-export function ResultView({ state, username, onDone, onRetry, onRate, onReportFree }: Props) {
+export function ResultView({ state, username, tappedName = null, onDone, onRetry, onRate, onReportFree }: Props) {
   const theme = useTheme();
   const [free, setFree] = useState<FreeCourts | null>(null);
 
@@ -90,6 +93,7 @@ export function ResultView({ state, username, onDone, onRetry, onRate, onReportF
   const points = pointsLine(r);
   const canRate = r.status === 'verified' && r.checkin_id !== null && onRate !== undefined;
   const court = r.court;
+  const elsewhere = recordedElsewhereLine(r, tappedName);
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
@@ -101,6 +105,11 @@ export function ResultView({ state, username, onDone, onRetry, onRate, onReportF
       <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText}>
         A name, a court, a date: “{username ? `${username} played here` : 'played here'}”
       </ThemedText>
+      {elsewhere ? (
+        <ThemedText type="smallBold" style={styles.centerText} testID="checkin-recorded-elsewhere">
+          {elsewhere}
+        </ThemedText>
+      ) : null}
       {status ? (
         <ThemedText themeColor="textSecondary" style={styles.centerText}>
           {status}

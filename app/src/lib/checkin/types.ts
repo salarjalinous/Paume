@@ -22,6 +22,12 @@ export type VerifyResponse = {
   /** False at closed, out-of-season, or unreviewed courts: the check-in counts, points do not (Rule 4). */
   scores_points: boolean;
   repeat: boolean;
+  /** The court the player tapped (the hint), echoed back; null when none was tapped. */
+  hint_court_id?: string | null;
+  /** Its name when it was in range, else null (the app knows it from its cache). */
+  hint_court_name?: string | null;
+  /** False when another court was recorded: the result says so (no silent swap). */
+  hint_used?: boolean;
 };
 
 export type CheckinSession = { session_id: string; nonce: string; expires_at: string };

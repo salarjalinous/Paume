@@ -11,6 +11,9 @@ export type MyCheckin = {
   id: string;
   courtId: string | null;
   courtName: string;
+  /** The venue the court is a row of (a Parks site and its bubble), when it has one. */
+  venueId?: string | null;
+  venueName?: string | null;
   surfaces: CourtSurface[];
   borough: string | null;
   playedOn: string;
@@ -26,7 +29,13 @@ type Row = {
   checked_in_at: string;
   status: CheckinStatus;
   hide_from_activity: boolean;
-  courts: { name: string; surfaces: CourtSurface[] | null; borough: string | null } | null;
+  courts: {
+    name: string;
+    surfaces: CourtSurface[] | null;
+    borough: string | null;
+    venue_id?: string | null;
+    venues?: { name: string } | null;
+  } | null;
 };
 
 export function rowToCheckin(r: Row): MyCheckin {
@@ -35,6 +44,8 @@ export function rowToCheckin(r: Row): MyCheckin {
     courtId: r.court_id,
     // The court can leave the public catalog (opted out, removed); the check-in stays on the record.
     courtName: r.courts?.name ?? 'A court no longer listed',
+    venueId: r.courts?.venue_id ?? null,
+    venueName: r.courts?.venues?.name ?? null,
     surfaces: r.courts?.surfaces ?? [],
     borough: r.courts?.borough ?? null,
     playedOn: r.played_on,
@@ -50,7 +61,7 @@ export async function loadMyCheckins(): Promise<MyCheckin[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('checkins')
-    .select('id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough)')
+    .select('id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough, venue_id, venues(name))')
     .in('status', ['verified', 'pending'])
     .order('checked_in_at', { ascending: false })
     .limit(500);
@@ -66,7 +77,11 @@ export async function loadMyPoints(): Promise<number> {
   return ((data ?? []) as { points: number }[]).reduce((sum, r) => sum + r.points, 0);
 }
 
-/** Stadium: the player's collection of courts, boroughs, and surfaces, from verified check-ins only. */
+/**
+ * Stadium: the player's collection of courts, boroughs, and surfaces, from verified check-ins
+ * only. A venue counts once: the Parks courts in July and the bubble over them in January
+ * are one place played (docs/specs/courts-catalog.md section 5).
+ */
 export type Stadium = {
   courts: number;
   boroughs: string[];
@@ -83,9 +98,16 @@ export function buildStadium(checkins: readonly MyCheckin[]): Stadium {
   const boroughs = new Set<string>();
   const families = new Set<SurfaceFamily>();
   for (const c of verified) {
-    const f = byCourt.get(c.courtId!) ?? { courtId: c.courtId!, courtName: c.courtName, times: 0, surfaces: c.surfaces };
+    const key = c.venueId ? `venue:${c.venueId}` : c.courtId!;
+    const f = byCourt.get(key) ?? {
+      courtId: c.courtId!,
+      courtName: c.venueId && c.venueName ? c.venueName : c.courtName,
+      times: 0,
+      surfaces: [],
+    };
     f.times++;
-    byCourt.set(c.courtId!, f);
+    for (const s of c.surfaces) if (!f.surfaces.includes(s)) f.surfaces.push(s);
+    byCourt.set(key, f);
     if (c.borough) boroughs.add(c.borough);
     for (const s of c.surfaces) {
       const fam = surfaceFamily(s);

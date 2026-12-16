@@ -16,6 +16,7 @@ import { useCourtSearch } from '@/hooks/use-court-search';
 import { useCourtSummary } from '@/hooks/use-court-summary';
 import { useMapCenter } from '@/hooks/use-map-center';
 import { useMapCourts } from '@/hooks/use-map-courts';
+import { useVenues } from '@/hooks/use-venues';
 import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_CREDIT, courtSubtitle } from '@/lib/courts/describe';
 import { applyCourtFilters, FILTERS, toggleFilter, type CourtFilter } from '@/lib/courts/filters';
@@ -24,6 +25,7 @@ import { mergeSuggestions } from '@/lib/courts/search';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import type { Court, LatLng } from '@/lib/courts/types';
 import { withDistanceFrom, type Viewport } from '@/lib/courts/viewport';
+import { collapseByVenue, listName, venueOf, venueSeasonLine } from '@/lib/venues/venues';
 import { distanceMeters } from '@/lib/geo/distance';
 import { formatDistance } from '@/lib/geo/format';
 import { openCheckin } from '@/lib/navigation';
@@ -92,6 +94,12 @@ export default function MapScreen() {
     [sorted, search.courts, query, mode],
   );
   const searching = query.trim().length > 0;
+  // Lists and suggestions show one entry per venue (a Parks site and its bubble are one place).
+  const venues = useVenues([...map.courts.map((c) => c.id), ...search.courts.map((c) => c.id)]);
+  const entries = useMemo(() => collapseByVenue(suggestions, venues), [suggestions, venues]);
+  const rowTitle = (c: Court) => listName(c, venues);
+  const rowSubtitle = (c: Court) =>
+    [courtSubtitle(c, distanceTo(c)), venueSeasonLine(venueOf(venues, c.id))].filter(Boolean).join('. ');
 
   const selectedCourt = selectedId ? (map.courts.find((c) => c.id === selectedId) ?? null) : null;
   const summary = useCourtSummary(selectedId, loadCourtSummary);
@@ -131,7 +139,7 @@ export default function MapScreen() {
     mode === 'map' && !hasMapboxToken ? 'The map needs the development build. Showing the list' : null,
   ].filter(Boolean);
   const bottom = insets.bottom + BottomTabInset;
-  const listData = searching ? suggestions : filtered;
+  const listData = searching ? entries : collapseByVenue(filtered, venues);
 
   const status = map.error ? (
     <View style={[styles.status, { backgroundColor: theme.background }]} testID="map-status-error">
@@ -214,8 +222,8 @@ export default function MapScreen() {
             <LinkRow
               onPress={() => (searching ? pick(item) : open(item.id))}
               surface={markerSurface(item.surfaces)}
-              title={item.name}
-              subtitle={courtSubtitle(item, distanceTo(item))}
+              title={rowTitle(item)}
+              subtitle={rowSubtitle(item)}
               testID={`explore-court-${item.id}`}
             />
           )}
@@ -261,7 +269,7 @@ export default function MapScreen() {
 
         {showMap && searching ? (
           <View testID="search-suggestions" style={styles.suggestions}>
-            {suggestions.map((c) => (
+            {entries.map((c) => (
               <Pressable
                 key={c.id}
                 onPress={() => pick(c)}
@@ -269,10 +277,10 @@ export default function MapScreen() {
                 testID={`search-suggestion-${c.id}`}
                 style={({ pressed }) => [styles.suggestion, { opacity: pressed ? 0.6 : 1 }]}>
                 <ThemedText type="smallBold" numberOfLines={1}>
-                  {c.name}
+                  {rowTitle(c)}
                 </ThemedText>
                 <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-                  {courtSubtitle(c, distanceTo(c))}
+                  {rowSubtitle(c)}
                 </ThemedText>
               </Pressable>
             ))}

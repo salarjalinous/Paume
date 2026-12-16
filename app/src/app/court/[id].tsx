@@ -10,6 +10,7 @@ import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
 import { WhoCanPlay } from '@/components/court/who-can-play';
+import { VenueRows } from '@/components/venue/venue-rows';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
 import { Sketch } from '@/components/illustrations/sketch';
 import { MeterBar } from '@/components/ratings/meter-bar';
@@ -25,6 +26,7 @@ import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
+import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
 import { courtType } from '@/lib/analytics/court-type';
 import { loadCourtAccess } from '@/lib/courts/access';
@@ -36,6 +38,7 @@ import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { openCheckin } from '@/lib/navigation';
 import { WAIT_LABELS } from '@/lib/ratings/meters';
+import { venueOf } from '@/lib/venues/venues';
 
 /**
  * Court page (docs/specs/ui-build.md, Court page): the court drawn from above, what it
@@ -54,6 +57,9 @@ export default function CourtScreen() {
   const access = useCourtAccess(court?.id ?? null, loadCourtAccess);
   // What public pages and players say, as reports with sources (Rule 2). Court page only, never the map.
   const brief = useCourtBrief(court?.id ?? null, loadCourtBrief);
+  // A Parks site and its bubble are one venue: the page names the venue and lists its rows.
+  const venues = useVenues(court ? [court.id] : []);
+  const venue = court ? venueOf(venues, court.id) : null;
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -120,8 +126,13 @@ export default function CourtScreen() {
 
           <View style={styles.header}>
             <ThemedText type="title" accessibilityRole="header">
-              {court.name}
+              {venue?.name ?? court.name}
             </ThemedText>
+            {venue && venue.name !== court.name ? (
+              <ThemedText type="smallBold" testID="court-row-name">
+                {court.name}
+              </ThemedText>
+            ) : null}
             {access.data.address || court.borough ? (
               <ThemedText type="small" themeColor="textSecondary" testID="court-place">
                 {access.data.address ?? court.borough}
@@ -152,6 +163,8 @@ export default function CourtScreen() {
               yourRank={summary.yourRank}
             />
           </View>
+
+          {venue ? <VenueRows venue={venue} currentId={court.id} /> : null}
 
           <WhoCanPlay court={court} info={access.data} loaded={access.loaded} />
 
