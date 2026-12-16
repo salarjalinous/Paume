@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
 import { invalidate, invalidateAll, useTopicVersion } from '@/lib/data/refresh';
+import { forgetThisDevice } from '@/lib/notifications/api';
 import { clearRanking } from '@/lib/ranking/store';
 import { getSupabase } from '@/lib/supabase';
 
@@ -90,6 +91,8 @@ async function clearLocalAccountData(): Promise<void> {
 
 /** Signs out and clears this phone's copy of the account. */
 export async function signOut(): Promise<void> {
+  // While still signed in, so this phone stops getting the account's notifications.
+  await forgetThisDevice();
   await clearLocalAccountData();
   await getSupabase()?.auth.signOut();
   // Mounted tabs drop what they showed for this account.

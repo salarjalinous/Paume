@@ -1,0 +1,67 @@
+# Push notifications
+
+**Status: launch spec, 2026-12-16. Founder decision 2026-12-16 ("lean on adding") and the Batch 3 brief cover the data model in section 4.** Owner: backend-engineer (database, `push-send`), mobile-engineer (app), privacy-engineer (section 3). Migration: `supabase/migrations/20261226100000_push_notifications.sql`. Function: `supabase/functions/push-send`. Tests: `supabase/tests/notifications_test.sql`, `supabase/functions/push-send/handler_test.ts`, `app/src/lib/notifications/__tests__`, `app/src/components/notifications/__tests__`.
+
+Needs the new binary cut on December 20 (`expo-notifications` is a native module, and iOS gains the push entitlement).
+
+## 1. Goal
+
+Tell players about the few things that need them now: a friend request, a hit someone joined or cancelled, a reminder before they play. Nothing else, and never anything that says where a friend is.
+
+## 2. Kinds
+
+| Kind | To | When | Text (example) | Opens | Default |
+| --- | --- | --- | --- | --- | --- |
+| `friend_request` | The person asked | A request is made, or re-made after the 30-day decline | "salar wants to be friends on Paume." | Friends (`/friends`) | On |
+| `friend_accepted` | The requester; or the inviter, when the person they invited follows back | Accepted | "nadia accepted your friend request." / "nadia followed you back." | Friends | On |
+| `hit_joined` | Host | A player says I'm in (first time only) | "nadia is in for McCarren Tennis Center, Sat, Jan 3 at 9:00 AM." | The hit (`/h/<code>`) | On |
+| `hit_left` | Host | A player who was in says Can't make it (first time only) | "nadia can't make McCarren..., Sat, Jan 3 at 9:00 AM." | The hit | On |
+| `hit_cancelled` | Every player who was in | The host cancels | "salar cancelled McCarren..., Sat, Jan 3 at 9:00 AM." | The hit | On |
+| `hit_reminder` | Host and players in | 2 hours before (hits planned more than 2 hours ahead) | "McCarren Tennis Center at 9:00 AM. 3 players in, host included." | The hit | On |
+| `weekly_open` | Players who turned it on | Fridays at 9 AM New York | "McCarren Tennis Center, Sutton East and Midtown Tennis are open this weekend." | The court (one) or Home (several) | **Off**, asked once |
+
+Never notified: a friend's check-in (friends' activity keeps its two-day delay), anything about a court a player is at, declines, blocks, ratings, points.
+
+The weekly note lists up to 3 venues, one per venue: courts on the player's Want to play list first, then public, permit or pay-and-play courts with known weekend hours in boroughs where the player had a verified check-in in the last 180 days, busiest first. Each must be public, open, in season on Saturday or Sunday, and (when hours are known) open on Saturday or Sunday. A player with nothing open gets nothing.
+
+## 3. Privacy (privacy-engineer)
+
+| # | Rule |
+| --- | --- |
+| 1 | **No real-time location, ever.** No notification is triggered by a check-in or names where a friend is. Hit notifications name a public court and a time that the people in that hit already share. A test checks the check-in tables have no notify trigger and that a check-in queues nothing. |
+| 2 | **No coordinates.** "Near where you play" is the boroughs of the player's own verified check-ins, read on the server at send time and never stored. Messages carry a title, a body and an app route. |
+| 3 | **Own rows only.** `push_tokens` and `notification_prefs` are readable only by their owner (RLS). The outbox and receipt tickets have no client grant. |
+| 4 | **Short-lived text.** Title and body are cleared once a message is sent, skipped, expired or failed. Outbox rows are purged after 30 days, tickets after a day. |
+| 5 | **Gone with the account and with sign-out.** Every table cascades from `auth.users`. Signing out deletes this phone's token. A token reported DeviceNotRegistered by Expo is deleted at once. |
+| 6 | **Blocks.** A block either way stops every notification between the two players. |
+| 7 | **Processors.** Expo Push Service receives the token and the message and passes them to Apple (APNs) or Google (FCM). No new paid service: Expo push is free. |
+
+## 4. Data model
+
+- `push_tokens(token pk, user_id, platform ios|android, created_at, last_seen)`. Written only by `register_push_token(token, platform)`: validates the Expo token shape, rate limited (30 an hour, 100 a day), takes a token over from another account (shared phone), keeps the 10 most recently seen per account, and makes the preferences row.
+- `notification_prefs(user_id pk, friend_request, friend_accepted, hit_joined, hit_left, hit_cancelled, hit_reminder, weekly_open default false, weekly_prompted_at, quiet_hours default true, quiet_start 1320, quiet_end 480, updated_at)`. Clients insert and update the switches and `weekly_prompted_at`; quiet hour times are fixed for now. No row means the defaults.
+- `notification_outbox(id, user_id, kind, title, body, url, dedupe_key unique, send_after, expires_at, status pending|sending|sent|skipped|expired|failed, attempts, claimed_at, sent_at, error, created_at)`. Service role only. `url` must be `/friends`, `/home`, `/h/<12 letters>` or `/court/<uuid>`.
+- `push_tickets(ticket_id pk, token, outbox_id, created_at)`. Service role only.
+
+## 5. Sending
+
+1. **Queueing.** Triggers on `follows`, `hit_players` and `hits` (status) and two scheduled functions (`enqueue_hit_reminders` every 5 minutes, `enqueue_weekly_open` hourly on Fridays, acting from 9 AM to noon New York) call `notify_enqueue`. It does nothing when the kind is off, the player has no device, the two players are blocked, or the message would arrive after it expires; it never raises into the action that caused it. The dedupe key makes every event, rerun and toggle count once.
+2. **Quiet hours.** `send_after` is the end of the player's quiet window (default 10 PM to 8 AM New York) when queued inside it. Hit messages expire at the hit's start, so a reminder for an 8 AM hit is dropped rather than sent late.
+3. **Delivery.** pg_cron runs `request_push_send()` every minute; when something is due, it calls the `push-send` Edge Function through pg_net with the `x-cron-secret` header (Vault `push_cron_secret`, made by the migration). The function claims up to 500 message-device rows (`push_claim`, skip locked), posts them to `https://exp.host/--/api/v2/push/send` in batches of 100, and records the result (`push_record`): sent when any device accepted, retried a minute later on an Expo outage or `MessageRateExceeded` (3 attempts), failed otherwise. `DeviceNotRegistered` deletes the token.
+4. **Receipts.** The same run reads receipts for tickets at least 15 minutes old from `https://exp.host/--/api/v2/push/getReceipts` (1000 ids a request) and deletes tokens whose receipt says `DeviceNotRegistered`. Tickets older than a day are dropped (Expo keeps receipts 24 hours).
+5. **Security.** `push-send` is deployed without JWT verification and accepts only the Vault secret. If the founder turns on Expo's enhanced push security, set the function secret `EXPO_ACCESS_TOKEN`; the function then sends `Authorization: Bearer <token>`.
+
+## 6. App
+
+- **Permission primer** (`components/notifications/notification-primer.tsx`): inline, under a chalk line, only right after planning a hit (host), joining one (player in), or sharing a friend invite. It says what the player gets; the OS prompt appears only after "Turn on notifications". "Not now" waits 7 days and stops after 3. Never at launch (`shouldOfferPrimer` accepts only those three reasons). When notifications are on and the weekly note has never been asked about, the same spot asks once: "Yes, on Fridays" or "No thanks" (both record `weekly_prompted_at`).
+- **Settings, Notifications** (`app/notifications.tsx`, from Settings): a labeled switch per kind in three sections (Friends, Hits, Courts) and quiet hours. When the phone has notifications off for good it says so and opens the system settings; when never asked, it offers to turn them on. The switches live on the account, so they hold on every phone.
+- **Registration** (`NotificationObserver` in the root layout): when a signed-in player already allowed notifications, refreshes this phone's token (`register_push_token`). It never prompts.
+- **Routing**: a tap opens `/h/<code>`, `/friends`, `/court/<id>` or `/home` (`notificationHref`); anything else opens nothing. The app shows banners while open, without sound or badge.
+- **Sign out** deletes this phone's token first.
+
+## 7. Founder steps
+
+1. Ship the December 20 binary (new native module and push entitlement).
+2. Once, before or with that build, create the APNs key on a Mac: in `app/`, run `npx eas-cli@latest credentials --platform ios`, choose the `production` profile, then the Push Notifications option, and answer yes to "Setup Push Notifications for your project" and "Generating a new Apple Push Notifications service key" (Apple ID sign-in). The GitHub build runs `--non-interactive` and cannot create the key itself; running `npx eas-cli@latest build --platform ios --profile production` once on the Mac asks the same two questions.
+3. Deploy the database (creates the tables, the Vault secret and four pg_cron jobs), then Deploy Edge Functions (adds `push-send`).
+4. Optional: turn on enhanced push security in the Expo dashboard and add `EXPO_ACCESS_TOKEN` as a Supabase function secret.

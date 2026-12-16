@@ -76,6 +76,18 @@ Risk review, not legal advice. Confirm with a licensed attorney before relying o
 | Hit answers (in or out, times) | `hit_players` | The player (own row); host and players who are in see usernames of players who are in (`hit_view`); `played_with` names them on a later check-in at that court | With the hit; cascades on account deletion | Other user content (linked) |
 | Hit calendar file (.ics: court name, borough, time, link) | Device cache | Device only, until the player adds it to a calendar | OS cache | Not collected |
 
+## Notifications
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Expo push token, platform, created and last seen times | `push_tokens` (token is the key, so a token belongs to one account; signing in as someone else on the same phone moves it) | Owner (RLS: read and delete own rows); written only by `register_push_token` (own account, 10 tokens max, rate limited); service (`push-send`) | Until sign-out on that phone (the app deletes its row), Expo reports DeviceNotRegistered (deleted at once), or the account is deleted (cascade) | Device ID (linked, app functionality). Declared conservatively; confirm |
+| Notification settings (a switch per kind, the weekly note asked time, quiet hours on or off; quiet window 10 PM to 8 AM New York) | `notification_prefs` | Owner (RLS, column grants: switches only) | Account | Not separately declared (settings) |
+| Queued and sent notifications: kind, title, body, app route (`/friends`, `/home`, `/h/<code>`, `/court/<id>`), send time, status, attempts | `notification_outbox` | Service only (no client grant) | Title and body cleared once sent, skipped, expired or failed; the row is purged 30 days after it was queued (`purge_notifications`, daily pg_cron); cascades on account deletion | Other user content (linked): it names usernames, a public court and a planned time the recipient already shares |
+| Expo push tickets (ticket id, token, outbox id) | `push_tickets` | Service only | Until the receipt is read (about 15 minutes), at most 1 day | Not separately declared |
+| Message in transit (token, title, body, route) | Expo Push Service, then Apple Push Notification service or Firebase Cloud Messaging | Expo, Apple, Google, to deliver it | Their terms (Expo keeps receipts 24 hours) | Covered by the rows above |
+
+Never in a notification: a check-in, a friend's location or court today, a coordinate. The weekly note's "near where you play" means boroughs of the player's own verified check-ins in the last 180 days, read on the server and never stored. Analytics carry nothing from this section.
+
 ## Analytics and third parties
 
 | Element | Stored in | Read by | Retention | Label |
@@ -95,7 +107,7 @@ Note on analytics linkage: `identifyUser` exists but is never called, so events 
 
 ## Deletion
 
-`delete-account` sweeps the user's photo folder (bucket `court-photos`, unused at launch, listed in pages of 1000), deletes the auth user, then sweeps again. It never removes the original files of a photo that is held, has an open report or review item, or was removed by moderation: the cascade moves that row into `photo_evidence` (former owner id with no link to the account, court, day, kind, source, hold reasons, screening result, upload time, removal reason; no username, no location), read only by the service role and moderators, kept 90 days from the hold or at least 1 year under a moderator's legal hold, then purged daily with its files (`docs/specs/photos.md` section 4.6). Cascades remove: profile, check-ins, precise locations, points, sessions, attest keys, ratings, rankings, comparisons, saved courts, follows (both sides), blocks (both sides), mutes, the invite code, rate events, reports the user filed, review items tied to their check-ins. Court summaries are computed live, so they update at once; `court_scores` update at the next nightly run. PostHog events are not deleted (anonymous). Backups: none on the Supabase free plan; 7 days of daily backups on Pro.
+`delete-account` sweeps the user's photo folder (bucket `court-photos`, unused at launch, listed in pages of 1000), deletes the auth user, then sweeps again. It never removes the original files of a photo that is held, has an open report or review item, or was removed by moderation: the cascade moves that row into `photo_evidence` (former owner id with no link to the account, court, day, kind, source, hold reasons, screening result, upload time, removal reason; no username, no location), read only by the service role and moderators, kept 90 days from the hold or at least 1 year under a moderator's legal hold, then purged daily with its files (`docs/specs/photos.md` section 4.6). Cascades remove: profile, check-ins, precise locations, points, sessions, attest keys, ratings, rankings, comparisons, saved courts, push tokens, notification settings and queued notifications, follows (both sides), blocks (both sides), mutes, the invite code, rate events, reports the user filed, review items tied to their check-ins. Court summaries are computed live, so they update at once; `court_scores` update at the next nightly run. PostHog events are not deleted (anonymous). Backups: none on the Supabase free plan; 7 days of daily backups on Pro.
 
 ## Gaps to close (from this map)
 

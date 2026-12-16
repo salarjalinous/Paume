@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Share, StyleSheet, View } from 'react-native';
 
 import { HitDetails } from '@/components/hits/hit-details';
+import { NotificationPrimer } from '@/components/notifications/notification-primer';
 import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
@@ -155,6 +156,10 @@ export default function HitScreen() {
           }
         />
       )}
+      {/* Right after planning or joining: the moment a notification is worth it. */}
+      {signedIn && hit && hit.status === 'open' && (hit.role === 'host' || hit.role === 'in') ? (
+        <NotificationPrimer reason={hit.role === 'host' ? 'hit_planned' : 'hit_joined'} />
+      ) : null}
     </Screen>
   );
 }

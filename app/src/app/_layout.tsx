@@ -14,6 +14,7 @@ import { PostHogProvider } from 'posthog-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Appearance, Platform } from 'react-native';
 
+import { NotificationObserver } from '@/components/notifications/notification-observer';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { getAnalytics, POSTHOG_AUTOCAPTURE } from '@/lib/analytics';
@@ -87,6 +88,7 @@ export default function RootLayout() {
     <Analytics>
       <ThemeProvider value={navigationTheme}>
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <NotificationObserver />
         {/* Root stack: the five tabs, plus screens pushed above them. */}
         <Stack
           screenOptions={{
@@ -108,6 +110,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
           <Stack.Screen name="account" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/index" options={{ title: 'Friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/find" options={{ title: 'Find friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/age" options={{ title: '', presentation: 'modal' }} />

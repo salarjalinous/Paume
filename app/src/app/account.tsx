@@ -121,6 +121,16 @@ export default function AccountScreen() {
           testID="account-analytics"
         />
       </View>
+      <Pressable
+        accessibilityRole="button"
+        testID="account-notifications"
+        onPress={() => router.push('/notifications')}
+        style={styles.row}>
+        <ThemedText>Notifications</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Friend requests, hits, and a Friday note on open courts.
+        </ThemedText>
+      </Pressable>
       <ThemePicker />
       <Pressable
         accessibilityRole="link"

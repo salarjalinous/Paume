@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 
+import { NotificationPrimer } from '@/components/notifications/notification-primer';
 import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -19,6 +20,7 @@ export default function FriendInviteScreen() {
   const { gate } = useSocialGate();
   const { profile } = useProfile();
   const [link, setLink] = useState<string | null | undefined>(undefined);
+  const [shared, setShared] = useState(false);
   const ready = gate === 'ready';
 
   useEffect(() => {
@@ -46,7 +48,9 @@ export default function FriendInviteScreen() {
 
   function share() {
     if (!link) return;
-    Share.share({ message: inviteShareMessage(profile?.username ?? null, link) }).catch(() => undefined);
+    Share.share({ message: inviteShareMessage(profile?.username ?? null, link) })
+      .then(() => setShared(true))
+      .catch(() => undefined);
   }
 
   function rotate() {
@@ -89,6 +93,7 @@ export default function FriendInviteScreen() {
           </View>
         </View>
       )}
+      {shared ? <NotificationPrimer reason="invite_sent" /> : null}
     </Screen>
   );
 }

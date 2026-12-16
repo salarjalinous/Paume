@@ -41,6 +41,8 @@ jest.mock('@/lib/hits/api', () => {
   };
 });
 jest.mock('@/lib/hits/calendar', () => ({ addHitToCalendar: jest.fn().mockResolvedValue(undefined) }));
+// The notifications primer has its own tests (components/notifications/__tests__).
+jest.mock('@/components/notifications/notification-primer', () => ({ NotificationPrimer: () => null }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const HitScreen = require('@/app/h/[code]').default as () => React.JSX.Element;
