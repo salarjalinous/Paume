@@ -17,6 +17,38 @@ export type OsmElement = {
 };
 
 /** Overpass QL for tennis pitches in a bounding box (south, west, north, east). */
+/**
+ * Public Overpass instances, tried in order when one is down (502s from the main instance
+ * stopped the 2026-12-16 seed run). All serve the same OpenStreetMap data (ODbL); listed on
+ * wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances.
+ */
+export const OVERPASS_URLS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+] as const;
+
+/** Tries each URL in order and returns the first OK answer, or the last failure. */
+export async function firstOk(
+  urls: readonly string[],
+  get: (url: string) => Promise<Response>,
+  warn: (msg: string) => void = console.warn,
+): Promise<Response> {
+  let last: Response | undefined;
+  for (const url of urls) {
+    try {
+      const res = await get(url);
+      if (res.ok) return res;
+      warn(`HTTP ${res.status} from ${new URL(url).host}; trying the next Overpass instance`);
+      last = res;
+    } catch (e) {
+      warn(`${new URL(url).host} failed (${(e as Error).message}); trying the next Overpass instance`);
+    }
+  }
+  if (last) return last;
+  throw new Error('Overpass: every instance failed');
+}
+
 export function overpassQuery(bbox: [number, number, number, number]): string {
   const b = bbox.join(',');
   return `[out:json][timeout:120];

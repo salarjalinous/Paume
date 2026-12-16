@@ -16,10 +16,9 @@ import { type CuratedFile, fileErrors, mapCurated } from './curated/map.ts';
 import { haversineM, NYC_BBOX } from './geo.ts';
 import { combine } from './merge.ts';
 import { FACILITIES_URL, type FacilityRecord, mapParks, PROPERTIES_URL, type PropertyRecord, TENNIS_WHERE } from './nycparks/map.ts';
-import { mapOsmSites, type OsmElement, overpassQuery } from './osm/map.ts';
+import { firstOk, mapOsmSites, OVERPASS_URLS, type OsmElement, overpassQuery } from './osm/map.ts';
 import type { SeedCourt } from './types.ts';
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 // Overpass asks clients to identify themselves; keep it generic.
 const UA = 'paume-seed/1.0 (court catalog import)';
 
@@ -68,11 +67,14 @@ async function fetchParks(): Promise<SeedCourt[]> {
 }
 
 async function fetchOsm(): Promise<SeedCourt[]> {
-  const res = await fetchRetry(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA },
-    body: new URLSearchParams({ data: overpassQuery(NYC_BBOX) }),
-  });
+  const body = overpassQuery(NYC_BBOX);
+  const res = await firstOk(OVERPASS_URLS, (url) =>
+    fetchRetry(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA },
+      body: new URLSearchParams({ data: body }),
+    }),
+  );
   if (!res.ok) throw new Error(`Overpass: HTTP ${res.status}`);
   const json = (await res.json()) as { elements: OsmElement[] };
   const sites = mapOsmSites(json.elements);

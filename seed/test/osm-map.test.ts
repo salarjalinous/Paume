@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { hideReason, mapAccess, mapOsmSites, overpassQuery } from '../src/osm/map.ts';
+import { firstOk, hideReason, mapAccess, mapOsmSites, OVERPASS_URLS, overpassQuery } from '../src/osm/map.ts';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/overpass.json', import.meta.url), 'utf8'));
 const sites = mapOsmSites(fixture.elements);
@@ -69,4 +69,23 @@ test('the Overpass query is bounded and asks for centers', () => {
   const q = overpassQuery([40.4, -74.3, 40.9, -73.7]);
   assert.match(q, /\(40\.4,-74\.3,40\.9,-73\.7\)/);
   assert.match(q, /out center tags/);
+});
+
+test('Overpass falls back to the next instance on a failure or an error', async () => {
+  assert.equal(OVERPASS_URLS[0], 'https://overpass-api.de/api/interpreter');
+  const seen: string[] = [];
+  const res = await firstOk(
+    ['https://a.test/x', 'https://b.test/x', 'https://c.test/x'],
+    async (url) => {
+      seen.push(url);
+      if (url.includes('a.test')) return new Response('', { status: 502 });
+      if (url.includes('b.test')) throw new Error('reset');
+      return new Response('{}', { status: 200 });
+    },
+    () => {},
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(seen, ['https://a.test/x', 'https://b.test/x', 'https://c.test/x']);
+  const last = await firstOk(['https://a.test/x'], async () => new Response('', { status: 504 }), () => {});
+  assert.equal(last.status, 504);
 });
