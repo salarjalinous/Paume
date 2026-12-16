@@ -95,6 +95,15 @@ The Home page shows the National Weather Service forecast for each borough. The 
 
 If the weather brief never appears, `select name from vault.secrets;` should list `area_weather_cron_secret` and `project_url`; `select public.ensure_area_weather_vault();` creates any that are missing and keeps the rest. To rotate the secret, run `select vault.update_secret((select id from vault.secrets where name = 'area_weather_cron_secret'), replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''));`. Nothing else changes, because the function reads the same Vault value.
 
+## Push notifications
+
+Spec: `docs/specs/notifications.md`. Needs the binary cut on December 20.
+
+1. **APNs key, once, on your Mac.** In `app/`, run `npx eas-cli@latest credentials --platform ios`, pick `production`, open the Push Notifications option and answer yes to "Setup Push Notifications for your project" and "Generating a new Apple Push Notifications service key" (sign in with your Apple ID). The GitHub iOS build runs `--non-interactive` and cannot make the key. Running `npx eas-cli@latest build --platform ios --profile production` once on the Mac asks the same questions.
+2. **Deploy database**, then **Deploy Edge Functions** (adds `push-send`, without JWT verification; it accepts only the `push_cron_secret` Vault secret). Check: `select name from vault.secrets;` lists `push_cron_secret`; if not, `select public.ensure_push_vault();`. `select jobname, schedule from cron.job;` lists `push-send`, `hit-reminders`, `weekly-open` and `purge-notifications`.
+3. **Optional:** turn on enhanced push security in the Expo dashboard (project settings) and add the access token as the Supabase function secret `EXPO_ACCESS_TOKEN`.
+4. **Debug:** `select kind, status, attempts, error, send_after from public.notification_outbox order by id desc limit 20;` shows what was queued and what happened; `select status_code, content from net._http_response order by created desc limit 1;` shows the last answer from `push-send`.
+
 ## Word on the court (weekly court briefs)
 
 A Monday job researches courts and writes the "Word on the court" brief on each court page (`docs/specs/court-briefs.md`). It needs an Anthropic API key.
