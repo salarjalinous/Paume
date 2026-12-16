@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CourtsMap, hasMapboxToken, type CameraTarget } from '@/components/courts-map';
@@ -14,13 +14,15 @@ import { LinkRow } from '@/components/ui/link-row';
 import { BottomTabInset, BrandFonts, Radius, Spacing, TopTabInset } from '@/constants/theme';
 import { useCourtSearch } from '@/hooks/use-court-search';
 import { useCourtSummary } from '@/hooks/use-court-summary';
+import { useFindCourts } from '@/hooks/use-find-courts';
 import { useMapCenter } from '@/hooks/use-map-center';
 import { useMapCourts } from '@/hooks/use-map-courts';
 import { useTheme } from '@/hooks/use-theme';
-import { CATALOG_CREDIT, courtSubtitle } from '@/lib/courts/describe';
+import { CATALOG_CREDIT, courtListOpenLine, courtSourceLabel, courtSubtitle } from '@/lib/courts/describe';
 import { applyCourtFilters, FILTERS, toggleFilter, type CourtFilter } from '@/lib/courts/filters';
+import { nothingNearbyLine } from '@/lib/courts/find';
 import { markerSurface } from '@/lib/courts/geojson';
-import { mergeSuggestions } from '@/lib/courts/search';
+import { mergeSuggestions, searchPlace } from '@/lib/courts/search';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import type { Court, LatLng } from '@/lib/courts/types';
 import { withDistanceFrom, type Viewport } from '@/lib/courts/viewport';
@@ -39,8 +41,11 @@ const MAX_LIST_RESULTS = 50;
 
 /**
  * Map: find courts (docs/specs/ui-build.md, Map). The map loads courts wherever it is
- * looking: pan to Manhattan and Manhattan's courts appear once the map is still. The
- * search box finds any court in the catalog, by name, borough or address, and picking
+ * looking: pan to Manhattan and Manhattan's courts appear once the map is still. Filters
+ * ask the server (find_courts) for matches within 10 km of where the map or list is
+ * looking, so they never miss a court that simply was not loaded; with none nearby the
+ * list names the nearest match. The search box finds any court in the catalog, by name
+ * (typos allowed), borough, address, or a neighborhood ("Park Slope", "LES"), and picking
  * one flies there and opens its sheet. Tapping a court opens its sheet with the
  * players' score; the sheet leads to the court page. Works signed out and without
  * location (falls back to New York). Opening the app never shows the location prompt:
@@ -85,13 +90,28 @@ export default function MapScreen() {
   // Lists are ordered from where the map is looking; distances are from the player.
   const ref = viewCenter ?? focus ?? center;
   const sorted = useMemo(() => withDistanceFrom(map.courts, ref), [map.courts, ref]);
-  const filtered = useMemo(() => applyCourtFilters(sorted, filters, ''), [sorted, filters]);
+  const filtersOn = filters.size > 0;
+  // With a filter on, the server answers for 10 km around the view (find_courts); until it
+  // does, the loaded courts that match show.
+  const found = useFindCourts(ref, filters, filtersOn);
+  const serverMatches = filtersOn && !found.loading ? found.result : null;
+  const filtered = useMemo(() => {
+    const local = applyCourtFilters(sorted, filters, '');
+    if (!serverMatches) return local;
+    if (serverMatches.beyond) return withDistanceFrom(serverMatches.courts, ref);
+    const ids = new Set(serverMatches.courts.map((c) => c.id));
+    return withDistanceFrom([...serverMatches.courts, ...local.filter((c) => !ids.has(c.id))], ref);
+  }, [sorted, filters, serverMatches, ref]);
+  const nothingNear = nothingNearbyLine(serverMatches, formatDistance, filtersOn);
   const search = useCourtSearch(query, ref);
+  // Only this query's server answer leads the list; while it loads, loaded matches show.
   const suggestions = useMemo(
-    () => mergeSuggestions(sorted, search.courts, query, mode === 'list' ? MAX_LIST_RESULTS : undefined),
-    [sorted, search.courts, query, mode],
+    () =>
+      mergeSuggestions(sorted, search.searching ? [] : search.courts, query, mode === 'list' ? MAX_LIST_RESULTS : undefined),
+    [sorted, search.searching, search.courts, query, mode],
   );
   const searching = query.trim().length > 0;
+  const place = searching ? searchPlace(suggestions) : null;
 
   const selectedCourt = selectedId ? (map.courts.find((c) => c.id === selectedId) ?? null) : null;
   const summary = useCourtSummary(selectedId, loadCourtSummary);
@@ -131,9 +151,20 @@ export default function MapScreen() {
     mode === 'map' && !hasMapboxToken ? 'The map needs the development build. Showing the list' : null,
   ].filter(Boolean);
   const bottom = insets.bottom + BottomTabInset;
-  const listData = searching ? suggestions : filtered;
+  const listData: Court[] = searching ? suggestions : filtered;
 
-  const status = map.error ? (
+  const status = nothingNear && serverMatches?.beyond ? (
+    <Pressable
+      onPress={() => pick(serverMatches.courts[0])}
+      accessibilityRole="button"
+      accessibilityHint="Shows the nearest match"
+      style={[styles.status, { backgroundColor: theme.background }]}
+      testID="map-status-nothing-near">
+      <ThemedText type="caption" themeColor="textSecondary">
+        {nothingNear}
+      </ThemedText>
+    </Pressable>
+  ) : map.error ? (
     <View style={[styles.status, { backgroundColor: theme.background }]} testID="map-status-error">
       <ThemedText type="caption" themeColor="textSecondary">
         Could not load courts here
@@ -185,6 +216,17 @@ export default function MapScreen() {
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           ItemSeparatorComponent={() => <View style={{ height: Spacing.three }} />}
+          ListHeaderComponent={
+            place || (!searching && nothingNear && listData.length) ? (
+              <ThemedText
+                type="caption"
+                themeColor="textSecondary"
+                style={styles.listHeader}
+                testID={place ? 'map-list-place' : 'map-list-nothing-near'}>
+                {place ? `Courts near ${place}` : nothingNear}
+              </ThemedText>
+            ) : undefined
+          }
           ListEmptyComponent={
             <View style={styles.listEmpty}>
               {/* Chalk lines still to draw, where nothing is mapped yet. Not while typing or loading, and not
@@ -199,9 +241,13 @@ export default function MapScreen() {
                     : 'No courts by that name. Try a park, a neighborhood, or a borough.'
                   : map.loading
                     ? 'Finding courts'
-                    : map.courts.length
-                      ? 'No courts match. Try fewer filters.'
-                      : 'No courts mapped here yet. Paume is mapping New York first.'}
+                    : filtersOn && found.loading
+                      ? 'Looking for matching courts nearby'
+                      : nothingNear
+                        ? nothingNear
+                        : map.courts.length
+                          ? 'No courts match. Try fewer filters.'
+                          : 'No courts mapped here yet. Paume is mapping New York first.'}
               </ThemedText>
             </View>
           }
@@ -216,6 +262,8 @@ export default function MapScreen() {
               surface={markerSurface(item.surfaces)}
               title={item.name}
               subtitle={courtSubtitle(item, distanceTo(item))}
+              detail={courtListOpenLine(item)}
+              note={courtSourceLabel(item)}
               testID={`explore-court-${item.id}`}
             />
           )}
@@ -261,6 +309,11 @@ export default function MapScreen() {
 
         {showMap && searching ? (
           <View testID="search-suggestions" style={styles.suggestions}>
+            {place ? (
+              <ThemedText type="caption" themeColor="textSecondary" testID="search-place">
+                Courts near {place}
+              </ThemedText>
+            ) : null}
             {suggestions.map((c) => (
               <Pressable
                 key={c.id}
@@ -285,7 +338,12 @@ export default function MapScreen() {
             ) : null}
           </View>
         ) : (
-          <View style={styles.filters} accessibilityLabel="Filters">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.filters}
+            accessibilityLabel="Filters">
             {FILTERS.map((f) => {
               const on = filters.has(f.id);
               return (
@@ -293,6 +351,7 @@ export default function MapScreen() {
                   key={f.id}
                   onPress={() => setFilters((s) => toggleFilter(s, f.id))}
                   accessibilityRole="button"
+                  accessibilityHint={f.hint}
                   accessibilityState={{ selected: on }}
                   hitSlop={{ top: 8, bottom: 8 }}
                   testID={`explore-filter-${f.id}`}
@@ -308,7 +367,7 @@ export default function MapScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         )}
         {notes.length ? (
           <ThemedText type="caption" themeColor="textSecondary">
@@ -387,6 +446,7 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   listEmpty: { gap: Spacing.three, paddingTop: Spacing.two },
+  listHeader: { marginBottom: Spacing.three },
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: Spacing.gutter },
@@ -411,7 +471,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontFamily: BrandFonts.ui, fontSize: 15, height: 44 },
   modeButton: { minHeight: 44, justifyContent: 'center' },
-  filters: { flexDirection: 'row', gap: 18 },
+  filters: { flexDirection: 'row', gap: 18, paddingRight: Spacing.gutter },
   filter: { paddingVertical: 4, borderBottomWidth: 2 },
   suggestions: { gap: Spacing.one },
   suggestion: { minHeight: 44, justifyContent: 'center', paddingVertical: Spacing.one },

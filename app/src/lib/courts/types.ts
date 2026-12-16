@@ -34,6 +34,12 @@ export type Court = {
   reviewStatus: ReviewStatus;
   /** In its outdoor season today (always true for year-round courts). */
   inSeason: boolean;
+  /**
+   * Season as month * 100 + day (407 is April 7), null for year round. Only the queries
+   * that return it (find_courts, search_courts) fill it; absent means not loaded.
+   */
+  seasonOpenMd?: number | null;
+  seasonCloseMd?: number | null;
   borough: string | null;
   bookingUrl: string | null;
   sourceName: string;

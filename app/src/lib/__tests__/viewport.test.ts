@@ -5,7 +5,7 @@ import { clearCourtCacheForTests } from '@/lib/courts/cache';
 import { NYC_CENTER } from '@/lib/courts/discover';
 import { MAX_RADIUS_M, MAX_RESULTS, type NearbyCourt } from '@/lib/courts/nearby';
 import type { NearbyResult } from '@/lib/courts/repository';
-import { mergeSuggestions, searchCourts } from '@/lib/courts/search';
+import { mergeSuggestions, searchCourts, searchPlace } from '@/lib/courts/search';
 import type { Court, LatLng } from '@/lib/courts/types';
 import {
   coveredArea,
@@ -248,7 +248,31 @@ describe('court search', () => {
     await expect(searchCourts('central', null)).rejects.toThrow(/boom/);
   });
 
-  it('lists loaded matches first, then server matches not already listed', () => {
+  it("keeps the server's order (a place before a name that only contains the query)", () => {
+    const loaded = [court('oval', MIDTOWN, { name: 'Queensboro Oval' })];
+    const remote = [court('astoria', WILLIAMSBURG, { name: 'Astoria Park', borough: 'Queens' })];
+    expect(mergeSuggestions(loaded, remote, 'queens').map((c) => c.id)).toEqual(['astoria', 'oval']);
+    // Before the server answers, loaded matches show at once.
+    expect(mergeSuggestions(loaded, [], 'queens').map((c) => c.id)).toEqual(['oval']);
+  });
+
+  it('returns the place a search matched', async () => {
+    mockClient.value = { rpc: mockRpc };
+    const row = {
+      id: 'x', name: 'Slope courts', latitude: 40.67, longitude: -73.98, court_count: 2, surfaces: ['hard'],
+      indoor: false, lit: false, access: 'public', status: 'open', review_status: 'approved', in_season: true,
+      borough: null, booking_url: null, source_name: 'osm', source_url: null, source_license: 'ODbL-1.0',
+      distance_m: 120, season_open_md: null, season_close_md: null, place_name: 'Park Slope',
+    };
+    mockRpc.mockResolvedValue({ data: [row], error: null });
+    const found = await searchCourts('park slope', null);
+    expect(found[0].placeName).toBe('Park Slope');
+    expect(found[0].seasonOpenMd).toBeNull();
+    expect(searchPlace(found)).toBe('Park Slope');
+    expect(searchPlace([])).toBeNull();
+  });
+
+  it('lists server matches first, then loaded matches not already listed', () => {
     const loaded = [court('a', MIDTOWN, { name: 'Central Park' }), court('b', MIDTOWN, { name: 'Other' })];
     const remote = [court('a', MIDTOWN, { name: 'Central Park' }), court('c', WILLIAMSBURG, { name: 'Central Brooklyn' })];
     expect(mergeSuggestions(loaded, remote, 'central').map((c) => c.id)).toEqual(['a', 'c']);

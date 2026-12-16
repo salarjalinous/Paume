@@ -1,17 +1,65 @@
-import { surfaceFamily, type Court } from '@/lib/courts/types';
+import { type Court, type CourtAccess, type CourtSurface } from '@/lib/courts/types';
 
-/** Map and list filters. Surfaces are alternatives (clay or hard); lights and indoor narrow further. */
-export type CourtFilter = 'clay' | 'hard' | 'grass' | 'lights' | 'indoor';
+/**
+ * Map and list filters. Surfaces are alternatives (clay or hard), and so are the access
+ * groups (public or pay to play); every other filter narrows further. The server runs the
+ * same filters in `find_courts` (supabase/migrations/20261224000000_discovery_search.sql),
+ * so a filter covers 10 km, not only the courts the app has loaded.
+ */
+export type CourtFilter = 'open' | 'indoor' | 'clay' | 'hard' | 'grass' | 'lights' | 'public' | 'paid' | 'members';
 
-export const FILTERS: readonly { id: CourtFilter; label: string }[] = [
-  { id: 'clay', label: 'Clay' },
-  { id: 'hard', label: 'Hard' },
-  { id: 'grass', label: 'Grass' },
-  { id: 'lights', label: 'Lights' },
-  { id: 'indoor', label: 'Indoor' },
+export const FILTERS: readonly { id: CourtFilter; label: string; hint: string }[] = [
+  { id: 'open', label: 'Open today', hint: 'Open and in season today' },
+  { id: 'indoor', label: 'Indoor', hint: 'Indoor courts and winter bubbles' },
+  { id: 'clay', label: 'Clay', hint: 'Red or green clay' },
+  { id: 'hard', label: 'Hard', hint: 'Hard courts' },
+  { id: 'grass', label: 'Grass', hint: 'Grass courts' },
+  { id: 'lights', label: 'Lights', hint: 'Courts with lights' },
+  { id: 'public', label: 'Public', hint: 'Free or NYC Parks permit, no hourly fee' },
+  { id: 'paid', label: 'Pay to play', hint: 'Book and pay by the hour' },
+  { id: 'members', label: 'Clubs', hint: 'Members clubs' },
 ];
 
-const SURFACE_FILTERS = new Set<CourtFilter>(['clay', 'hard', 'grass']);
+const SURFACES: Partial<Record<CourtFilter, readonly CourtSurface[]>> = {
+  clay: ['clay', 'green_clay'],
+  hard: ['hard'],
+  grass: ['grass', 'artificial_grass'],
+};
+
+/** Public means no hourly court fee: free courts and NYC Parks permit courts. */
+const ACCESS: Partial<Record<CourtFilter, readonly CourtAccess[]>> = {
+  public: ['public', 'permit'],
+  paid: ['pay_and_play'],
+  members: ['members'],
+};
+
+/** The filters as `find_courts` arguments. Null means "any". */
+export type FindFilters = {
+  surfaces: CourtSurface[] | null;
+  indoor: boolean | null;
+  lit: boolean | null;
+  access: CourtAccess[] | null;
+  openToday: boolean;
+};
+
+export function toFindFilters(filters: ReadonlySet<CourtFilter>): FindFilters {
+  const surfaces = [...filters].flatMap((f) => SURFACES[f] ?? []);
+  const access = [...filters].flatMap((f) => ACCESS[f] ?? []);
+  return {
+    surfaces: surfaces.length ? surfaces : null,
+    indoor: filters.has('indoor') ? true : null,
+    lit: filters.has('lights') ? true : null,
+    access: access.length ? access : null,
+    openToday: filters.has('open'),
+  };
+}
+
+/** A stable key for a filter set, for effects and caches. */
+export function filterKey(filters: ReadonlySet<CourtFilter>): string {
+  return FILTERS.filter((f) => filters.has(f.id))
+    .map((f) => f.id)
+    .join(',');
+}
 
 /** Lower case, accents and punctuation removed: "Parc Jeanne-Mance" matches "jeanne mance". */
 export function normalizeText(s: string): string {
@@ -30,21 +78,20 @@ export function matchesQuery(c: Pick<Court, 'name' | 'borough'>, query: string):
   return q.split(' ').every((word) => hay.includes(word));
 }
 
-export function matchesFilters(
-  c: Pick<Court, 'surfaces' | 'lit' | 'indoor'>,
-  filters: ReadonlySet<CourtFilter>,
-): boolean {
-  const surfaces = [...filters].filter((f) => SURFACE_FILTERS.has(f));
-  if (surfaces.length > 0) {
-    const families = new Set(c.surfaces.map(surfaceFamily));
-    if (!surfaces.some((f) => families.has(f as 'clay' | 'hard' | 'grass'))) return false;
-  }
-  if (filters.has('lights') && c.lit !== true) return false;
-  if (filters.has('indoor') && c.indoor !== true) return false;
+type Filterable = Pick<Court, 'surfaces' | 'lit' | 'indoor'> & Partial<Pick<Court, 'access' | 'status' | 'inSeason'>>;
+
+/** Client mirror of the `find_courts` filters, for courts already loaded on the map. */
+export function matchesFilters(c: Filterable, filters: ReadonlySet<CourtFilter>): boolean {
+  const f = toFindFilters(filters);
+  if (f.surfaces && !c.surfaces.some((s) => f.surfaces!.includes(s))) return false;
+  if (f.lit && c.lit !== true) return false;
+  if (f.indoor && c.indoor !== true) return false;
+  if (f.access && (!c.access || !f.access.includes(c.access))) return false;
+  if (f.openToday && !(c.status === 'open' && c.inSeason === true)) return false;
   return true;
 }
 
-export function applyCourtFilters<T extends Pick<Court, 'name' | 'borough' | 'surfaces' | 'lit' | 'indoor'>>(
+export function applyCourtFilters<T extends Filterable & Pick<Court, 'name' | 'borough'>>(
   courts: readonly T[],
   filters: ReadonlySet<CourtFilter>,
   query: string,
