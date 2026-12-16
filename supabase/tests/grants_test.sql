@@ -10,13 +10,14 @@ begin
   -- court_rating_trust is an aggregate of public courts only, with the meters' minimum counts.
   -- Security definer functions a signed-out client may call: only aggregate readers of
   -- public courts, the anonymous court gallery (its reader and its storage policy check), and
-  -- the preview of a hit invite link (hit_preview, docs/specs/hits.md).
+  -- the preview of a hit invite link (hit_preview, docs/specs/hits.md), and court_reports (players'
+  -- tips, conditions and prices, no usernames signed out; docs/specs/court-reports.md).
   -- Trigger functions are left out: Postgres refuses to call them outside a trigger.
   select coalesce(string_agg(p.proname, ',' order by p.proname), '') into got
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute');
-  assert got = 'court_busyness,court_gallery,court_rating_trust,court_summary,gallery_object_visible,hit_preview,venue_summary', format('anon can call security definer functions: %s', got);
+  assert got = 'court_busyness,court_gallery,court_rating_trust,court_reports,court_summary,gallery_object_visible,hit_preview,venue_summary', format('anon can call security definer functions: %s', got);
 
   -- Security definer functions a signed-in client may call. Each acts only as auth.uid().
   -- Adding one here is a reviewed decision; check-in functions stay service role only.
@@ -32,15 +33,17 @@ begin
   -- checkin_surface_form, set_checkin_surface and delete_checkin act only on the caller's own
   -- check-ins; follow_requests_context returns counts about people asking to follow the caller.
   -- move_ranked_court and remove_ranked_court edit only the caller's own ranked list.
+  -- post_court_tip, delete_court_tip, report_court_condition and report_court_price write only
+  -- the caller's own rows from their own verified check-ins (docs/specs/court-reports.md).
   assert got = 'accept_terms,block_user,can_view_photo_object,cancel_hit,checkin_surface_form,court_busyness,court_friends,'
-    'court_gallery,court_rating_trust,court_summary,courts_live,create_hit,delete_checkin,delete_photo,end_follow,'
-    'find_user,follow_requests_context,friends_activity,friends_feed,friends_photos,gallery_object_visible,'
-    'hit_preview,hit_view,invite_preview,is_moderator,join_hit,leave_hit,mod_act,mod_evidence_decide,'
-    'mod_photo_evidence,mod_reports,move_ranked_court,my_connections,my_court_rating,my_hits,my_invite_code,'
-    'my_photos,photo_upload_allowed,played_with,rate_court,rating_form,redeem_invite,register_push_token,'
-    'remove_ranked_court,report_busyness,report_content,report_user,request_follow,respond_follow,'
-    'rotate_invite_code,save_ranking,set_age_band,set_checkin_surface,set_photo_sharing,start_photo,unblock_user,'
-    'username_available,venue_summary',
+    'court_gallery,court_rating_trust,court_reports,court_summary,courts_live,create_hit,delete_checkin,'
+    'delete_court_tip,delete_photo,end_follow,find_user,follow_requests_context,friends_activity,friends_feed,'
+    'friends_photos,gallery_object_visible,hit_preview,hit_view,invite_preview,is_moderator,join_hit,leave_hit,'
+    'mod_act,mod_evidence_decide,mod_photo_evidence,mod_reports,move_ranked_court,my_connections,my_court_rating,'
+    'my_hits,my_invite_code,my_photos,photo_upload_allowed,played_with,post_court_tip,rate_court,rating_form,'
+    'redeem_invite,register_push_token,remove_ranked_court,report_busyness,report_content,report_court_condition,'
+    'report_court_price,report_user,request_follow,respond_follow,rotate_invite_code,save_ranking,set_age_band,'
+    'set_checkin_surface,set_photo_sharing,start_photo,unblock_user,username_available,venue_summary',
     format('authenticated can call security definer functions: %s', got);
 
   -- Every security definer function pins its search_path.
@@ -57,7 +60,8 @@ begin
                            'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence',
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings',
                            'google_places_usage', 'area_weather_grid', 'brief_runs',
-                           'notification_outbox', 'push_tickets'] loop
+                           'notification_outbox', 'push_tickets',
+                           'court_tips', 'court_conditions', 'court_price_reports'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')

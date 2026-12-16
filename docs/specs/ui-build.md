@@ -11,7 +11,7 @@ Turn the six mockup screens (map, court page, check-in result, rating, pairwise 
 | Mockup | Route | Exists today | Change |
 | --- | --- | --- | --- |
 | Map | `(tabs)/index` | yes, map plus list | Search field, surface and "Free now" filters, court glyph markers, selected-court sheet with score, busyness and two actions |
-| Court page | `court/[id]` | facts only | Court drawing, Save (Want to play, Favorite), players' score with count and recency, busy now plus typical day, meters with counts, sticky Check in |
+| Court page | `court/[id]` | facts only | Court drawing, Save (Want to play, Favorite), players' score with count and recency, busy now plus typical day, meters with counts, From players here (nets and clay today, tips; `court-reports.md`), what players paid at pay and play venues, Report a problem to NYC 311 on Parks courts, sticky Check in |
 | Check-in result | `checkin` (modal) | stamp and result | Verified line, points, week marks, "how many courts were free?" quick report, Rate this court |
 | Rating | `rate/[checkinId]` (new modal) | no | Wait choice, five meters, amenities, all optional |
 | Pairwise ranking | `rank/[courtId]` (new modal) | no | Progress, two court cards, too close to call, skip, list so far |
