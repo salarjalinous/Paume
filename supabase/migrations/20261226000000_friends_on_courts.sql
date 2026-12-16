@@ -60,12 +60,11 @@ declare
   c public.courts;
   played jsonb;
   total int;
-  ranked int;
 begin
   perform public.bump_rate('court_friends', 240, 2000);
   select * into c from public.courts x where x.id = p_court_id;
   if c.id is null or not public.court_is_public(c) or c.access not in ('public', 'permit', 'pay_and_play') then
-    return jsonb_build_object('played', '[]'::jsonb, 'more', 0, 'ranked_top10', null);
+    return jsonb_build_object('played', '[]'::jsonb, 'more', 0);
   end if;
 
   with here as (
@@ -93,25 +92,10 @@ begin
   into played, total
   from ranked_rows r;
 
-  select count(distinct cr.user_id) into ranked
-  from public.follows f
-  join public.court_rankings cr on cr.user_id = f.followee_id
-  where f.follower_id = me and f.status = 'accepted'
-    and cr.position <= 10
-    and cr.court_id in (
-      select x.id from public.courts x
-      where x.id = c.id or (c.venue_id is not null and x.venue_id = c.venue_id)
-    )
-    and exists (
-      select 1 from public.checkins k
-      where k.user_id = cr.user_id and k.court_id = cr.court_id
-        and public.checkin_visible_to_friend(k, me)
-    );
 
   return jsonb_build_object(
     'played', played,
-    'more', greatest(total - 5, 0),
-    'ranked_top10', case when ranked >= 3 then ranked end
+    'more', greatest(total - 5, 0)
   );
 end;
 $$;

@@ -1,8 +1,8 @@
--- Friends on courts: court_friends (who played here, friends rank it) and friends_feed
+-- Friends on courts: court_friends (who played here; rankings stay private) and friends_feed
 -- (grouped by friend and day). Proves the release delay, members club and school
 -- exclusion, mutes (including a venue sibling) and hidden check-ins, blocks both ways,
--- non-friends seeing nothing, the 30 day feed cap, the 5 name cap, the 3 friend ranking
--- threshold, and keyset pages.
+-- non-friends seeing nothing, the 30 day feed cap, the 5 name cap, no ranking data at
+-- all (friends' ranked lists stay private), and keyset pages.
 \set ON_ERROR_STOP on
 begin;
 
@@ -118,17 +118,18 @@ begin
   assert (select array_agg(k order by k) from jsonb_object_keys(r -> 'played' -> 0) k) = array['days', 'last_played_on', 'username'],
     'court_friends returns more than username, day and count';
   assert r::text !~ '(cat|eve|fay|gus|ivy)', format('hidden friend leaked: %s', r);
-  assert (r ->> 'ranked_top10')::int = 3, format('ranked: %s', r ->> 'ranked_top10');
+  -- Friends rank this court, but nothing about rankings comes back.
+  assert not (r ? 'ranked_top10') and r::text !~ 'rank', format('ranking data leaked: %s', r);
 
   -- The bubble page shows the same venue.
   r := public.court_friends('fc000000-0000-0000-0000-000000000002');
   assert r -> 'played' -> 0 ->> 'username' = 'ben', 'venue sibling missing';
 
-  -- Members clubs and schools: nothing, not even ben's ranking.
+  -- Members clubs and schools: nothing.
   r := public.court_friends('fc000000-0000-0000-0000-000000000004');
-  assert r = '{"played": [], "more": 0, "ranked_top10": null}'::jsonb, format('members club: %s', r);
+  assert r = '{"played": [], "more": 0}'::jsonb, format('members club: %s', r);
   r := public.court_friends('fc000000-0000-0000-0000-000000000005');
-  assert r = '{"played": [], "more": 0, "ranked_top10": null}'::jsonb, format('school: %s', r);
+  assert r = '{"played": [], "more": 0}'::jsonb, format('school: %s', r);
   -- A muted court: nothing.
   r := public.court_friends('fc000000-0000-0000-0000-000000000006');
   assert jsonb_array_length(r -> 'played') = 0, format('muted court: %s', r);
@@ -137,15 +138,6 @@ begin
   assert jsonb_array_length(r -> 'played') = 0, 'unknown court';
 end $$;
 
--- Under 3 friends ranking it: nothing.
-reset role;
-delete from public.court_rankings where user_id = 'f0000000-0000-0000-0000-00000000000d';
-set local role authenticated;
-set local request.jwt.claims = '{"sub": "f0000000-0000-0000-0000-00000000000a"}';
-do $$ begin
-  assert public.court_friends('fc000000-0000-0000-0000-000000000001') -> 'ranked_top10' = 'null'::jsonb,
-    'ranking count shown under 3 friends';
-end $$;
 
 -- Feed: grouped by friend and day, newest first, 30 days, places by venue.
 do $$
@@ -205,7 +197,6 @@ end $$;
 set local request.jwt.claims = '{"sub": "f0000000-0000-0000-0000-00000000000e"}';
 do $$ begin
   assert jsonb_array_length(public.court_friends('fc000000-0000-0000-0000-000000000001') -> 'played') = 0, 'non-friend saw friends';
-  assert public.court_friends('fc000000-0000-0000-0000-000000000001') -> 'ranked_top10' = 'null'::jsonb, 'non-friend saw rankings';
   assert (select count(*) from public.friends_feed()) = 0, 'non-friend feed';
 end $$;
 -- Ann follows back from gus's side too: gus follows ann, ann blocked gus.

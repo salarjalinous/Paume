@@ -324,6 +324,26 @@ do $$ begin
   assert not exists (select 1 from public.hit_players where hit_id = 'a7300000-0000-0000-0000-000000000001'), 'players of a deleted hit kept';
 end $$;
 
+-- Members clubs and schools: no hits (court rule 1), and an old link there is dead.
+insert into public.courts (id, name, location, access, status, review_status, source_name, source_id, source_license, borough, venue_id) values
+  ('a7200000-0000-0000-0000-000000000005', 'Hit Test Club', 'SRID=4326;POINT(-73.5300 40.5300)', 'members', 'open', 'approved', 't', 'hit5', 'test', 'Queens', null),
+  ('a7200000-0000-0000-0000-000000000006', 'Hit Test School', 'SRID=4326;POINT(-73.5400 40.5400)', 'school', 'open', 'approved', 't', 'hit6', 'test', 'Queens', null);
+insert into public.hits (host_id, court_id, starts_at, duration_min, spots, code) values
+  ('a7000000-0000-0000-0000-00000000000b', 'a7200000-0000-0000-0000-000000000005', now() + interval '1 day', 60, 1, 'CLBhit222222');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "a7000000-0000-0000-0000-00000000000b"}';
+do $$
+declare t timestamptz := date_trunc('hour', now()) + interval '2 days';
+begin
+  begin perform public.create_hit('a7200000-0000-0000-0000-000000000005', t); raise exception 'hit at a members club';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.create_hit('a7200000-0000-0000-0000-000000000006', t); raise exception 'hit at a school';
+  exception when invalid_parameter_value then null; end;
+  assert public.hit_preview('CLBhit222222') is null, 'members club hit previews';
+  assert not exists (select 1 from public.my_hits() where code = 'CLBhit222222'), 'members club hit in Stadium';
+end $$;
+reset role;
+
 -- Purge: rows go 30 days after the start.
 insert into public.hits (host_id, court_id, starts_at, duration_min, spots, code) values
   ('a7000000-0000-0000-0000-00000000000b', 'a7200000-0000-0000-0000-000000000004', now() - interval '31 days', 60, 1, 'ZLDhit222222'),
