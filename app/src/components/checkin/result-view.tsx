@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
 import type { CourtSurface } from '@/lib/courts/types';
-import { pointsHref, shareStampHref } from '@/lib/navigation';
+import { hitLogHref, pointsHref, shareStampHref } from '@/lib/navigation';
 import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { recordedElsewhereLine } from '@/lib/venues/venues';
 
@@ -143,6 +143,16 @@ export function ResultView({
       ) : null}
       {/* After a planned hit: who else was in. No points (docs/specs/hits.md). */}
       <PlayedWithNote checkinId={r.checkin_id} />
+      {/* A private hit log: partners, singles or doubles, score, notes (docs/specs/hit-log.md). */}
+      {r.checkin_id ? (
+        <View style={styles.explain}>
+          <TextButton
+            label="Add to your hit log"
+            onPress={() => router.push(hitLogHref(r.checkin_id!))}
+            testID="checkin-hit-log"
+          />
+        </View>
+      ) : null}
       {elsewhere ? (
         <ThemedText type="smallBold" style={styles.centerText} testID="checkin-recorded-elsewhere">
           {elsewhere}

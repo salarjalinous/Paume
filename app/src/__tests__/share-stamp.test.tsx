@@ -106,4 +106,12 @@ describe('check-in result', () => {
     );
     expect(screen.queryByTestId('checkin-share-stamp')).toBeNull();
   });
+
+  it('offers the private hit log for a verified or pending check-in', async () => {
+    await render(
+      <ResultView state={{ kind: 'done', result: result({ status: 'pending' }) }} username="ana" onDone={noop} onRetry={noop} />,
+    );
+    await fireEvent.press(screen.getByTestId('checkin-hit-log'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/hit-log/[checkinId]', params: { checkinId: 'k1' } });
+  });
 });

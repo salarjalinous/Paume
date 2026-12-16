@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useEffect, useState } from 'react';
 
@@ -6,12 +7,14 @@ import { ThemedText } from '@/components/themed-text';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
+import { useHitLogs } from '@/hooks/use-hit-logs';
 import { checkinSubtitle } from '@/lib/checkin/describe';
 import { deleteCheckin } from '@/lib/checkin/manage';
 import { checkinSurfaces, useMyRecord } from '@/lib/checkin/mine';
 import { loadMutedCourts, muteCourt, setCheckinHidden, unmuteCourt } from '@/lib/social/api';
 import { markerSurface } from '@/lib/courts/geojson';
-import { courtHref } from '@/lib/navigation';
+import { hitLogLine } from '@/lib/hitlog/hitlog';
+import { courtHref, hitLogHref } from '@/lib/navigation';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 
 /**
@@ -20,10 +23,13 @@ import { useRefreshOnFocus } from '@/lib/data/use-refresh';
  * friends' activity, past or future (`activity_court_mutes`, Court Rule 1). A wrong check-in
  * can be deleted: it leaves the record, Stadium and friends' activity, and its points come off
  * (`delete_checkin`, docs/specs/checkin.md section 6).
+ * Each check-in can carry a private hit log (partners, singles or doubles, score, notes;
+ * docs/specs/hit-log.md).
  */
 export default function CheckinsScreen() {
-  useRefreshOnFocus(['checkins']);
+  useRefreshOnFocus(['checkins', 'hitlog']);
   const record = useMyRecord();
+  const hitLogs = useHitLogs();
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [muted, setMuted] = useState<Record<string, boolean>>({});
   // Deleted here: gone from the list at once, before the record reloads.
@@ -109,6 +115,9 @@ export default function CheckinsScreen() {
           {shown.map((c) => {
             const isHidden = hidden[c.id] ?? c.hidden;
             const isMuted = c.courtId ? muted[c.courtId] === true : false;
+            const log = hitLogs.byCheckin.get(c.id);
+            const logLine = log ? hitLogLine(log) : '';
+            const canLog = c.status === 'verified' || c.status === 'pending';
             return (
               <View key={c.id} style={styles.item}>
                 <LinkRow
@@ -121,7 +130,24 @@ export default function CheckinsScreen() {
                       : checkinSubtitle({ ...c, hidden: isHidden })
                   }
                 />
+                {logLine ? (
+                  <ThemedText type="caption" themeColor="textSecondary" testID={`checkin-log-line-${c.id}`}>
+                    {logLine}
+                  </ThemedText>
+                ) : null}
                 <View style={styles.actions}>
+                  {canLog ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={log ? `Edit hit log for ${c.courtName}` : `Add a hit log for ${c.courtName}`}
+                      onPress={() => router.push(hitLogHref(c.id))}
+                      hitSlop={8}
+                      testID={`checkin-hit-log-${c.id}`}>
+                      <ThemedText type="link" themeColor="textSecondary">
+                        {log ? 'Edit hit log' : 'Add hit log'}
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
                   {isMuted ? null : (
                     <Pressable
                       accessibilityRole="button"

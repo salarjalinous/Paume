@@ -35,15 +35,17 @@ begin
   -- move_ranked_court and remove_ranked_court edit only the caller's own ranked list.
   -- post_court_tip, delete_court_tip, report_court_condition and report_court_price write only
   -- the caller's own rows from their own verified check-ins (docs/specs/court-reports.md).
+  -- save_hit_log and my_hit_logs write and read only the caller's own hit log (docs/specs/hit-log.md).
   assert got = 'accept_terms,block_user,can_view_photo_object,cancel_hit,checkin_surface_form,court_busyness,court_friends,'
     'court_gallery,court_rating_trust,court_reports,court_summary,courts_live,create_hit,delete_checkin,'
     'delete_court_tip,delete_photo,end_follow,find_user,follow_requests_context,friends_activity,friends_feed,'
     'friends_photos,gallery_object_visible,hit_preview,hit_view,invite_preview,is_moderator,join_hit,leave_hit,'
     'mod_act,mod_evidence_decide,mod_photo_evidence,mod_reports,move_ranked_court,my_connections,my_court_rating,'
-    'my_hits,my_invite_code,my_photos,photo_upload_allowed,played_with,post_court_tip,rate_court,rating_form,'
-    'redeem_invite,register_push_token,remove_ranked_court,report_busyness,report_content,report_court_condition,'
-    'report_court_price,report_user,request_follow,respond_follow,rotate_invite_code,save_ranking,set_age_band,'
-    'set_checkin_surface,set_photo_sharing,start_photo,unblock_user,username_available,venue_summary',
+    'my_hit_logs,my_hits,my_invite_code,my_photos,photo_upload_allowed,played_with,post_court_tip,rate_court,'
+    'rating_form,redeem_invite,register_push_token,remove_ranked_court,report_busyness,report_content,'
+    'report_court_condition,report_court_price,report_user,request_follow,respond_follow,rotate_invite_code,'
+    'save_hit_log,save_ranking,set_age_band,set_checkin_surface,set_photo_sharing,start_photo,unblock_user,'
+    'username_available,venue_summary',
     format('authenticated can call security definer functions: %s', got);
 
   -- Every security definer function pins its search_path.
