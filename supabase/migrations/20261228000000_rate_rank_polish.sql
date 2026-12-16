@@ -148,6 +148,9 @@ grant execute on function public.move_ranked_court(uuid, integer) to authenticat
 --   regular_visits the visit count that makes a regular (3)
 -- Counted ratings in the last 12 months, the surface meter where it is attributed, as in
 -- ratings_aggregate. Null for a court that is not public. A group under 3 players is null.
+-- Every figure needs 3 different players (not 3 ratings from one player). A rating joins
+-- these figures at the friends release time of its day (New York midnight two days later),
+-- so the regulars count never moves the moment a regular rates (Rule 1).
 create function public.court_rating_trust(p_court_id uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with court as (
@@ -163,6 +166,7 @@ language sql stable security definer set search_path = '' as $$
         where k.user_id = r.user_id and k.status = 'verified' and k.checked_in_at <= r.created_at) as visits
     from public.court_ratings r
     where r.status = 'counted' and r.created_at > now() - interval '12 months'
+      and (r.created_at at time zone 'America/New_York')::date <= (now() at time zone 'America/New_York')::date - 2
       and (r.court_id = p_court_id or r.surface_court_id = p_court_id)
       and exists (select 1 from court)
   ),
@@ -189,7 +193,7 @@ language sql stable security definer set search_path = '' as $$
       ) as counts
     from vals v join ord o on o.k = v.k
     group by v.k, o.ord
-    having count(*) >= 3
+    having count(distinct v.user_id) >= 3
   ),
   grouped as (
     select case when v.visits >= 3 then 'regulars' when v.visits <= 1 then 'first_visits' end as g, v.*
@@ -200,7 +204,7 @@ language sql stable security definer set search_path = '' as $$
     from grouped g join ord o on o.k = g.k
     where g.g is not null
     group by g.g, g.k, o.ord
-    having count(*) >= 3
+    having count(distinct g.user_id) >= 3
   ),
   group_players as (
     select g, count(distinct r.user_id) as players

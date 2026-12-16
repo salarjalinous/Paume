@@ -128,12 +128,14 @@ end $$;
 insert into public.checkins (id, user_id, court_id, checked_in_at, played_on, status, score)
   select format('fb000000-0000-0000-0000-00000000%s%s', lpad(u::text, 3, '0'), d)::uuid,
     format('f0000000-0000-0000-0000-0000000000%s', lpad(u::text, 2, '0'))::uuid,
-    'fa000000-0000-0000-0000-000000000010', now() - (d * interval '1 day'), current_date - d, 'verified', 0.9
+    'fa000000-0000-0000-0000-000000000010', now() - ((d + 2) * interval '1 day'), current_date - d - 2, 'verified', 0.9
   from (values (11, 3), (12, 3), (13, 3), (21, 1), (22, 1), (23, 1), (24, 1), (31, 2), (41, 1)) v(u, visits),
     generate_series(1, v.visits) d;
-insert into public.court_ratings (user_id, court_id, checkin_id, meters, status)
+-- Rated 60 hours ago: past the friends release time, so the figures may count them.
+insert into public.court_ratings (user_id, court_id, checkin_id, meters, status, created_at)
   select format('f0000000-0000-0000-0000-0000000000%s', lpad(u::text, 2, '0'))::uuid, 'fa000000-0000-0000-0000-000000000010',
-    format('fb000000-0000-0000-0000-00000000%s1', lpad(u::text, 3, '0'))::uuid, m::jsonb, s::public.rating_status
+    format('fb000000-0000-0000-0000-00000000%s1', lpad(u::text, 3, '0'))::uuid, m::jsonb, s::public.rating_status,
+    now() - interval '60 hours'
   from (values
     (11, '{"surface": 5, "nets_lines": 4}', 'counted'),
     (12, '{"surface": 5, "nets_lines": 4}', 'counted'),
@@ -163,6 +165,38 @@ begin
   assert public.court_rating_trust('fa000000-0000-0000-0000-0000000000ff') is null, 'unknown court trust';
 end $$;
 reset role;
+
+-- A rating from today waits for the friends release time: a fourth first visit rated now
+-- changes nothing yet.
+insert into public.checkins (id, user_id, court_id, checked_in_at, played_on, status, score)
+  values ('fb000000-0000-0000-0000-000000000501', 'f0000000-0000-0000-0000-000000000041',
+    'fa000000-0000-0000-0000-000000000010', now() - interval '1 hour', current_date, 'verified', 0.9);
+insert into public.court_ratings (user_id, court_id, checkin_id, meters, status)
+  values ('f0000000-0000-0000-0000-000000000041', 'fa000000-0000-0000-0000-000000000010',
+    'fb000000-0000-0000-0000-000000000501', '{"surface": 5}', 'counted');
+do $$ begin
+  assert public.court_rating_trust('fa000000-0000-0000-0000-000000000010') -> 'distribution' -> 0 ->> 'n' = '8',
+    'a rating from today moved the trust figures';
+end $$;
+delete from public.court_ratings where checkin_id = 'fb000000-0000-0000-0000-000000000501';
+
+-- One player answering a meter three times is still one player: no figure.
+insert into public.checkins (id, user_id, court_id, checked_in_at, played_on, status, score)
+  values ('fb000000-0000-0000-0000-000000000313', 'f0000000-0000-0000-0000-000000000031',
+    'fa000000-0000-0000-0000-000000000010', now() - interval '20 days', current_date - 20, 'verified', 0.9);
+insert into public.court_ratings (user_id, court_id, checkin_id, meters, status, created_at)
+  select 'f0000000-0000-0000-0000-000000000031', 'fa000000-0000-0000-0000-000000000010',
+    x.id, '{"lighting": 4}', 'counted', now() - interval '60 hours'
+  from (values ('fb000000-0000-0000-0000-000000000312'::uuid), ('fb000000-0000-0000-0000-000000000313'::uuid)) x(id);
+do $$ begin
+  assert not exists (
+    select 1 from jsonb_array_elements(public.court_rating_trust('fa000000-0000-0000-0000-000000000010') -> 'distribution') e
+    where e ->> 'id' = 'lighting'
+  ), 'one player''s answers shown as a spread';
+end $$;
+delete from public.court_ratings
+  where checkin_id in ('fb000000-0000-0000-0000-000000000312', 'fb000000-0000-0000-0000-000000000313');
+delete from public.checkins where id = 'fb000000-0000-0000-0000-000000000313';
 
 -- With 2 regulars only, the group is withheld.
 delete from public.court_ratings where user_id = 'f0000000-0000-0000-0000-000000000013';

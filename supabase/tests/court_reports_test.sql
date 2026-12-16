@@ -178,7 +178,33 @@ end $$;
 reset role;
 delete from public.blocks where blocker_id = 'c5000000-0000-0000-0000-000000000001';
 
--- Reports: a harassment report holds the tip at once; a moderator dismissal puts it back.
+-- A tip follows the author's activity choices: a hidden check-in or a muted court hides it.
+update public.checkins set hide_from_activity = true
+  where id = (select checkin_id from public.court_tips where id = current_setting('cr.tip')::uuid);
+do $$ begin
+  assert jsonb_array_length(public.court_reports('c5100000-0000-0000-0000-000000000001') -> 'tips') = 0, 'tip on a hidden check-in shown';
+end $$;
+update public.checkins set hide_from_activity = false
+  where id = (select checkin_id from public.court_tips where id = current_setting('cr.tip')::uuid);
+insert into public.activity_court_mutes (user_id, court_id)
+  select user_id, court_id from public.court_tips where id = current_setting('cr.tip')::uuid;
+do $$ begin
+  assert jsonb_array_length(public.court_reports('c5100000-0000-0000-0000-000000000001') -> 'tips') = 0, 'tip at a muted court shown';
+end $$;
+delete from public.activity_court_mutes
+  where (user_id, court_id) = (select user_id, court_id from public.court_tips where id = current_setting('cr.tip')::uuid);
+
+-- Reports: one harassment report from an account under 7 days old does not hold the tip
+-- (a new account cannot blank a court); from an older account it holds at once, and a
+-- moderator dismissal puts it back.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "c5000000-0000-0000-0000-000000000003"}';
+do $$ begin
+  perform public.report_content('tip', current_setting('cr.tip')::uuid, 'harassment');
+  assert jsonb_array_length(public.court_reports('c5100000-0000-0000-0000-000000000001') -> 'tips') = 1, 'new account held a tip alone';
+end $$;
+reset role;
+update public.profiles set created_at = now() - interval '30 days' where id = 'c5000000-0000-0000-0000-000000000002';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "c5000000-0000-0000-0000-000000000002"}';
 do $$ begin
@@ -189,9 +215,11 @@ set local request.jwt.claims = '{"sub": "c5000000-0000-0000-0000-000000000005"}'
 do $$
 declare rid uuid; prev text;
 begin
-  select id, preview into rid, prev from public.mod_reports('open') where target_id = current_setting('cr.tip')::uuid;
-  assert prev like '"Net on court 3%at CR Parks', format('preview %s', prev);
-  perform public.mod_act(rid, 'dismiss');
+  -- Both open reports (the new account's and the older one's) are dismissed.
+  for rid, prev in select id, preview from public.mod_reports('open') where target_id = current_setting('cr.tip')::uuid loop
+    assert prev like '"Net on court 3%at CR Parks', format('preview %s', prev);
+    perform public.mod_act(rid, 'dismiss');
+  end loop;
   assert jsonb_array_length(public.court_reports('c5100000-0000-0000-0000-000000000001') -> 'tips') = 1, 'dismissed tip not back';
   -- The word filter report shows its source.
   assert exists (select 1 from public.mod_reports('open') where target_id = current_setting('cr.held')::uuid and reporter = 'word filter'),
