@@ -24,9 +24,11 @@ begin
       and has_function_privilege('authenticated', p.oid, 'execute');
   -- can_view_photo_object and photo_upload_allowed are the court-photos storage policy checks.
   -- mod_photo_evidence and mod_evidence_decide check for a moderator inside.
+  -- my_court_rating and rating_form return only the caller's own rating and check-ins.
   assert got = 'accept_terms,block_user,can_view_photo_object,court_busyness,court_gallery,court_summary,courts_live,'
     'delete_photo,end_follow,find_user,friends_activity,friends_photos,gallery_object_visible,is_moderator,mod_act,'
-    'mod_evidence_decide,mod_photo_evidence,mod_reports,my_connections,my_photos,photo_upload_allowed,rate_court,report_busyness,report_content,report_user,'
+    'mod_evidence_decide,mod_photo_evidence,mod_reports,my_connections,my_court_rating,my_photos,photo_upload_allowed,rate_court,rating_form,'
+    'report_busyness,report_content,report_user,'
     'request_follow,respond_follow,save_ranking,set_age_band,set_photo_sharing,start_photo,unblock_user,username_available,venue_summary',
     format('authenticated can call security definer functions: %s', got);
 

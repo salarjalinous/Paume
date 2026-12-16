@@ -64,15 +64,15 @@ Response:
 
 - `checkins`: one live (verified or pending) check-in per player, court, and New York day; a repeat returns the first.
 - `checkin_location`: the precise fix, purged after 30 days by `purge_checkin_locations` (pg_cron where available). Only court and day remain.
-- `points_ledger`: `played` 10 points for the first scoring check-in at a court each day, at most 2 courts scoring a day; `new_court` +25 the first time. Zero unless `court_scores_points` (approved, open, in season, access public, permit, pay and play, or members; never private, removed, rejected, or opted out). Rule 4.
+- `points_ledger`: `played` 10 points for the first scoring check-in at a venue in 12 hours, at most 2 venues scoring a day; `new_court` +25 the first time at the venue. A venue counts once (`20261225000000_ratings_v2.sql`): a NYC Parks site and the bubble over it are one place, so the bonus is once per venue, the cooldown covers every row of the venue, and the cap counts distinct venues. A court without a venue is its own venue. Rule 4 is still per row: a closed row earns nothing even when its sibling is open. Zero unless `court_scores_points` (approved, open, in season, access public, permit, pay and play, or members; never private, removed, rejected, or opted out). Rule 4.
 - A verified check-in with no points keeps status verified and gets one reason code, returned as `points_reason` and appended to `checkins.reasons`, checked in this order (`award_checkin_points`):
 
 | Code | When | App says |
 | --- | --- | --- |
 | `court_not_scoring` | `court_scores_points` is false | "No points at this court right now." |
 | `outside_hours` | Checked in outside the court's opening hours (below) | "No points outside the venue's opening hours." |
-| `points_cooldown` | A scoring check-in at the same court within 12 hours either side, which covers the midnight double (23:50 and 00:10 at one court) and queued check-ins that arrive out of order | "A court earns points once every 12 hours." |
-| `daily_court_cap` | Two courts already scored that New York day | "Points come from 2 courts a day." |
+| `points_cooldown` | A scoring check-in at the same venue (any of its rows) within 12 hours either side, which covers the midnight double (23:50 and 00:10 at one court) and queued check-ins that arrive out of order | "A court earns points once every 12 hours." |
+| `daily_court_cap` | Two venues already scored that New York day | "Points come from 2 courts a day." |
 
   A cooldown check-in does not use one of the day's two scoring courts. A reviewer confirming a pending check-in (`confirm_checkin`) runs the same rules.
 - Opening hours: `courts.hours` (jsonb, nullable), New York local time:

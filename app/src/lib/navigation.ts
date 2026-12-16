@@ -5,6 +5,16 @@ export function openCheckin(courtId?: string): void {
   router.push({ pathname: '/checkin', params: courtId ? { courtId } : {} } as unknown as Href);
 }
 
+/** The rating sheet for one of the player's own check-ins (court page "Rate your session"). */
+export function openRate(checkinId: string, courtId: string, checkedInAt: string): void {
+  router.push({ pathname: '/rate/[checkinId]', params: { checkinId, courtId, at: checkedInAt } } as unknown as Href);
+}
+
+/** The pairwise "which did you like more?" flow for a court the player has played. */
+export function openRank(courtId: string): void {
+  router.push({ pathname: '/rank/[courtId]', params: { courtId } } as unknown as Href);
+}
+
 /** Params for an account step (sign-in, username) that should come back to where it started. */
 export type AccountStepParams = { next?: string; courtId?: string };
 

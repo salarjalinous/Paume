@@ -10,6 +10,7 @@ import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ScoreFigure } from '@/components/court/score-figure';
 import { WhoCanPlay } from '@/components/court/who-can-play';
+import { YourRating } from '@/components/court/your-rating';
 import { VenueRows } from '@/components/venue/venue-rows';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
 import { Sketch } from '@/components/illustrations/sketch';
@@ -25,6 +26,7 @@ import { useCourtBrief } from '@/hooks/use-court-brief';
 import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
+import { useMyCourtRating } from '@/hooks/use-my-court-rating';
 import { useTheme } from '@/hooks/use-theme';
 import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
@@ -34,12 +36,14 @@ import { loadCourtBrief } from '@/lib/courts/brief';
 import { courtOpenLine, sourceCredit } from '@/lib/courts/describe';
 import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
 import { markerSurface } from '@/lib/courts/geojson';
+import { SURFACE_LABELS } from '@/lib/courts/types';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
 import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
-import { openCheckin } from '@/lib/navigation';
-import { WAIT_LABELS } from '@/lib/ratings/meters';
+import { openCheckin, openRank, openRate } from '@/lib/navigation';
+import { loadMyCourtRating } from '@/lib/ratings/api';
+import { LEAD_SUMMARY, WAIT_LABELS } from '@/lib/ratings/meters';
 import { venueOf } from '@/lib/venues/venues';
 
 /**
@@ -64,6 +68,8 @@ export default function CourtScreen() {
   // A Parks site and its bubble are one venue: the page names the venue and lists its rows.
   const venues = useVenues(court ? [court.id] : []);
   const venue = court ? venueOf(venues, court.id) : null;
+  // The player's own rating (private to them) and the Rate and Rank entries.
+  const mine = useMyCourtRating(court?.id ?? null, loadMyCourtRating);
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -98,6 +104,9 @@ export default function CourtScreen() {
 
   const closed = court.status === 'closed';
   const meters = shownMeters(summary.meters);
+  // Surface per surface played, only where the court has more than one surface to tell apart.
+  const bySurface = summary.surfaces ?? [];
+  const surfaceSplit = bySurface.length > 1 || (bySurface.length === 1 && court.surfaces.length > 1) ? bySurface : [];
   // At the big parks, the courts' own spot and the gate nearest them (lib/courts/entrances.ts).
   const entrance = entranceFor(court);
   const directions = directionsUrl(court, entrance);
@@ -201,7 +210,7 @@ export default function CourtScreen() {
           ) : null}
 
           <Section title="What players say" gap={Spacing.two} testID="court-ratings">
-            {meters.length || summary.wait ? (
+            {meters.length || summary.wait || summary.leadTime ? (
               <>
                 {summary.wait ? (
                   <ThemedText type="small" testID="court-wait">
@@ -209,8 +218,23 @@ export default function CourtScreen() {
                     players
                   </ThemedText>
                 ) : null}
+                {summary.leadTime ? (
+                  <ThemedText type="small" testID="court-lead-time">
+                    Typical lead time: {LEAD_SUMMARY[summary.leadTime.top]}, say {summary.leadTime.count} of{' '}
+                    {summary.leadTime.n} players
+                  </ThemedText>
+                ) : null}
                 {meters.map((m) => (
                   <MeterBar key={m.id} mode="read" label={m.label} value={m.mean} n={m.n} />
+                ))}
+                {surfaceSplit.map((s) => (
+                  <MeterBar
+                    key={`surface-${s.surface}`}
+                    mode="read"
+                    label={`${SURFACE_LABELS[s.surface]} surface`}
+                    value={s.mean}
+                    n={s.n}
+                  />
                 ))}
                 <ThemedText type="caption" themeColor="textSecondary" testID="court-ratings-count">
                   {ratingsLine(summary.ratings, summary.lastRatedAt)}
@@ -223,6 +247,8 @@ export default function CourtScreen() {
               </ThemedText>
             )}
           </Section>
+
+          <YourRating mine={mine} onRate={openRate} onRank={openRank} />
 
           <CourtBrief brief={brief.data} />
 

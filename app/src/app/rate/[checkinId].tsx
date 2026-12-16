@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,26 +10,36 @@ import { Icon } from '@/components/ui/icon';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
-import { rateCourt } from '@/lib/ratings/api';
+import { useVenues } from '@/hooks/use-venues';
+import { SURFACE_LABELS, type CourtSurface } from '@/lib/courts/types';
+import { loadRatingForm, rateCourt } from '@/lib/ratings/api';
 import {
   AMENITIES,
   AMENITY_LABELS,
+  LEAD_CHOICES,
+  LEAD_LABELS,
   meterApplies,
+  profileFromCourt,
   scaleMetersFor,
   toMetersPayload,
   WAIT_CHOICES,
   WAIT_LABELS,
   type Amenity,
+  type LeadChoice,
   type RatingContext,
   type RatingDraft,
+  type RatingProfile,
   type ScaleMeter,
   type WaitChoice,
 } from '@/lib/ratings/meters';
 import { isNightAt } from '@/lib/time/sunset';
+import { venueOf } from '@/lib/venues/venues';
 
 /**
  * Rate a court after a verified check-in (docs/specs/ratings.md). Under ten seconds,
- * every question optional, only the meters that fit this court and session.
+ * every question optional, only the questions that fit this venue type, its access and
+ * the session. The server's `rating_form` says what the court is; it validates the answers
+ * with the same matrix (`rating_meters_allowed`).
  */
 export default function RateScreen() {
   const { checkinId, courtId, at } = useLocalSearchParams<{ checkinId: string; courtId?: string; at?: string }>();
@@ -37,15 +47,38 @@ export default function RateScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { court } = useCourt(courtId);
+  const venues = useVenues(courtId ? [courtId] : []);
+  const [form, setForm] = useState<RatingProfile | null>(null);
+  useEffect(() => {
+    if (!checkinId) return;
+    let live = true;
+    loadRatingForm(checkinId).then((p) => live && setForm(p));
+    return () => {
+      live = false;
+    };
+  }, [checkinId]);
+  const [draft, setDraft] = useState<RatingDraft>({});
+  const profile: RatingProfile = useMemo(() => {
+    if (form) return form;
+    // No server form (offline or an older backend): the court and its venue's rows say enough.
+    const venue = court ? venueOf(venues, court.id) : null;
+    const row = venue?.rows.find((r) => r.id === court?.id);
+    const surfaces = venue ? venue.rows.flatMap((r) => r.surfaces) : (court?.surfaces ?? []);
+    return profileFromCourt(
+      {
+        indoor: court?.indoor ?? null,
+        lit: court?.lit ?? null,
+        access: court?.access ?? 'unknown',
+        seasonOpenMd: row?.seasonOpenMd ?? court?.seasonOpenMd ?? null,
+      },
+      surfaces,
+    );
+  }, [form, court, venues]);
   const ctx: RatingContext = useMemo(() => {
     const when = at ? new Date(at) : new Date();
-    return {
-      court: { indoor: court?.indoor ?? null, lit: court?.lit ?? null, access: court?.access ?? 'unknown' },
-      night: court ? isNightAt(when, court.location) : false,
-    };
-  }, [at, court]);
+    return { profile, night: court ? isNightAt(when, court.location) : false, paid: draft.paid ?? null };
+  }, [at, court, profile, draft.paid]);
   const meters = scaleMetersFor(ctx);
-  const [draft, setDraft] = useState<RatingDraft>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -54,7 +87,8 @@ export default function RateScreen() {
   const toggleAmenity = (a: Amenity) =>
     setDraft((d) => ({ ...d, amenities: { ...d.amenities, [a]: !d.amenities?.[a] } }));
   const payload = toMetersPayload(draft, ctx);
-  const lightingNote = court?.lit && !meterApplies('lighting', ctx) ? ' Lighting is asked after night sessions.' : '';
+  const lightingNote =
+    profile.lit === true && !meterApplies('lighting', ctx) ? ' Lighting is asked after night sessions.' : '';
 
   /** Rating done or skipped: place the court in the player's list next (docs/specs/ranking.md). */
   const next = () =>
@@ -90,16 +124,60 @@ export default function RateScreen() {
           Every question is optional.{lightingNote}
         </ThemedText>
 
-        <View style={styles.group}>
-          <ThemedText type="smallBold">Wait for a court</ThemedText>
-          <ChoiceRow<WaitChoice>
-            label="Wait for a court"
-            testID="rate-wait"
-            options={WAIT_CHOICES.map((id) => ({ id, label: WAIT_LABELS[id] }))}
-            value={draft.wait ?? null}
-            onChange={(v) => setDraft((d) => ({ ...d, wait: v ?? undefined }))}
-          />
-        </View>
+        {meterApplies('paid', ctx) ? (
+          <View style={styles.group}>
+            <ThemedText type="smallBold">Did you pay for court time?</ThemedText>
+            <ChoiceRow<'yes' | 'no'>
+              label="Did you pay for court time?"
+              testID="rate-paid"
+              options={[
+                { id: 'yes', label: 'Yes' },
+                { id: 'no', label: 'No, I was a guest' },
+              ]}
+              value={draft.paid === undefined ? null : draft.paid ? 'yes' : 'no'}
+              onChange={(v) => setDraft((d) => ({ ...d, paid: v === null ? undefined : v === 'yes' }))}
+            />
+          </View>
+        ) : null}
+
+        {meterApplies('surface_played', ctx) ? (
+          <View style={styles.group}>
+            <ThemedText type="smallBold">Which surface did you play?</ThemedText>
+            <ChoiceRow<CourtSurface>
+              label="Which surface did you play?"
+              testID="rate-surface-played"
+              options={profile.surfaces.map((id) => ({ id, label: SURFACE_LABELS[id] }))}
+              value={draft.surfacePlayed ?? null}
+              onChange={(v) => setDraft((d) => ({ ...d, surfacePlayed: v ?? undefined }))}
+            />
+          </View>
+        ) : null}
+
+        {meterApplies('wait', ctx) ? (
+          <View style={styles.group}>
+            <ThemedText type="smallBold">Wait for a court</ThemedText>
+            <ChoiceRow<WaitChoice>
+              label="Wait for a court"
+              testID="rate-wait"
+              options={WAIT_CHOICES.map((id) => ({ id, label: WAIT_LABELS[id] }))}
+              value={draft.wait ?? null}
+              onChange={(v) => setDraft((d) => ({ ...d, wait: v ?? undefined }))}
+            />
+          </View>
+        ) : null}
+
+        {meterApplies('lead_time', ctx) ? (
+          <View style={styles.group}>
+            <ThemedText type="smallBold">How far ahead did you book?</ThemedText>
+            <ChoiceRow<LeadChoice>
+              label="How far ahead did you book?"
+              testID="rate-lead"
+              options={LEAD_CHOICES.map((id) => ({ id, label: LEAD_LABELS[id] }))}
+              value={draft.lead ?? null}
+              onChange={(v) => setDraft((d) => ({ ...d, lead: v ?? undefined }))}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.meters}>
           {meters.map((m) => (

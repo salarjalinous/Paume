@@ -1,5 +1,6 @@
 import type { HourLevel } from '@/components/busyness/busy-histogram';
-import type { WaitChoice } from '@/lib/ratings/meters';
+import type { LeadChoice, WaitChoice } from '@/lib/ratings/meters';
+import type { CourtSurface } from '@/lib/courts/types';
 import { formatRecency } from '@/lib/time/recency';
 
 /** Aggregate opinions about one court, from server views. Every figure carries its count. */
@@ -7,6 +8,12 @@ export type MeterSummary = { id: string; label: string; mean: number; n: number 
 
 /** The most common wait players reported, with its count out of everyone who answered. */
 export type WaitSummary = { top: WaitChoice; count: number; n: number };
+
+/** The most common booking lead time at a paid court, out of everyone who answered (3 or more). */
+export type LeadSummary = { top: LeadChoice; count: number; n: number };
+
+/** The surface meter for one surface played at a multi-surface venue (3 answers or more). */
+export type SurfaceSummary = { surface: CourtSurface; mean: number; n: number };
 
 export type CourtSummaryData = {
   score: number | null;
@@ -19,6 +26,10 @@ export type CourtSummaryData = {
   ratings: number;
   meters: MeterSummary[];
   wait: WaitSummary | null;
+  /** Typical lead time at paid courts, once 3 players answered. */
+  leadTime: LeadSummary | null;
+  /** Surface per surface played, where players said which one. */
+  surfaces: SurfaceSummary[];
   /** Live reports in the last 45 minutes, or null when there are none. */
   live: { free: number; total: number; reports: number; minutes: number } | null;
   /** Typical busyness for today's weekday, hours withheld under the k threshold. */
@@ -34,6 +45,8 @@ export const EMPTY_SUMMARY: CourtSummaryData = {
   ratings: 0,
   meters: [],
   wait: null,
+  leadTime: null,
+  surfaces: [],
   live: null,
   typical: null,
 };
