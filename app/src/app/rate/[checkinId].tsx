@@ -44,13 +44,16 @@ import { venueOf } from '@/lib/venues/venues';
  * with the same matrix (`rating_meters_allowed`).
  */
 export default function RateScreen() {
-  const { checkinId, courtId, at } = useLocalSearchParams<{ checkinId: string; courtId?: string; at?: string }>();
+  const params = useLocalSearchParams<{ checkinId: string; courtId?: string; at?: string }>();
+  const { checkinId, at } = params;
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [form, setForm] = useState<RatingProfile | null>(null);
+  // A rate nudge opens /rate/<check-in id> alone; the server's form names the court.
+  const courtId = params.courtId ?? form?.courtId;
   const { court } = useCourt(courtId);
   const venues = useVenues(courtId ? [courtId] : []);
-  const [form, setForm] = useState<RatingProfile | null>(null);
   useEffect(() => {
     if (!checkinId) return;
     let live = true;
@@ -124,7 +127,13 @@ export default function RateScreen() {
           </Pressable>
         </View>
         <ThemedText type="title" accessibilityRole="header" style={styles.title}>
-          {court ? `How was ${court.name} today?` : 'How was the court today?'}
+          {court
+            ? at
+              ? `How was ${court.name} today?`
+              : `How was ${court.name}?`
+            : at
+              ? 'How was the court today?'
+              : 'How was the court?'}
         </ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
           Every question is optional.{lightingNote}

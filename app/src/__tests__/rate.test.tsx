@@ -116,6 +116,17 @@ describe('rating screen', () => {
     mockForm.mockResolvedValue(null);
   });
 
+  it('opens from a rate nudge with the check-in id alone: the form names the court', async () => {
+    mockParams.value = { checkinId: 'ck9' };
+    mockForm.mockResolvedValue({ kind: 'outdoor', access: 'public', lit: false, surfaces: [], courtId: 'sample-mccarren' });
+    mockRate.mockResolvedValue({ ok: true });
+    await render(<RateScreen />);
+    await waitFor(() => expect(screen.getByText('How was McCarren Park tennis courts?')).toBeTruthy());
+    expect(mockForm).toHaveBeenCalledWith('ck9');
+    await fireEvent.press(screen.getByTestId('rate-skip'));
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/rank/[courtId]', params: { courtId: 'sample-mccarren' } });
+  });
+
   it('asks only the meters that fit the court and saves the answers', async () => {
     mockParams.value = { checkinId: 'ck1', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
     mockRate.mockResolvedValue({ ok: true });

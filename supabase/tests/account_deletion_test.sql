@@ -47,7 +47,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['saved_courts', 'friend_invites', 'hits', 'hit_players', 'push_tokens',
-                           'notification_prefs', 'notification_outbox'] loop
+                           'notification_prefs', 'notification_outbox', 'permit_wallet'] loop
     assert exists (
       select 1 from pg_constraint c
       where c.contype = 'f' and c.conrelid = format('public.%I', t)::regclass

@@ -12,7 +12,17 @@ export const NOTIFICATION_KINDS = [
   'hit_cancelled',
   'hit_reminder',
   'weekly_open',
+  'court_alert',
+  'rate_nudge',
+  'streak_reminder',
+  'permit_reminder',
 ] as const;
+
+/**
+ * Planning kinds (20261228400000_alerts_permits.sql): never delivered between 9 PM and 8 AM
+ * New York, whatever the quiet hours switch says, and capped per day on the server.
+ */
+export const PLANNING_KINDS: readonly NotificationKind[] = ['court_alert', 'rate_nudge', 'streak_reminder', 'permit_reminder'];
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -29,6 +39,10 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   hit_cancelled: true,
   hit_reminder: true,
   weekly_open: false,
+  court_alert: true,
+  rate_nudge: true,
+  streak_reminder: true,
+  permit_reminder: true,
   weekly_prompted_at: null,
   quiet_hours: true,
 };
@@ -60,6 +74,31 @@ export const KIND_GROUPS: KindGroup[] = [
         kind: 'weekly_open',
         label: 'Open this weekend',
         detail: 'Fridays at 9 AM, up to three courts from your Want to play list or near where you play.',
+      },
+      {
+        kind: 'court_alert',
+        label: 'Saved court changes',
+        detail: 'A court you saved reopens, or its listed hours or prices change. At most once a week per court.',
+      },
+    ],
+  },
+  {
+    title: 'Your play',
+    kinds: [
+      {
+        kind: 'rate_nudge',
+        label: 'Rate yesterday\'s court',
+        detail: 'The morning after a verified check-in you have not rated, while ratings are still open.',
+      },
+      {
+        kind: 'streak_reminder',
+        label: 'Saturday streak reminder',
+        detail: 'Saturdays at 9 AM, only when a streak of two weeks or more would end without a match this weekend.',
+      },
+      {
+        kind: 'permit_reminder',
+        label: 'Permit reminder',
+        detail: 'One note a week before the season permit in your wallet runs out.',
       },
     ],
   },

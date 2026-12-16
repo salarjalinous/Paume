@@ -15,6 +15,12 @@
 //      whose receipt says DeviceNotRegistered (push_receipts_done).
 // A message carries a title, a body and data.url (an app route). Never a coordinate, never a
 // check-in. Only exp.host is ever contacted.
+//
+// Two guards run before sending (20261228400000_alerts_permits.sql): a row whose route is not
+// one the app opens fails without being sent, and a planning message (court_alert,
+// rate_nudge, streak_reminder, permit_reminder) claimed between 9 PM and 8 AM New York goes
+// back to the queue for 8 AM (push_defer) without spending an attempt. Planning messages go
+// out at normal priority; the others stay high.
 
 export const EXPO_SEND_URL = 'https://exp.host/--/api/v2/push/send';
 export const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
@@ -26,6 +32,48 @@ export const CLAIM_LIMIT = 500;
 export const FETCH_TIMEOUT_MS = 15_000;
 export const ANDROID_CHANNEL = 'default';
 const MIN_SECRET_LENGTH = 32;
+
+/** Routes the app opens (notificationHref in app/src/lib/notifications/routes.ts). */
+export const ALLOWED_URL =
+  /^\/(friends|home|seasons|permit|h\/[A-Za-z0-9]{12}|court\/[0-9a-f-]{36}|rate\/[0-9a-f-]{36})$/;
+
+/** Kinds that are never delivered between 9 PM and 8 AM New York and are not urgent. */
+export const PLANNING_KINDS: ReadonlySet<string> = new Set([
+  'court_alert',
+  'rate_nudge',
+  'streak_reminder',
+  'permit_reminder',
+]);
+export const QUIET_START_HOUR = 21;
+export const QUIET_END_HOUR = 8;
+
+/** Whether `now` is between 9 PM and 8 AM in New York, whatever the server's zone. */
+export function inPlanningQuiet(now: Date): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(now),
+  );
+  return hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
+}
+
+/**
+ * Splits claimed rows into rows to send, message ids to put back for 8 AM, and message ids
+ * to fail because their route is not one the app opens.
+ */
+export function screenClaimed(
+  claimed: readonly Claimed[],
+  now: Date,
+): { send: Claimed[]; defer: number[]; badRoute: number[] } {
+  const quiet = inPlanningQuiet(now);
+  const send: Claimed[] = [];
+  const defer = new Set<number>();
+  const badRoute = new Set<number>();
+  for (const c of claimed) {
+    if (typeof c.url !== 'string' || !ALLOWED_URL.test(c.url)) badRoute.add(c.outbox_id);
+    else if (quiet && PLANNING_KINDS.has(c.kind)) defer.add(c.outbox_id);
+    else send.push(c);
+  }
+  return { send, defer: [...defer], badRoute: [...badRoute] };
+}
 
 /** Errors worth another try next minute; anything else fails the message for that device. */
 const RETRYABLE = new Set(['MessageRateExceeded']);
@@ -57,6 +105,10 @@ export interface PushDeps {
   record(outcome: Outcome): Promise<void>;
   receiptsDue(limit: number): Promise<{ ticket_id: string; token: string }[]>;
   receiptsDone(ticketIds: string[], deadTokens: string[]): Promise<void>;
+  /** Puts claimed messages back in the queue for 8 AM New York (push_defer). */
+  defer(outboxIds: number[]): Promise<void>;
+  /** The clock, for tests. */
+  now?: () => Date;
   fetch(input: string, init: RequestInit): Promise<Response>;
   /** EXPO_ACCESS_TOKEN, when enhanced push security is on. */
   accessToken?: string | null;
@@ -69,7 +121,7 @@ export type ExpoMessage = {
   data: { url: string; kind: string };
   sound: 'default';
   channelId: string;
-  priority: 'high';
+  priority: 'high' | 'normal';
 };
 
 /** One Expo message per claimed row. */
@@ -81,7 +133,7 @@ export function toMessage(c: Claimed): ExpoMessage {
     data: { url: c.url, kind: c.kind },
     sound: 'default',
     channelId: ANDROID_CHANNEL,
-    priority: 'high',
+    priority: PLANNING_KINDS.has(c.kind) ? 'normal' : 'high',
   };
 }
 
@@ -202,9 +254,18 @@ export async function handlePushSend(req: Request, deps: PushDeps): Promise<Resp
 
   const claimed = await deps.claim(CLAIM_LIMIT);
   let outcome: Outcome = { sent: [], retry: [], failed: [], tickets: [], dead: [], error: null };
+  let deferred = 0;
   if (claimed.length > 0) {
-    outcome = await sendClaimed(deps, claimed);
-    await deps.record(outcome);
+    const screened = screenClaimed(claimed, deps.now ? deps.now() : new Date());
+    if (screened.defer.length > 0) {
+      await deps.defer(screened.defer);
+      deferred = screened.defer.length;
+    }
+    if (screened.send.length > 0) outcome = await sendClaimed(deps, screened.send);
+    if (screened.badRoute.length > 0) {
+      outcome = { ...outcome, failed: [...outcome.failed, ...screened.badRoute], error: outcome.error ?? 'bad route' };
+    }
+    if (screened.send.length > 0 || screened.badRoute.length > 0) await deps.record(outcome);
   }
 
   const due = await deps.receiptsDue(RECEIPT_BATCH);
@@ -218,6 +279,7 @@ export async function handlePushSend(req: Request, deps: PushDeps): Promise<Resp
     sent: outcome.sent.length,
     retry: outcome.retry.length,
     failed: outcome.failed.length,
+    deferred,
     tokens_removed: new Set([...outcome.dead, ...receipts.dead]).size,
     receipts_checked: receipts.done.length,
   });

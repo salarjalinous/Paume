@@ -1,6 +1,7 @@
 import type { CourtAccess, SurfaceFamily } from '@/lib/courts/types';
 import type { CourtFilter } from '@/lib/courts/filters';
 import type { GuideId } from '@/lib/guides/guides';
+import type { EditorialGuideId } from '@/lib/guides/permits';
 import type { Verdict } from '@/lib/ranking/insertion';
 import type { CourtKind } from '@/lib/ratings/meters';
 import type { SavedKind } from '@/lib/saved/saved';
@@ -65,7 +66,7 @@ export type AnalyticsEvents = {
   /** One pairwise answer while ranking. `asked` is how many questions this ranking has asked so far. */
   rank_compared: { verdict: Verdict; asked: number };
   /** A winter guide was opened. The guide, never a court in it. */
-  guide_opened: { guide: GuideId };
+  guide_opened: { guide: GuideId | EditorialGuideId };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;

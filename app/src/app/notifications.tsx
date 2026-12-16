@@ -124,6 +124,10 @@ export default function NotificationsScreen() {
               onChange={(on) => change({ quiet_hours: on })}
               testID="notify-quiet_hours"
             />
+            <ThemedText type="small" themeColor="textSecondary" testID="notify-planning-quiet">
+              Saved court changes, rating, streak and permit notes never arrive between 9 PM and 8 AM, and at most three of
+              them come in a day.
+            </ThemedText>
           </Section>
         </>
       )}

@@ -50,7 +50,7 @@ begin
                            'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence',
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings',
                            'google_places_usage', 'area_weather_grid', 'brief_runs',
-                           'notification_outbox', 'push_tickets'] loop
+                           'notification_outbox', 'push_tickets', 'court_alert_state'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
@@ -162,6 +162,18 @@ begin
     and not has_column_privilege('authenticated', 'public.logged_sessions', 'user_id', 'update')
     and not has_table_privilege('authenticated', 'public.logged_sessions', 'truncate, references, trigger'),
     'clients can rewrite logged sessions';
+
+  -- Permit wallet: private to its owner, written only as the permit type and its expiry
+  -- (never who it belongs to after insert, never the reminder state). alerts_permits_test
+  -- checks the own-row policies and that no permit number or photo column exists.
+  assert not has_any_column_privilege('anon', 'public.permit_wallet', 'select, insert, update, references')
+    and not has_table_privilege('anon', 'public.permit_wallet', 'select, insert, update, delete, truncate'),
+    'anon can touch the permit wallet';
+  assert not has_column_privilege('authenticated', 'public.permit_wallet', 'user_id', 'update')
+    and not has_column_privilege('authenticated', 'public.permit_wallet', 'reminded_for', 'insert')
+    and not has_column_privilege('authenticated', 'public.permit_wallet', 'reminded_for', 'update')
+    and not has_table_privilege('authenticated', 'public.permit_wallet', 'truncate, references, trigger'),
+    'clients can rewrite the permit wallet';
 
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),

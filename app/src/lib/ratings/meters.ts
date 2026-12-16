@@ -96,6 +96,8 @@ export type RatingProfile = {
   lit: boolean | null;
   /** Surfaces to choose from at a venue with 2 or more; otherwise empty. */
   surfaces: CourtSurface[];
+  /** The check-in's court, from rating_form, for a rate screen opened by id alone (a rate nudge). */
+  courtId?: string;
 };
 
 export type RatingContext = {

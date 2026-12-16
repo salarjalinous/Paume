@@ -19,8 +19,12 @@ Tell players about the few things that need them now: a friend request, a hit so
 | `hit_cancelled` | Every player who was in | The host cancels | "salar cancelled McCarren..., Sat, Jan 3 at 9:00 AM." | The hit | On |
 | `hit_reminder` | Host and players in | 2 hours before (hits planned more than 2 hours ahead) | "McCarren Tennis Center at 9:00 AM. 3 players in, host included." | The hit | On |
 | `weekly_open` | Players who turned it on | Fridays at 9 AM New York | "McCarren Tennis Center, Sutton East and Midtown Tennis are open this weekend." | The court (one) or Home (several) | **Off**, asked once |
+| `court_alert` | Players who saved the court or another row of its venue | A reopening, new listed prices or new listed hours (section 8) | "The listed prices at McCarren Tennis Center changed. See what it costs now." | The court | On |
+| `rate_nudge` | The player who checked in | 9 AM the morning after a verified, unrated check-in | "Rate Sutton East?" | The rate sheet (`/rate/<check-in id>`) | On |
+| `streak_reminder` | Players with a streak of 2+ weeks and no check-in this week | Saturdays at 9 AM New York | "Your 5-week streak ends Sunday night. One match this weekend keeps it." | Home | On |
+| `permit_reminder` | Players with a season permit in the permit wallet | 9 AM, 7 days before it runs out | "Your NYC Parks tennis permit runs out Sun, Nov 21." | The permit wallet (`/permit`) | On |
 
-Never notified: a friend's check-in (friends' activity keeps its two-day delay), anything about a court a player is at, declines, blocks, ratings, points.
+Never notified: a friend's check-in (friends' activity keeps its two-day delay), anything about a court a player is at right now, declines, blocks, ratings, points.
 
 The weekly note lists up to 3 venues, one per venue: courts on the player's Want to play list first, then public, permit or pay-and-play courts with known weekend hours in boroughs where the player had a verified check-in in the last 180 days, busiest first. Each must be public, open, in season on Saturday or Sunday, and (when hours are known) open on Saturday or Sunday. A player with nothing open gets nothing.
 
@@ -28,7 +32,7 @@ The weekly note lists up to 3 venues, one per venue: courts on the player's Want
 
 | # | Rule |
 | --- | --- |
-| 1 | **No real-time location, ever.** No notification is triggered by a check-in or names where a friend is. Hit notifications name a public court and a time that the people in that hit already share. A test checks the check-in tables have no notify trigger and that a check-in queues nothing. |
+| 1 | **No real-time location, ever.** No notification is triggered by a check-in or names where a friend is. The rate nudge (section 8) is queued by a morning job, the day after, and names the court of the player's own check-in to that player only. Hit notifications name a public court and a time that the people in that hit already share. A test checks the check-in tables have no notify trigger and that a check-in queues nothing. |
 | 2 | **No coordinates.** "Near where you play" is the boroughs of the player's own verified check-ins, read on the server at send time and never stored. Messages carry a title, a body and an app route. |
 | 3 | **Own rows only.** `push_tokens` and `notification_prefs` are readable only by their owner (RLS). The outbox and receipt tickets have no client grant. |
 | 4 | **Short-lived text.** Title and body are cleared once a message is sent, skipped, expired or failed. Outbox rows are purged after 30 days, tickets after a day. |
@@ -65,3 +69,20 @@ The weekly note lists up to 3 venues, one per venue: courts on the player's Want
 2. Once, before or with that build, create the APNs key on a Mac: in `app/`, run `npx eas-cli@latest credentials --platform ios`, choose the `production` profile, then the Push Notifications option, and answer yes to "Setup Push Notifications for your project" and "Generating a new Apple Push Notifications service key" (Apple ID sign-in). The GitHub build runs `--non-interactive` and cannot create the key itself; running `npx eas-cli@latest build --platform ios --profile production` once on the Mac asks the same two questions.
 3. Deploy the database (creates the tables, the Vault secret and four pg_cron jobs), then Deploy Edge Functions (adds `push-send`).
 4. Optional: turn on enhanced push security in the Expo dashboard and add `EXPO_ACCESS_TOKEN` as a Supabase function secret.
+
+## 8. Planning notifications (Batch 5)
+
+From the blind tester review of 2026-12-16 ("Saved courts ... with alerts on price change, reopening date", "'Rate Court 16?' nudge the next morning", "Saturday streak reminder", "Season calendar and permit wallet"). Migration `supabase/migrations/20261228400000_alerts_permits.sql`; tests `supabase/tests/alerts_permits_test.sql`, `supabase/functions/push-send/handler_test.ts`, `app/src/__tests__/seasons-permits.test.tsx`, `app/src/lib/__tests__/seasons-permits.test.ts`. Decision: `docs/decisions.md`, "Planning notifications".
+
+| Rule | How |
+| --- | --- |
+| Own switch | `notification_prefs.court_alert`, `rate_nudge`, `streak_reminder`, `permit_reminder`, all default on, in Settings, Notifications (Courts and Your play sections) |
+| Quiet window | Never delivered from 9 PM to 8 AM New York, whatever the player's own quiet hours switch. Checked three times: `notify_enqueue_planned` sets `send_after` to 8 AM; `push_claim` moves due planning rows inside the window to 8 AM (`defer_planning_quiet`); `push-send` puts back any it claims inside the window (`push_defer`, no attempt spent) |
+| Daily caps | Per player per New York day: `court_alert` 2, each other kind 1, and 3 planning messages in all. Over the cap the message is dropped, not delayed |
+| Priority | Planning messages go to Expo at `normal` priority, the others `high` |
+| Routes | `push-send` fails, without sending, any row whose route is not one the app opens (`ALLOWED_URL`, mirrored by `notificationHref`) |
+
+1. **Saved-court alerts** (`enqueue_court_alerts`, hourly at :17). `court_alert_state` keeps, for every public court someone saved or that shares a venue with one, its status, whether it is in season today, its listed hours and an md5 of its listed prices (kind, unit, amounts; labels left out). Each run compares today with the last run: a reopening (closed or out of season before, open and in season now: "is open for the season" or "is open again"), new listed prices, or new listed hours (both runs must have them), in that order of importance, then records today. A first run for a court only records it, and a court nobody saves is forgotten. The message goes to every player who saved that court or another row of its venue, at most once per venue per 7 days. Private, removed, rejected and opted-out courts are never compared.
+2. **Rate nudge** (`enqueue_rate_nudges`, hourly at :07, acting 9 AM to noon). For each player, their latest check-in from yesterday (New York) that is `verified` and that `rate_court` would still take: at most 47 hours old (so an hour is left), not marked outside hours and inside listed hours, not rated, no rating at that court in 7 days, a public court, the player not suspended. Pending and rejected check-ins never count. Expires when the 48-hour window closes. One per check-in.
+3. **Saturday streak reminder** (`enqueue_streak_reminders`, hourly on Saturdays at :12, acting 9 AM to noon). Weeks run Monday to Sunday on `played_on`, as `lib/streak/weekly.ts` counts them. Players with a device, a streak of 2 or more consecutive weeks through last week, and no verified or pending check-in this week. Logged sessions never count.
+4. **Permit reminder** (`enqueue_permit_reminders`, hourly at :27, acting 9 AM to noon). One message when the wallet's expiry is within 7 days, today included; `permit_wallet.reminded_for` records the expiry it was sent for, and saving a new date re-arms it.

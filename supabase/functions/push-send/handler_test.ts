@@ -5,6 +5,7 @@ import {
   EXPO_RECEIPTS_URL,
   EXPO_SEND_URL,
   handlePushSend,
+  inPlanningQuiet,
   type Outcome,
   type PushDeps,
   RECEIPT_BATCH,
@@ -48,9 +49,11 @@ function deps(opts: {
   expo?: ExpoFake;
   secretOk?: boolean | null;
   accessToken?: string | null;
+  now?: Date;
 }) {
   const calls: Call[] = [];
   const recorded: Outcome[] = [];
+  const deferred: number[][] = [];
   const receiptsDone: { ids: string[]; dead: string[] }[] = [];
   const d: PushDeps = {
     checkSecret: (s) => Promise.resolve(opts.secretOk === undefined ? s === SECRET : opts.secretOk),
@@ -76,9 +79,14 @@ function deps(opts: {
             : Response.json({ data: {} }));
       return await expo(url, body, calls.length);
     },
+    defer: (ids) => {
+      deferred.push(ids);
+      return Promise.resolve();
+    },
+    now: opts.now ? () => opts.now as Date : undefined,
     accessToken: opts.accessToken,
   };
-  return { d, calls, recorded, receiptsDone };
+  return { d, calls, recorded, receiptsDone, deferred };
 }
 
 Deno.test('refuses a missing, short or wrong secret, and non-POST', async () => {
@@ -94,7 +102,7 @@ Deno.test('does nothing when nothing is due', async () => {
   assertEquals(res.status, 200);
   assertEquals(f.calls.length, 0);
   assertEquals(f.recorded.length, 0);
-  assertEquals(await res.json(), { sent: 0, retry: 0, failed: 0, tokens_removed: 0, receipts_checked: 0 });
+  assertEquals(await res.json(), { sent: 0, retry: 0, failed: 0, deferred: 0, tokens_removed: 0, receipts_checked: 0 });
 });
 
 Deno.test('messages carry the route and no location', () => {
@@ -226,4 +234,82 @@ Deno.test('only exp.host is contacted', async () => {
   const f = deps({ claimed: rows(3), due: [{ ticket_id: 'r1', token: 'ExponentPushToken[a]' }] });
   await handlePushSend(req(), f.d);
   assert(f.calls.every((c) => c.url.startsWith('https://exp.host/')));
+});
+
+// Planning kinds (20261228400000_alerts_permits.sql) -------------------------------------
+
+// 2027-01-09 is a Saturday. 14:30 UTC is 9:30 AM New York (EST); 03:00 UTC is 10 PM the night before.
+const MORNING = new Date('2027-01-09T14:30:00Z');
+const NIGHT = new Date('2027-01-09T03:00:00Z');
+
+function planning(id: number, kind: string, url: string): Claimed {
+  return { outbox_id: id, token: `ExponentPushToken[p${id}]`, title: 'Keep your streak', body: 'b', url, kind };
+}
+
+Deno.test('the 9 PM to 8 AM window follows New York time, daylight saving included', () => {
+  assert(inPlanningQuiet(NIGHT));
+  assert(!inPlanningQuiet(MORNING));
+  assert(!inPlanningQuiet(new Date('2027-01-10T01:00:00Z'))); // 8:00 PM EST
+  assert(inPlanningQuiet(new Date('2027-01-10T02:00:00Z'))); // 9:00 PM EST
+  assert(inPlanningQuiet(new Date('2027-07-10T11:59:00Z'))); // 7:59 AM EDT
+  assert(!inPlanningQuiet(new Date('2027-07-10T12:00:00Z'))); // 8:00 AM EDT
+});
+
+Deno.test('planning messages claimed at night go back for 8 AM; others still send', async () => {
+  const f = deps({
+    now: NIGHT,
+    claimed: [
+      planning(1, 'streak_reminder', '/home'),
+      planning(2, 'rate_nudge', '/rate/0b5a3000-0000-0000-0000-000000000001'),
+      { ...rows(1)[0], outbox_id: 3 },
+    ],
+  });
+  const res = await handlePushSend(req(), f.d);
+  const json = await res.json();
+  assertEquals(f.deferred, [[1, 2]]);
+  assertEquals(f.calls.length, 1);
+  assertEquals(f.calls[0].body.map((m: { data: { kind: string } }) => m.data.kind), ['friend_request']);
+  assertEquals(f.recorded[0].sent, [3]);
+  assertEquals(json.deferred, 2);
+});
+
+Deno.test('only planning messages at night: nothing is sent or recorded', async () => {
+  const f = deps({ now: NIGHT, claimed: [planning(1, 'permit_reminder', '/permit')] });
+  await handlePushSend(req(), f.d);
+  assertEquals(f.calls.length, 0);
+  assertEquals(f.recorded.length, 0);
+  assertEquals(f.deferred, [[1]]);
+});
+
+Deno.test('planning messages send in the morning at normal priority', async () => {
+  const f = deps({
+    now: MORNING,
+    claimed: [
+      planning(1, 'court_alert', '/court/0b5a2000-0000-0000-0000-000000000002'),
+      planning(2, 'permit_reminder', '/permit'),
+      planning(3, 'court_alert', '/seasons'),
+    ],
+  });
+  await handlePushSend(req(), f.d);
+  assertEquals(f.deferred, []);
+  assertEquals(f.calls[0].body.map((m: { priority: string }) => m.priority), ['normal', 'normal', 'normal']);
+  assertEquals(f.recorded[0].sent, [1, 2, 3]);
+  assertEquals(toMessage(rows(1)[0]).priority, 'high');
+});
+
+Deno.test('a route the app does not open fails without being sent', async () => {
+  const f = deps({
+    now: MORNING,
+    claimed: [planning(1, 'court_alert', 'https://evil.example/court'), { ...rows(1)[0], outbox_id: 2 }, {
+      ...rows(1)[0],
+      outbox_id: 3,
+      url: '/court/../../etc',
+    }],
+  });
+  const json = await (await handlePushSend(req(), f.d)).json();
+  assertEquals(f.calls[0].body.length, 1);
+  assertEquals(f.recorded[0].sent, [2]);
+  assertEquals(f.recorded[0].failed.sort(), [1, 3]);
+  assertEquals(f.recorded[0].error, 'bad route');
+  assertEquals(json.failed, 2);
 });

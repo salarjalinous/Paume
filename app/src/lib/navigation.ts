@@ -78,3 +78,8 @@ export const shareStampHref = (s: { date: string; court: string }): Href =>
 /** "Add a court you've played" (app/log.tsx): a court that was played without a check-in. */
 export const logSessionHref = (courtId?: string): Href =>
   ({ pathname: '/log', params: courtId ? { courtId } : {} }) as unknown as Href;
+
+/** The season calendar, the permit wallet and the permit guide (docs/specs/seasons-permits.md). */
+export const seasonsHref = '/seasons' as Href;
+export const permitHref = '/permit' as Href;
+export const permitGuideHref = { pathname: '/guides/[id]', params: { id: 'permits' } } as unknown as Href;
