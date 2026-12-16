@@ -22,7 +22,8 @@ import { feedLine, type FeedDay } from '@/lib/social/friends';
  * schools, muted courts, and hidden check-ins never appear (Rule 1). The feed
  * groups a friend's day ("ben played McCarren Park and Central Park, Dec 12"),
  * covers the last 30 days, and loads a page at a time. Every item and profile
- * can be reported or blocked.
+ * can be reported or blocked. The 18+ check and the community terms come as one screen at
+ * the first social action (invite, follow), not when the tab opens (friends/gate.tsx).
  */
 export default function SocialScreen() {
   const session = useSession();
@@ -55,10 +56,35 @@ export default function SocialScreen() {
     );
   }
 
-  if (gate && gate !== 'ready') {
+  // Age and terms still to do: the tab shows what Friends is, and the first action opens the gate.
+  const firstStep = gate === 'needs_age' || gate === 'needs_terms';
+  if (gate && gate !== 'ready' && !firstStep) {
     return (
       <Screen title="Friends" testID="social-screen">
         <GateNotice gate={gate} />
+      </Screen>
+    );
+  }
+  const openGate = (next: 'invite' | 'find') => router.push({ pathname: '/friends/gate', params: { next } } as never);
+  if (firstStep) {
+    return (
+      <Screen title="Friends" testID="social-screen">
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.rule} testID="social-first-step">
+          Only people you approve see your check-ins, two days later, by court and day. Club and school courts, and
+          courts you mute, never show. Friends is for people 18 and over.
+        </ThemedText>
+        <View style={styles.actions}>
+          <ActionRow label="Invite a friend" testID="social-invite" onPress={() => openGate('invite')} />
+          <ActionRow label="Find friends by username" testID="social-find" onPress={() => openGate('find')} />
+        </View>
+        <Section title="Where friends played" testID="social-feed-intro">
+          <EmptyState
+            testID="social-empty"
+            art={<NetDrawing width={220} />}
+            body="Invite the people you play with. When they check in, you see where, two days later."
+            action={{ label: 'Invite a friend', testID: 'social-empty-invite', onPress: () => openGate('invite') }}
+          />
+        </Section>
       </Screen>
     );
   }
@@ -134,7 +160,7 @@ export default function SocialScreen() {
   );
 }
 
-function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready'> }) {
+function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready' | 'needs_age' | 'needs_terms'> }) {
   if (gate === 'suspended') {
     return (
       <View style={styles.signedOut} testID="social-suspended">
@@ -166,26 +192,7 @@ function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready'> }) {
       </View>
     );
   }
-  if (gate === 'needs_age') {
-    return (
-      <View style={styles.signedOut} testID="social-needs-age">
-        <View style={styles.gateNet}>
-          <NetDrawing testID="social-needs-age-net" />
-        </View>
-        <ThemedText type="default">Social is for people 18 and over. Confirm your age to continue.</ThemedText>
-        <TextButton label="Confirm age" testID="social-confirm-age" onPress={() => router.push('/friends/age')} />
-      </View>
-    );
-  }
-  return (
-    <View style={styles.signedOut} testID="social-needs-terms">
-      <View style={styles.gateNet}>
-        <NetDrawing testID="social-needs-terms-net" />
-      </View>
-      <ThemedText type="default">Before you follow anyone, read and accept the community terms.</ThemedText>
-      <TextButton label="Read the terms" testID="social-read-terms" onPress={() => router.push('/friends/terms')} />
-    </View>
-  );
+  return null;
 }
 
 function ActionRow({

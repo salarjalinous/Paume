@@ -99,8 +99,7 @@ const routes = {
   'court/[id]': stub('court-stub'),
   social: stub('social-stub'),
   home: stub('home-stub'),
-  'friends/terms': stub('terms-stub'),
-  'friends/age': stub('age-stub'),
+  'friends/gate': stub('gate-stub'),
 };
 
 /** The server answers: preview says ann invited you, redeem says the request is pending. */
@@ -167,13 +166,13 @@ describe('opening an invite link signed in', () => {
     await waitFor(() => expect(screen.getByTestId('invite-self')).toBeTruthy());
   });
 
-  it('Social setup comes first: terms before the invite', async () => {
+  it('Social setup comes first: the one age and terms step before the invite', async () => {
     mockState.gate = 'needs_terms';
     await renderRouter(routes, { initialUrl: `/u/${CODE}` });
     expect(screen.getByTestId('invite-needs-terms')).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('invite-read-terms'));
-    expect(screen).toHavePathname('/friends/terms');
+    await fireEvent.press(screen.getByTestId('invite-gate'));
+    expect(screen).toHavePathname('/friends/gate');
   });
 });
 

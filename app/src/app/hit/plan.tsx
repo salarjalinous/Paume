@@ -22,8 +22,9 @@ import { venueOf } from '@/lib/venues/venues';
 
 const GATE_COPY = {
   needs_username: { body: 'Choose a username first. It is what players see on your invite.', label: 'Choose a username', to: '/choose-username' },
-  needs_age: { body: 'Hits are for players 18 and over. Confirm your age first.', label: 'Confirm age', to: '/friends/age' },
-  needs_terms: { body: 'Accept the community terms before you invite anyone.', label: 'Read the terms', to: '/friends/terms' },
+  // Age and terms are one screen (friends/gate.tsx), opened here by the first hit.
+  needs_age: { body: 'Hits are for players 18 and over who agree to the community terms. One step first.', label: 'Continue', to: '/friends/gate' },
+  needs_terms: { body: 'Hits are for players 18 and over who agree to the community terms. One step first.', label: 'Continue', to: '/friends/gate' },
 } as const;
 
 /**

@@ -70,7 +70,7 @@ describe('check-in result', () => {
     // A new player meets "lusi hic" here first, so it is glossed in plain words.
     expect(screen.getByTestId('checkin-gloss')).toHaveTextContent(/lusi hic is Latin: .salar played here./);
     await fireEvent.press(screen.getByTestId('checkin-rate'));
-    expect(onRate).toHaveBeenCalledWith('ck1', 'sample-mccarren');
+    expect(onRate).toHaveBeenCalledWith('ck1', 'sample-mccarren', null);
   });
 
   it('does not offer a rating while pending (Rule 3)', async () => {

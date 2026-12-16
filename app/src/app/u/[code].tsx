@@ -101,16 +101,13 @@ export default function InviteScreen() {
         />
       </Notice>
     );
-  } else if (gate === 'needs_age') {
+  } else if (gate === 'needs_age' || gate === 'needs_terms') {
+    // One screen for the age check and the terms (friends/gate.tsx); it comes back here.
     body = (
-      <Notice testID="invite-needs-age" text="Friends are for people 18 and over. Confirm your age to continue.">
-        <PrimaryButton label="Confirm age" testID="invite-confirm-age" onPress={() => router.push('/friends/age')} />
-      </Notice>
-    );
-  } else if (gate === 'needs_terms') {
-    body = (
-      <Notice testID="invite-needs-terms" text="Before you add a friend, read and accept the community terms.">
-        <PrimaryButton label="Read the terms" testID="invite-read-terms" onPress={() => router.push('/friends/terms')} />
+      <Notice
+        testID={gate === 'needs_age' ? 'invite-needs-age' : 'invite-needs-terms'}
+        text="Friends are for people 18 and over who agree to the community terms. One step and you can add your friend.">
+        <PrimaryButton label="Continue" testID="invite-gate" onPress={() => router.push('/friends/gate')} />
       </Notice>
     );
   } else if (gate === 'under_18') {

@@ -14,6 +14,7 @@ import CheckinScreen from '@/app/checkin';
 import CheckinsScreen from '@/app/checkins';
 import CourtScreen from '@/app/court/[id]';
 import AgeScreen from '@/app/friends/age';
+import GateScreen from '@/app/friends/gate';
 import FindFriendsScreen from '@/app/friends/find';
 import ConnectionsScreen from '@/app/friends/index';
 import TermsScreen from '@/app/friends/terms';
@@ -227,6 +228,7 @@ const routes = {
   'friends/index': ConnectionsScreen,
   'friends/find': FindFriendsScreen,
   'friends/age': AgeScreen,
+  'friends/gate': GateScreen,
   'friends/terms': TermsScreen,
   'guides/index': GuidesScreen,
   'guides/[id]': GuideScreen,
@@ -731,31 +733,43 @@ it('Social tells a suspended account what still works and how to ask for review'
   expect(screen.queryByTestId('social-feed')).toBeNull();
 });
 
-it('Social asks for age, then terms, before anything else', async () => {
-  social.gate = 'needs_age';
-  await open('/social');
-  expect(screen.getByTestId('social-confirm-age')).toBeTruthy();
-  expect(screen.queryByTestId('social-feed')).toBeNull();
-  social.gate = 'needs_terms';
-  await open('/social');
-  expect(screen.getByTestId('social-read-terms')).toBeTruthy();
+it('Social opens before the age and terms step; the first invite or follow opens one gate', async () => {
+  for (const gate of ['needs_age', 'needs_terms']) {
+    social.gate = gate;
+    await open('/social');
+    expect(screen.getByTestId('social-first-step')).toHaveTextContent(/18 and over/);
+    // No feed, no requests: nothing social loads before the gate.
+    expect(screen.queryByTestId('social-feed')).toBeNull();
+    expect(screen.queryByTestId('social-connections')).toBeNull();
+    await fireEvent.press(screen.getByTestId('social-invite'));
+    expect(screen).toHavePathname('/friends/gate');
+    expect(screen).toHaveSearchParams({ next: 'invite' });
+  }
 });
 
-it('the age gate asks a birth year where Declared Age Range is unavailable, never a plain yes', async () => {
-  await open('/friends/age');
+it('the one gate asks the birth year and shows the terms together, never a plain yes', async () => {
+  social.gate = 'needs_age';
+  await open('/friends/gate');
+  expect(screen.getByTestId('gate-age')).toBeTruthy();
   expect(screen.getByTestId('age-year')).toBeTruthy();
-  expect(screen.getByTestId('age-continue')).toBeTruthy();
+  expect(screen.getByTestId('gate-terms')).toBeTruthy();
+  expect(screen.getByText(/Never use Paume to follow, track or find someone/)).toBeTruthy();
+  expect(screen.getByText(/no checking in at private or closed courts/)).toBeTruthy();
+  expect(screen.getByText(/Share only your own photos, and only of the court/)).toBeTruthy();
+  expect(screen.getByTestId('gate-continue')).toHaveTextContent('Agree and continue');
   expect(screen.queryByText(/I am 18 or older/)).toBeNull();
   expect(screen.getByText(/never the year/)).toBeTruthy();
 });
 
-it('community terms include the no-tracking and court-rules rules', async () => {
+it('with the age saved, the gate shows the terms alone; the old routes open the same screen', async () => {
+  social.gate = 'needs_terms';
   await open('/friends/terms');
-  expect(screen.getByText(/Never use Paume to follow, track or find someone/)).toBeTruthy();
-  expect(screen.getByText(/no checking in at private or closed courts/)).toBeTruthy();
-  expect(screen.getByText(/Share only your own photos, and only of the court/)).toBeTruthy();
-  expect(screen.queryByText(/of the art/)).toBeNull();
-  expect(screen.getByTestId('terms-agree')).toBeTruthy();
+  expect(screen.getByTestId('gate-screen')).toBeTruthy();
+  expect(screen.queryByTestId('gate-age')).toBeNull();
+  expect(screen.getByTestId('gate-continue')).toHaveTextContent('I agree');
+  social.gate = 'needs_age';
+  await open('/friends/age');
+  expect(screen.getByTestId('gate-age')).toBeTruthy();
 });
 
 it('follow requests can be approved, and every row can be reported or blocked', async () => {
@@ -901,11 +915,9 @@ describe('tennis kit drawings sit in empty, waiting and finished moments, one pe
   });
 
   it('the Friends gates show the net; denials and the feed do not get a new drawing', async () => {
-    for (const gate of ['needs_username', 'needs_age', 'needs_terms']) {
-      social.gate = gate;
-      await open('/social');
-      expect(screen.getByTestId(`social-${gate.replace('_', '-')}-net`, HIDDEN)).toBeTruthy();
-    }
+    social.gate = 'needs_username';
+    await open('/social');
+    expect(screen.getByTestId('social-needs-username-net', HIDDEN)).toBeTruthy();
     social.gate = 'under_18';
     await open('/social');
     expect(screen.getByTestId('social-under-18')).toBeTruthy();

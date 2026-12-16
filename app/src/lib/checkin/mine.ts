@@ -5,7 +5,10 @@ import { useTopicVersion } from '@/lib/data/refresh';
 import { surfaceFamily, type CourtAccess, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
 import { getSupabase } from '@/lib/supabase';
 
+import { checkinSurfaces } from './surface';
 import type { CheckinStatus } from './types';
+
+export { checkinSurfaces };
 
 /** One of the signed-in player's own check-ins, with the court's public name. */
 export type MyCheckin = {
@@ -27,6 +30,12 @@ export type MyCheckin = {
   checkedInAt: Date;
   status: CheckinStatus;
   hidden: boolean;
+  /**
+   * The surface played (`checkins.played_surface`): set from the court when its venue has one
+   * surface family, else what the player picked; null at a mixed venue nobody answered.
+   * Absent on rows read without it, which fall back to the court's surfaces.
+   */
+  playedSurface?: CourtSurface | null;
 };
 
 type Row = {
@@ -36,6 +45,7 @@ type Row = {
   checked_in_at: string;
   status: CheckinStatus;
   hide_from_activity: boolean;
+  played_surface?: CourtSurface | null;
   courts: {
     name: string;
     surfaces: CourtSurface[] | null;
@@ -67,17 +77,18 @@ export function rowToCheckin(r: Row): MyCheckin {
     checkedInAt: new Date(r.checked_in_at),
     status: r.status,
     hidden: r.hide_from_activity,
+    playedSurface: r.played_surface === undefined ? undefined : r.played_surface,
   };
 }
 
-/** Own check-ins only (RLS), verified and pending, newest first. */
+/** Own check-ins only (RLS, which also hides deleted ones), verified and pending, newest first. */
 export async function loadMyCheckins(): Promise<MyCheckin[]> {
   const supabase = getSupabase();
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('checkins')
     .select(
-      'id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough, venue_id, venues(name), indoor, lit, access, season_open_md)',
+      'id, court_id, played_on, checked_in_at, status, hide_from_activity, played_surface, courts(name, surfaces, borough, venue_id, venues(name), indoor, lit, access, season_open_md)',
     )
     .in('status', ['verified', 'pending'])
     .order('checked_in_at', { ascending: false })
@@ -97,7 +108,9 @@ export async function loadMyPoints(): Promise<number> {
 /**
  * Stadium: the player's collection of courts, boroughs, and surfaces, from verified check-ins
  * only. A venue counts once: the Parks courts in July and the bubble over them in January
- * are one place played (docs/specs/courts-catalog.md section 5).
+ * are one place played (docs/specs/courts-catalog.md section 5). Surfaces come from what was
+ * played (checkinSurfaces), so a venue with hard courts and a clay bubble counts clay only
+ * after a clay session.
  */
 export type Stadium = {
   courts: number;
@@ -123,10 +136,11 @@ export function buildStadium(checkins: readonly MyCheckin[]): Stadium {
       surfaces: [],
     };
     f.times++;
-    for (const s of c.surfaces) if (!f.surfaces.includes(s)) f.surfaces.push(s);
+    const played = checkinSurfaces(c);
+    for (const s of played) if (!f.surfaces.includes(s)) f.surfaces.push(s);
     byCourt.set(key, f);
     if (c.borough) boroughs.add(c.borough);
-    for (const s of c.surfaces) {
+    for (const s of played) {
       const fam = surfaceFamily(s);
       if (fam) families.add(fam);
     }

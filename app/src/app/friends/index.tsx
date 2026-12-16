@@ -19,12 +19,19 @@ import {
   unblockUser,
   type Connection,
 } from '@/lib/social/api';
+import { loadRequestContext, requestContextLine, type RequestContext } from '@/lib/social/requests';
 
-/** Follow requests, who you follow, who follows you, and who you blocked. */
+/**
+ * Follow requests, who you follow, who follows you, and who you blocked. Each request says
+ * who is asking in counts only: friends in common, the month they joined, and their check-ins.
+ */
 export default function ConnectionsScreen() {
   const [rows, setRows] = useState<Connection[] | undefined>(undefined);
+  const [context, setContext] = useState<Record<string, RequestContext>>({});
   const reload = useCallback(() => {
     loadConnections().then(setRows, () => setRows([]));
+    // Without it a request shows the name alone.
+    loadRequestContext().then(setContext, () => undefined);
   }, []);
   useFocusEffect(reload);
 
@@ -63,7 +70,7 @@ export default function ConnectionsScreen() {
               <Row
                 key={u}
                 username={u}
-                detail="Opened your invite link"
+                detail={context[u] ? `Opened your invite link · ${requestContextLine(context[u])}` : 'Opened your invite link'}
                 onMore={() => openSafetySheet({ username: u }, reload)}>
                 <TextButton
                   label="Approve and follow back"
@@ -73,7 +80,11 @@ export default function ConnectionsScreen() {
                 <TextButton label="Decline" onPress={() => run(() => respondFollow(u, false))} />
               </Row>
             ) : (
-              <Row key={u} username={u} onMore={() => openSafetySheet({ username: u }, reload)}>
+              <Row
+                key={u}
+                username={u}
+                detail={context[u] ? requestContextLine(context[u]) : undefined}
+                onMore={() => openSafetySheet({ username: u }, reload)}>
                 <TextButton label="Approve" testID={`approve-${u}`} onPress={() => run(() => respondFollow(u, true))} />
                 <TextButton label="Decline" onPress={() => run(() => respondFollow(u, false))} />
               </Row>

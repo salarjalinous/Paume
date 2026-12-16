@@ -190,7 +190,8 @@ describe('/h/[code]', () => {
     await render(<HitScreen />);
     await waitFor(() => expect(screen.getByTestId('hit-in')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('hit-in'));
-    expect(mockPush).toHaveBeenCalledWith('/friends/age');
+    // Age and terms are one screen.
+    expect(mockPush).toHaveBeenCalledWith('/friends/gate');
     expect(mockAnswer).not.toHaveBeenCalled();
   });
 });
@@ -237,7 +238,7 @@ describe('/hit/plan', () => {
     mockParams.value = { courtId: 'sample-mccarren' };
     await render(<PlanScreen />);
     expect(screen.getByTestId('plan-gate')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Read the terms'));
-    expect(mockPush).toHaveBeenCalledWith('/friends/terms');
+    await fireEvent.press(screen.getByText('Continue'));
+    expect(mockPush).toHaveBeenCalledWith('/friends/gate');
   });
 });

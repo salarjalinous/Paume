@@ -1,16 +1,18 @@
 # Social and safety
 
-Status: v1.2, 2026-12-16 (friends on courts and the grouped feed). v1.1 2026-12-16 (invite links added, founder decision 2026-12-16). v1 2026-12-14, ported from Fuit's approved Social v1 and adapted for courts. Owner: security-trust-lead.
+Status: v1.3, 2026-12-16 (one gate for age and terms at the first social action; follow request context; deleted check-ins). v1.2, 2026-12-16 (friends on courts and the grouped feed). v1.1 2026-12-16 (invite links added, founder decision 2026-12-16). v1 2026-12-14, ported from Fuit's approved Social v1 and adapted for courts. Owner: security-trust-lead.
 
 ## Rules
 
 1. Friends only. Follows need approval; a decline is sticky for 30 days; blocks work both ways and end follows.
 2. Friends see a check-in released at New York midnight two days after the day played, and at least 24 hours after, showing court and day only. Never a time, never a coordinate.
 3. Never shown: members clubs and schools (club membership is member data), courts a player muted ("home courts", `activity_court_mutes`; muting any row of a venue mutes the whole venue), hidden check-ins, removed check-ins, suspended or blocked accounts. A player mutes or unmutes a court from the check-ins list (Stadium, "Your courts", See all), with a confirmation; every check-in at a muted court reads "Court muted for friends".
-4. 18+ only: age band is one-way (Declared Age Range on iOS, birth year fallback); terms version `2026-12-14` accepted before any follow.
+4. 18+ only: age band is one-way (Declared Age Range on iOS, birth year fallback); terms version `2026-12-14` accepted before any follow. Both come on one screen (`friends/gate`), opened by the first social action (invite, follow, hit, or an invite or hit link), not when the Friends tab opens. The tab explains Friends and offers Invite and Find before it; nothing social loads until the gate passes. The age band is saved first and the terms only for 18 and over; the server enforces both (`social_eligible`).
 5. Usernames and bios pass a text filter; reserved names cover Paume, tours, federations, and NYC Parks.
 6. Report any user or check-in; moderators get an in-app inbox and an email; suspension removes Social.
-7. Rate limits on find, follow, activity, the feed, court friends, reports, username checks, invite links and invite rotation.
+7. A follow request shows who is asking, in counts only (`follow_requests_context`): friends in common (accepted follows either way), the month they joined, and how many check-ins friends could see by now (verified, not hidden, past the two day delay, so the count never moves while someone plays). Never their courts, boroughs, days or times, and never who the mutual friends are. Blocked requesters are left out.
+8. A check-in its owner deletes leaves every friend view at once (it is no longer `verified`).
+9. Rate limits on find, follow, activity, the feed, court friends, reports, username checks, invite links and invite rotation.
 
 ## Invite links
 
@@ -33,7 +35,7 @@ Every read below goes through `checkin_visible_to_friend`, the same predicate as
 
 ## Functions (all `security definer`, signed-in user only)
 
-`set_age_band`, `accept_terms`, `find_user`, `request_follow`, `respond_follow`, `end_follow`, `block_user`, `unblock_user`, `my_connections` (with `via`), `friends_activity`, `friends_feed`, `court_friends`, `report_content`, `report_user`, `my_invite_code`, `rotate_invite_code`, `invite_preview`, `redeem_invite`; moderators: `is_moderator`, `mod_reports`, `mod_act`. The tables themselves are closed to clients except own-row access to `activity_court_mutes` and own-row read of `friend_invites`.
+`set_age_band`, `accept_terms`, `find_user`, `request_follow`, `respond_follow`, `end_follow`, `block_user`, `unblock_user`, `my_connections` (with `via`), `follow_requests_context`, `friends_activity`, `friends_feed`, `court_friends`, `report_content`, `report_user`, `my_invite_code`, `rotate_invite_code`, `invite_preview`, `redeem_invite`; moderators: `is_moderator`, `mod_reports`, `mod_act`. The tables themselves are closed to clients except own-row access to `activity_court_mutes` and own-row read of `friend_invites`.
 
 ## Before public ratings ship
 

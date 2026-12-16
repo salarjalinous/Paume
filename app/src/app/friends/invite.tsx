@@ -37,11 +37,24 @@ export default function FriendInviteScreen() {
   }, [ready]);
 
   if (gate !== undefined && !ready) {
+    const oneStep = gate === 'needs_age' || gate === 'needs_terms';
     return (
       <Screen underHeader testID="friend-invite-screen">
         <View style={styles.block} testID="friend-invite-gate">
-          <ThemedText type="default">Set up Friends first: a username, your age, and the community terms.</ThemedText>
-          <TextButton label="Open Friends" onPress={() => router.replace('/social')} />
+          <ThemedText type="default">
+            {oneStep
+              ? 'Friends is for people 18 and over who agree to the community terms. One step and your link is ready.'
+              : 'Set up Friends first: a username, your age, and the community terms.'}
+          </ThemedText>
+          {oneStep ? (
+            <TextButton
+              label="Continue"
+              testID="friend-invite-gate-continue"
+              onPress={() => router.replace({ pathname: '/friends/gate', params: { next: 'invite' } } as never)}
+            />
+          ) : (
+            <TextButton label="Open Friends" onPress={() => router.replace('/social')} />
+          )}
         </View>
       </Screen>
     );

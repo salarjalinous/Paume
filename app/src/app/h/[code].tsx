@@ -28,8 +28,9 @@ type State =
 /** Where a player goes before answering, when the 18+ gate or terms are not done yet. */
 const GATE_ROUTES: Partial<Record<SocialGate, string>> = {
   needs_username: '/choose-username',
-  needs_age: '/friends/age',
-  needs_terms: '/friends/terms',
+  // Age and terms are one screen (friends/gate.tsx).
+  needs_age: '/friends/gate',
+  needs_terms: '/friends/gate',
 };
 
 /**

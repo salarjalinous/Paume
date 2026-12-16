@@ -113,6 +113,7 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/index" options={{ title: 'Friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/find" options={{ title: 'Find friends', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="friends/gate" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="friends/age" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="friends/terms" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="friends/invite" options={{ title: 'Invite a friend', headerBackTitle: 'Back' }} />

@@ -1,6 +1,7 @@
 import { SURFACE_LABELS, surfaceFamily, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
 
 import { formatStampDate } from './stamp';
+import { checkinSurfaces } from './surface';
 import type { MyCheckin, Stadium } from './mine';
 
 export const FAMILY_LABELS: Record<SurfaceFamily, string> = {
@@ -28,9 +29,9 @@ export function stadiumLine(s: Stadium): string {
   return `${courts} in ${s.boroughs.length === 1 ? s.boroughs[0] : `${s.boroughs.length} boroughs`}`;
 }
 
-/** Row subtitle in the check-in list: date, surface, and a pending note. */
+/** Row subtitle in the check-in list: date, the surface played when known, and a pending note. */
 export function checkinSubtitle(c: MyCheckin): string {
-  const surface = c.surfaces.find((s) => s !== 'unknown');
+  const surface = checkinSurfaces(c).find((s) => s !== 'unknown');
   return [
     formatStampDate(c.playedOn),
     surface ? SURFACE_LABELS[surface] : null,

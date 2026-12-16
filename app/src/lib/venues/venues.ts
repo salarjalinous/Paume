@@ -194,3 +194,31 @@ export function recordedElsewhereLine(
     ? `Recorded at ${r.court.name}, not ${tapped}.`
     : `Recorded at ${r.court.name}, the court Paume placed you at.`;
 }
+
+/**
+ * Farther than this from every row of the tapped court's venue, the server cannot record the
+ * tapped court: its candidates sit within the geofence (500 m at most) plus up to 100 m of
+ * fix uncertainty (checkin_candidates). Beyond it the screen says so before the tap.
+ */
+export const NOT_HERE_MAX_GEOFENCE_M = 500;
+
+/**
+ * How far the live fix is from the tapped court's place, or null when it could still be
+ * recorded there (within any venue row's reach). Twin rows a few meters apart count as one
+ * place, so standing at the bubble never reads as "not at" the Parks courts beside it.
+ */
+export function distanceFromTapped(
+  fix: { latitude: number; longitude: number; accuracyM: number | null },
+  tapped: Pick<Court, 'id' | 'location'>,
+  venue: Venue | null,
+): number | null {
+  const rows = venue?.rows.length ? [tapped, ...venue.rows] : [tapped];
+  const nearest = Math.min(...rows.map((r) => distanceMeters(fix, r.location)));
+  const reach = NOT_HERE_MAX_GEOFENCE_M + Math.min(2 * Math.max(fix.accuracyM ?? 1000, 1), 100);
+  return nearest > reach ? nearest : null;
+}
+
+/** "You're not at Central Park Tennis Center (3.2 km away). A check-in records the court you are on." */
+export function notHereLine(name: string, distance: string): string {
+  return `You're not at ${name} (${distance} away). A check-in records the court you are on.`;
+}

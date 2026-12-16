@@ -114,7 +114,7 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
 
 export function friendlyError(message: string): string {
   if (/no such user/.test(message)) return 'No one by that username.';
-  if (/too many (find_user|request_follow|friends_activity|friends_feed|court_friends|username_check|invite_link|invite_rotate) attempts/.test(message))
+  if (/too many (find_user|request_follow|friends_activity|friends_feed|court_friends|username_check|invite_link|invite_rotate|follow_requests_context) attempts/.test(message))
     return 'That is a lot for now. Try again later.';
   if (/too many report attempts/.test(message))
     return 'You have sent a lot of reports today. Email hello@playpaume.com if it is urgent.';
