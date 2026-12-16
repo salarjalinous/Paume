@@ -26,8 +26,10 @@ export const Colors = {
     accent: '#A4471F',
     /** Text and icons on an accent fill. */
     onAccent: '#F6F3EC',
-    /** Hairlines between sections. */
+    /** Hairlines between rows. */
     rule: '#DCD5C7',
+    /** Chalk court lines between sections and the frame of a panel (prices, today's conditions). */
+    chalk: '#CBC2AF',
     /** Unfilled steps of a meter, empty busyness ticks. */
     meterEmpty: '#DED7C9',
   },
@@ -41,6 +43,7 @@ export const Colors = {
     accent: '#D9E14B',
     onAccent: '#0F1A15',
     rule: '#24372D',
+    chalk: '#44604F',
     meterEmpty: '#2C4236',
   },
 } as const;

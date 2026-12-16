@@ -4,7 +4,10 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
+import { CHALK_LINE } from '@/components/ui/chalk-line';
+import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/lib/auth/session';
 import {
   BRIEF_REPORT_REASONS,
@@ -28,10 +31,12 @@ type ReportState = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | {
 /**
  * "Word on the court": what public pages and Paume players say about a court, with how many
  * sources, when it was researched, and a link to every source. The summary is written as
- * reports ("Players on Reddit say ..."); nothing here restates it as fact (Rule 2). Anyone
- * signed in can report a brief (Rule 5).
+ * reports ("Players on Reddit say ..."); nothing here restates it as fact (Rule 2). A chalk
+ * line down its left edge sets it apart as quoted word, not Paume's own. Anyone signed in
+ * can report a brief (Rule 5).
  */
 export function CourtBrief({ brief, now }: Props) {
+  const theme = useTheme();
   const session = useSession();
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState<ReportState>({ kind: 'idle' });
@@ -67,19 +72,15 @@ export function CourtBrief({ brief, now }: Props) {
   }
 
   return (
-    <View style={styles.section} testID="court-brief">
-      <ThemedText type="heading" accessibilityRole="header">
-        Word on the court
-      </ThemedText>
-
+    <Section title="Word on the court" gap={Spacing.two} testID="court-brief">
       {thin ? <ThemedText testID="court-brief-thin">{THIN_LINE}</ThemedText> : null}
       {showSummary ? (
-        <>
-          <ThemedText testID="court-brief-summary">{brief.summary}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary" testID="court-brief-credit">
-            {briefCredit(brief, now)}
+        <View style={styles.quote}>
+          <View style={[styles.bar, { backgroundColor: theme.chalk }]} />
+          <ThemedText testID="court-brief-summary" style={styles.quoted}>
+            {brief.summary}
           </ThemedText>
-        </>
+        </View>
       ) : null}
       {thin && brief.paumeRatings === 0 ? (
         <ThemedText type="small" themeColor="textSecondary" testID="court-brief-first-rating">
@@ -87,25 +88,30 @@ export function CourtBrief({ brief, now }: Props) {
         </ThemedText>
       ) : null}
 
-      {showSummary && brief.sources.length ? (
-        <View>
-          <TextButton
-            label={open ? 'Hide sources' : 'Sources'}
-            onPress={() => setOpen((o) => !o)}
-            testID="court-brief-sources-toggle"
-          />
-          {open ? (
-            <View testID="court-brief-sources">
-              {brief.sources.map((s, i) => (
-                <TextButton
-                  key={`${s.url}-${i}`}
-                  label={sourceLabel(s, now)}
-                  onPress={() => Linking.openURL(s.url).catch(() => {})}
-                  testID={`court-brief-source-${i}`}
-                />
-              ))}
-            </View>
+      {showSummary ? (
+        <View style={styles.foot}>
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.credit} testID="court-brief-credit">
+            {briefCredit(brief, now)}
+          </ThemedText>
+          {brief.sources.length ? (
+            <TextButton
+              label={open ? 'Hide sources' : 'Sources'}
+              onPress={() => setOpen((o) => !o)}
+              testID="court-brief-sources-toggle"
+            />
           ) : null}
+        </View>
+      ) : null}
+      {showSummary && open && brief.sources.length ? (
+        <View testID="court-brief-sources">
+          {brief.sources.map((s, i) => (
+            <TextButton
+              key={`${s.url}-${i}`}
+              label={sourceLabel(s, now)}
+              onPress={() => Linking.openURL(s.url).catch(() => {})}
+              testID={`court-brief-source-${i}`}
+            />
+          ))}
         </View>
       ) : null}
 
@@ -139,11 +145,15 @@ export function CourtBrief({ brief, now }: Props) {
           ) : null}
         </>
       )}
-    </View>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: Spacing.five, gap: Spacing.two },
+  quote: { flexDirection: 'row', gap: Spacing.three - 2 },
+  bar: { width: CHALK_LINE, borderRadius: CHALK_LINE / 2 },
+  quoted: { flex: 1, minWidth: 0 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  credit: { flex: 1, minWidth: 0 },
   report: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });

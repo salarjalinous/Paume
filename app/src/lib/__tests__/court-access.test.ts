@@ -4,6 +4,7 @@ import {
   formatCheckedOn,
   formatDollars,
   formatPrice,
+  priceParts,
   pricesSourceLine,
   toCourtAccess,
   type CourtAccessRow,
@@ -49,6 +50,11 @@ describe('court access', () => {
     expect(formatPrice({ amountCents: 10000, maxCents: null, unit: 'season' })).toBe('$100 a season');
     expect(formatPrice({ amountCents: 7900, maxCents: 26300, unit: 'hour' })).toBe('$79 to $263 an hour');
     expect(formatPrice({ amountCents: 75000, maxCents: null, unit: 'one_time' })).toBe('$750 one time');
+  });
+
+  it('splits a price into the figure and its unit for the price panel', () => {
+    expect(priceParts({ amountCents: 7900, maxCents: 26300, unit: 'hour' })).toEqual({ amount: '$79 to $263', unit: 'an hour' });
+    expect(priceParts({ amountCents: 4410, maxCents: null, unit: 'visit' })).toEqual({ amount: '$44.10', unit: 'a visit' });
   });
 
   it('leads with the rule for each kind of court', () => {

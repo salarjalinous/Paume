@@ -53,7 +53,7 @@ export default function ConnectionsScreen() {
 
   return (
     <Screen underHeader testID="connections-screen">
-      <Section title="Requests" testID="connections-requests">
+      <Section rule={false} title="Requests" testID="connections-requests">
         {g.requests.length ? (
           g.requests.map((u) => (
             <Row key={u} username={u} onMore={() => openSafetySheet({ username: u }, reload)}>

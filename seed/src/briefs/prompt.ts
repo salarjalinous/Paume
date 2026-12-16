@@ -21,6 +21,7 @@ How to write the summary (aim for about 350 characters, never more than ${MAX_SU
 - Never describe ways to play when courts are closed or locked, or without the required permit or booking.
 - Start with the most useful finding. Only if you found nothing specific about this court, say so plainly in one sentence, for example "Not much chatter yet; NYC Parks lists 6 hard courts here."
 - Never write in the first person (no "I found" or "we"), and do not describe your search.
+- Plain text only: no citation tags (such as <cite>), HTML, Markdown or links in the summary.
 - No em dashes.
 
 Then call submit_brief exactly once with the summary, the sources you actually used (each URL exactly as a search or fetch returned it), and any NYC tennis courts open to the public that you came across which are not this court (catalog_leads, at most 5). Do not answer in plain text.`;

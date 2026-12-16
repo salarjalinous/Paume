@@ -206,6 +206,21 @@ begin
   end;
 end $$;
 
+-- Summaries are plain text: a citation tag is refused, a lone "<" in prose is fine.
+reset role;
+do $$
+begin
+  begin
+    update public.court_briefs
+      set summary = 'Associates can <cite index="20-10">rent court time</cite>.'
+      where id = 'cbb00000-0000-0000-0000-000000000001';
+    raise exception 'a summary with a citation tag was stored';
+  exception when check_violation then null;
+  end;
+  update public.court_briefs set summary = 'Waits run < 1 hour on weekdays.'
+    where id = 'cbb00000-0000-0000-0000-000000000001';
+end $$;
+
 -- Deleting a court takes its briefs with it; deleting a run keeps its briefs.
 reset role;
 do $$

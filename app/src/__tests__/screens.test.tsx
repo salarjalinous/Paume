@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { renderRouter } from 'expo-router/testing-library';
 
@@ -299,6 +299,9 @@ it('Ranked explains itself when empty', async () => {
   await open('/ranked');
   expect(await screen.findByTestId('ranked-mine-empty')).toBeTruthy();
   expect(await screen.findByTestId('ranked-top-empty')).toHaveTextContent(/10 players/);
+  // The page title opens Ranked, so its first section has no chalk line; the next one does.
+  expect(screen.queryByTestId('ranked-mine-chalk', { includeHiddenElements: true })).toBeNull();
+  expect(screen.getByTestId('ranked-top-chalk', { includeHiddenElements: true })).toBeTruthy();
 });
 
 it('the map lists courts with the data credit', async () => {
@@ -369,7 +372,7 @@ it('a court page says who can play, who runs it, what it costs and where the pri
     }),
   );
   await open('/court/sample-mccarren');
-  expect(await screen.findByTestId('court-prices')).toHaveTextContent(/Season permit, adults 18 to 61\s*\$100 a season/);
+  expect(await screen.findByTestId('court-prices')).toHaveTextContent(/Season permit, adults 18 to 61\s*\$100\s*a season/);
   expect(screen.getByTestId('court-access-headline')).toHaveTextContent('NYC Parks permit needed in season');
   expect(screen.getByTestId('court-operator')).toHaveTextContent('Run by NYC Parks');
   expect(screen.getByTestId('court-access-note')).toHaveTextContent(/Each player needs a Parks permit/);
@@ -377,6 +380,12 @@ it('a court page says who can play, who runs it, what it costs and where the pri
   expect(screen.getByTestId('court-prices-source')).toHaveTextContent(
     'Prices from nycgovparks.org, checked December 15, 2026. Confirm with the venue before you go.',
   );
+  // The prices sit in one framed panel with their source at its foot, and each section opens with a chalk line.
+  expect(within(screen.getByTestId('court-prices')).getByTestId('court-prices-source')).toBeTruthy();
+  expect(screen.getByLabelText('Season permit, adults 18 to 61: $100 a season. $90 with IDNYC')).toBeTruthy();
+  for (const id of ['court-access', 'court-ratings']) {
+    expect(screen.getByTestId(`${id}-chalk`, { includeHiddenElements: true })).toBeTruthy();
+  }
   expect(mockAccess).toHaveBeenCalledWith('sample-mccarren');
 });
 

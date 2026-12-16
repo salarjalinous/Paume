@@ -50,6 +50,7 @@ it('a published brief shows the summary as reports, its credit, and sources on r
   expect(screen.getByTestId('court-brief-summary')).toHaveTextContent(/^Players on Reddit say/);
   expect(screen.getByTestId('court-brief-credit')).toHaveTextContent('From 2 sources, researched Dec 15');
   expect(screen.queryByTestId('court-brief-thin')).toBeNull();
+  expect(screen.getByTestId('court-brief-chalk', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByTestId('court-brief-sources')).toBeNull();
 
   await fireEvent.press(screen.getByText('Sources'));

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { HomeActivity } from '@/components/home/home-activity';
@@ -6,6 +6,7 @@ import { HomeCourtRow } from '@/components/home/home-court-row';
 import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { Panel, PanelRow } from '@/components/ui/panel';
 import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 import { useAreaWeather, useCourtExtras, useHomeCourts } from '@/hooks/use-home';
@@ -55,7 +56,61 @@ export default function HomeScreen() {
           now,
         )
       : null;
-  const briefs = weather || sunset || season || streak;
+  const briefRows: { label: string; testID?: string; body: ReactNode }[] = [];
+  if (weather) {
+    briefRows.push({
+      label: 'Weather',
+      testID: 'home-weather',
+      body: (
+        <>
+          <ThemedText type="smallBold" style={styles.lead}>
+            {weather.headline}
+          </ThemedText>
+          {weather.wind ? (
+            <ThemedText type="small" testID="home-wind">
+              {weather.wind}
+            </ThemedText>
+          ) : null}
+          {weather.rain ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {weather.rain}
+            </ThemedText>
+          ) : null}
+        </>
+      ),
+    });
+  }
+  if (sunset) {
+    briefRows.push({
+      label: 'Light',
+      body: (
+        <ThemedText type="small" testID="home-sunset">
+          {sunset}
+        </ThemedText>
+      ),
+    });
+  }
+  if (season) {
+    briefRows.push({
+      label: 'Season',
+      body: (
+        <ThemedText type="small" testID="home-season">
+          {season}
+        </ThemedText>
+      ),
+    });
+  }
+  if (streak) {
+    briefRows.push({
+      label: 'Streak',
+      body: (
+        <ThemedText type="small" testID="home-streak">
+          {streak}
+        </ThemedText>
+      ),
+    });
+  }
+  const briefs = briefRows.length > 0;
   const closer = closerCourtsLine(list.closer);
   const credits = [...new Set(list.courts.filter((c) => c.sourceLicense === 'ODbL-1.0').map(sourceCredit))];
 
@@ -131,40 +186,21 @@ export default function HomeScreen() {
 
       {briefs ? (
         <Section title="Before you play" testID="home-briefs">
-          <View style={styles.briefs}>
-            {weather ? (
-              <View testID="home-weather">
-                <ThemedText type="smallBold" style={styles.lead}>
-                  {weather.headline}
+          {/* Today's conditions as rows: what each line is about on the left, the line itself on the right. */}
+          <Panel>
+            {briefRows.map((row, i) => (
+              <PanelRow
+                key={row.label}
+                first={i === 0}
+                style={[styles.briefRow, i === 0 && styles.briefFirst]}
+                testID={row.testID}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.briefLabel}>
+                  {row.label}
                 </ThemedText>
-                {weather.wind ? (
-                  <ThemedText type="small" testID="home-wind">
-                    {weather.wind}
-                  </ThemedText>
-                ) : null}
-                {weather.rain ? (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {weather.rain}
-                  </ThemedText>
-                ) : null}
-              </View>
-            ) : null}
-            {sunset ? (
-              <ThemedText type="small" testID="home-sunset">
-                {sunset}
-              </ThemedText>
-            ) : null}
-            {season ? (
-              <ThemedText type="small" testID="home-season">
-                {season}
-              </ThemedText>
-            ) : null}
-            {streak ? (
-              <ThemedText type="small" testID="home-streak">
-                {streak}
-              </ThemedText>
-            ) : null}
-          </View>
+                <View style={styles.briefBody}>{row.body}</View>
+              </PanelRow>
+            ))}
+          </Panel>
         </Section>
       ) : null}
 
@@ -179,6 +215,9 @@ const styles = StyleSheet.create({
   note: { marginBottom: Spacing.three },
   rows: { gap: Spacing.four },
   after: { marginTop: Spacing.three },
-  briefs: { gap: Spacing.three },
+  briefRow: { flexDirection: 'row', gap: Spacing.three },
+  briefFirst: { paddingTop: 0 },
+  briefLabel: { width: 64, paddingTop: 1 },
+  briefBody: { flex: 1, minWidth: 0, gap: Spacing.half },
   lead: { fontSize: 15 },
 });

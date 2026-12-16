@@ -172,10 +172,16 @@ export function formatDollars(cents: number): string {
   })}`;
 }
 
+/** The figure and its unit apart, for the price panel: { amount: "$79 to $263", unit: "an hour" }. */
+export function priceParts(p: Pick<CourtPrice, 'amountCents' | 'maxCents' | 'unit'>): { amount: string; unit: string } {
+  const amount = p.maxCents ? `${formatDollars(p.amountCents)} to ${formatDollars(p.maxCents)}` : formatDollars(p.amountCents);
+  return { amount, unit: UNIT_WORDS[p.unit] };
+}
+
 /** "$100 a season", "$79 to $263 an hour", "$750 one time". */
 export function formatPrice(p: Pick<CourtPrice, 'amountCents' | 'maxCents' | 'unit'>): string {
-  const amount = p.maxCents ? `${formatDollars(p.amountCents)} to ${formatDollars(p.maxCents)}` : formatDollars(p.amountCents);
-  return `${amount} ${UNIT_WORDS[p.unit]}`;
+  const { amount, unit } = priceParts(p);
+  return `${amount} ${unit}`;
 }
 
 const LINK_LABELS: Record<PriceKind, string> = {

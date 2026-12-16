@@ -39,7 +39,7 @@ export default function RankedScreen() {
 
   return (
     <Screen title="Ranked" testID="ranked-screen">
-      <Section title="Your list" testID="ranked-mine">
+      <Section rule={false} title="Your list" testID="ranked-mine">
         {mine && mine.length ? (
           <View style={styles.rows}>
             {mine.map((id, i) => {
