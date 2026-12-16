@@ -19,7 +19,7 @@ function deps(queue: AlertReport[], failSend = false, signedIn = true) {
     log,
     d: {
       isSignedIn: () => Promise.resolve(signedIn),
-      cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret'),
+      cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret-0123456789abcdefghijklmnop'),
       claim: () => Promise.resolve(queue.splice(0)),
       release: (ids: string[]) => {
         log.push(`release ${ids.join(',')}`);
@@ -70,9 +70,10 @@ const cron = (secret: string) => new Request('http://x', { method: 'POST', heade
 
 Deno.test('pg_cron flushes the queue with the secret, never without it', async () => {
   const t = deps([report('1')], false, false);
-  assertEquals((await handleAlert(cron('wrong'), t.d)).status, 401);
+  assertEquals((await handleAlert(cron('wrong-secret-0123456789abcdefghijklmnop'), t.d)).status, 401);
+  assertEquals((await handleAlert(cron('short'), t.d)).status, 401);
   assertEquals(t.log, []);
-  assertEquals(await (await handleAlert(cron('right-secret'), t.d)).json(), { sent: 1 });
+  assertEquals(await (await handleAlert(cron('right-secret-0123456789abcdefghijklmnop'), t.d)).json(), { sent: 1 });
 });
 
 Deno.test('names the word filter and a deleted reporter apart', () => {

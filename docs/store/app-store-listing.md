@@ -1,6 +1,6 @@
 # App Store listing (draft)
 
-Status: draft 2026-12-14. Owner: launch-marketer, reviewed by platform-policy-reviewer and general-counsel. Every claim must be true of the submitted build.
+Status: draft 2026-12-14, legal copy updated 2026-12-16 from counsel's review. Owner: launch-marketer, reviewed by platform-policy-reviewer and general-counsel. Every claim must be true of the submitted build.
 
 ## 1. Listing text
 
@@ -14,7 +14,7 @@ Status: draft 2026-12-14. Owner: launch-marketer, reviewed by platform-policy-re
 
 Paume is a record of every tennis court you play.
 
-Check in when you are on court. No photo, one tap. Each check-in is stamped with your name, the date, and the court, after the 1789 Tennis Court Oath, signed on a real tennis court.
+Check in when you are on court. No photo, one tap. Each check-in is stamped with your username, the date, and the court, after the 1789 Tennis Court Oath, signed on a real tennis court.
 
 Find courts on a map of New York, colored by surface, with access, lights, and season.
 
@@ -22,7 +22,7 @@ Build your Stadium: the courts, boroughs, and surfaces you have played, and the 
 
 Keep a weekly streak and earn points for playing and for new courts.
 
-Follow friends if you want. They see the court and the day, two days later. Never the time, never club or school courts, never courts you mute.
+Follow friends if you want (18 and over). They see the court and the day, two days later. Never the time, never club or school courts, never courts you mute.
 
 Private by design: location is used only while the app is open, precise location only to confirm a check-in and deleted after 30 days.
 
@@ -47,12 +47,12 @@ Updated 2026-12-16 from the data map, for saved courts, friend invites, hits and
 | Data type | Collected | Linked to user | Purpose | Notes |
 | --- | --- | --- | --- | --- |
 | Precise location | Yes | Yes | App functionality (check-in verification, fraud prevention) | Check-in only, deleted after 30 days |
-| Coarse location | Yes | No | App functionality (nearby courts) | Rounded to about 110 m, not stored. Declared conservatively |
+| Coarse location | Yes | No | App functionality (nearby courts) | Rounded to about 110 m, not stored. Mapbox map tile requests and Google photo loads on court pages also reach those companies with the device's IP address, which can show a rough area. Declared conservatively |
 | Email address | Yes | Yes | App functionality (account) | Google sign-in only; Apple sign-in requests no email |
 | Name | Yes | Yes | App functionality (account) | Google sign-in stores it in Supabase Auth; never shown or used |
 | User ID | Yes | Yes | App functionality | Account id and username. The username is shown to anyone who opens the player's invite link or a hit link they host |
-| Device ID | Yes | Yes | App functionality (fraud prevention, notifications) | App Attest key id; Expo push token when notifications are allowed (declared conservatively; confirm) |
-| Other user content | Yes | Yes | App functionality | Ratings, rankings, check-ins, follows, blocks, mutes, reports; saved courts and their private notes; hits (court, time, length, spots, level, note) and answers to them; the friend invite code; notification settings and queued notifications; tips (public with username and month), nets, clay and price reports; the permit wallet (a season permit expiry date only); private hit logs (partners, singles or doubles, score, notes) |
+| Device ID | Yes | Yes | App functionality (fraud prevention, notifications); Analytics | App Attest key id and Expo push token (when notifications are allowed): App functionality. PostHog anonymous install id and the Expo update id sent when the app checks for an update: Analytics (counsel, 2026-12-16). Declared conservatively |
+| Other user content | Yes | Yes | App functionality | Ratings, rankings, check-ins, follows, blocks, mutes, reports; saved courts and their private notes; hits (court, time, length, spots, level, note) and answers to them; the friend invite code; notification settings and queued notifications; tips (public with username and month), nets, clay and price reports; the permit wallet (a season permit expiry date only); private hit logs (partners, singles or doubles, score, notes, first names typed for other people); courts added without checking in (court, month, private note) |
 | Product interaction | Yes, unless opted out | Yes (conservative) | Analytics (PostHog, no location) | Screen paths no longer carry ids and no account id goes to PostHog (anonymous install id only), so this may be answered Not linked once privacy-counsel confirms. Events carry no court, hit or invite code, borough or words typed |
 | Other data types | Yes | Yes | App functionality | Age band for the 18+ Friends gate (never a birth date) |
 | Diagnostics (crash, performance) | No | | | No crash or performance SDK in the app |
@@ -69,16 +69,57 @@ No tracking. No data sold. Privacy policy URL: https://playpaume.com/privacy. Su
 
 ## 4. Age rating
 
-Social and hits are 18+ inside the app (`require_social` for following, creating and joining hits); user-generated content with moderation. User text: hit notes (140 characters, word filter, seen only by the host and players who are in), saved-court notes (private to the player), usernames and bios (word filter). Report and block from a hit link reach the host and, for the host and players in, every other player; reports from a hit carry its note to moderators. Expected rating 12+ or higher depending on the UGC questions; confirm with platform-policy-reviewer.
+Apple replaced the 4+, 9+, 12+ and 17+ tiers in 2025. The current tiers are 4+, 9+, 13+, 16+ and 18+, and the questionnaire now asks about in-app controls, capabilities (user-generated content, messaging and chat) and age assurance ([Apple Developer news](https://developer.apple.com/news/?id=ks775ehf), [App Store Connect Help: age ratings](https://developer.apple.com/help/app-store-connect/reference/age-ratings), checked 2026-12-16). "12+" no longer exists.
 
-## 5. App Review notes
+Target rating: 13+. Questionnaire answers counsel gave on 2026-12-16 for 13+:
 
-- Demo account with Social enabled and sample check-ins.
-- How to test a check-in outside NYC: the demo account is in `TRUSTED_TESTER_IDS`, and any court within 100 m works; or follow the attached screen recording.
-- Location is used only while the app is open, to show nearby courts and confirm a check-in.
-- Account deletion: Profile > settings > Delete account. It also deletes saved courts, the invite code, hits the player hosts and their answers to others' hits, push tokens and notification settings (`supabase/tests/account_deletion_test.sql`).
-- Notifications are asked for only after planning or joining a hit or sharing an invite, never at launch, after an in-app primer; every kind can be switched off in Settings, Notifications.
-- Hit and invite links (playpaume.com/h/ and /u/) open in the app; to test, plan a hit from any public court page and open the shared link on a second device or account.
+| Question | Answer | Why |
+| --- | --- | --- |
+| User-generated content | Yes | Tips, usernames, bios, hit notes |
+| Messaging and chat | Yes | Hit notes and friend requests reach other people (declared conservatively) |
+| Social features | Yes | Friends, invite links, hits |
+| Shared location | Yes | Friends see the court and day of a check-in, two days later; hit links name a court and time |
+| Age assurance | Yes | Declared Age Range on iOS 26 or later, birth year elsewhere; Friends, hits and tips need 18 and over (`require_social`) |
+| Advertising | No | No ads, no ad SDK |
+| Gambling (simulated or real) | None | |
+
+Safeguards behind the answers: a word filter on usernames, bios, tips and hit notes; report and block on people, tips, check-ins and hits; a moderator queue with email alerts. Saved-court notes and hit logs are private to the player.
+
+Pending founder decision: whether to make the whole app 18+ (an age check at sign-up). If the founder chooses it, change the target rating to 18+ and re-answer the questionnaire. Until then every answer and every page says 13+ app, 18+ for Friends, hits and tips.
+
+## 5. App Review notes (draft)
+
+Paste into App Store Connect, Review Notes, once the bracketed items are decided. The demo account and the review check-in path are pending founder decisions; do not submit with brackets left in.
+
+> Thank you for reviewing Paume, a check-in and rating app for tennis courts in New York.
+>
+> Demo account: [pending founder decision: demo account details, with Friends turned on and sample check-ins].
+>
+> Checking in: a check-in confirms the player is within about 100 meters of a court, so it works only on court in New York. [Pending founder decision: how App Review can check in, for example a screen recording or a review check-in path.]
+>
+> Without an account: the map, court pages, ratings, guides and hit links can all be browsed without signing in. Signing in (Sign in with Apple or Google) is needed only to check in, rate, save courts or use Friends.
+>
+> Location: asked for only while the app is in use, after an in-app explanation, never in the background. Browsing the map sends a point rounded to 3 decimals (about 110 m), which is not stored. A check-in sends the precise location once to confirm the player is at the court; that location is deleted after 30 days, and the check-in keeps the court, date and time. If location is denied, browsing still works.
+>
+> User content: tips, usernames, bios and hit notes pass a word filter, and a match holds the content for a moderator. People, tips and hits can be reported and blocked from the menu beside them (on a hit screen, the host or a player). New reports are emailed to moderators, and we aim to review reports within 24 hours, with safety, stalking and anyone under 18 first. The community guidelines are at https://playpaume.com/guidelines.
+>
+> Age: the app is for 13 and over. Friends, planning or joining a hit and leaving tips need 18 and over, confirmed through Declared Age Range on iOS 26 or later and a birth year elsewhere.
+>
+> Delete account: Stadium, then the settings button, then Delete account. Deletion is immediate.
+>
+> Notifications: asked for only after planning or joining a hit or sending a friend invite, never at launch, after an in-app explanation. Every kind can be turned off in Settings, Notifications. Planning reminders never arrive between 9 PM and 8 AM New York time.
+>
+> Links: playpaume.com/h/ (hit), /u/ (friend invite) and /c/ (court) links open in the app through universal links.
+>
+> Google content: some court pages show Google Maps ratings and photos, credited to Google where they appear. They are fetched live and not stored; only Google place IDs are kept.
+>
+> AI content: "Word on the court" on a court page is an automated summary of public pages, labelled as such, with its sources linked.
+>
+> Photos: court photo upload is built but switched off in this version. It will be turned on only in a version submitted for review, with the privacy policy updated first.
+>
+> Contact: hello@playpaume.com
+
+Keep "Beli" out of the name, subtitle, description, promotional text and keywords (trademark).
 
 ## Open questions for Salar
 

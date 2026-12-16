@@ -1,14 +1,13 @@
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { GoogleMapsLogo } from '@/components/google/google-maps-logo';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { GooglePlace } from '@/lib/google/places';
 
-/** Google's attribution font. Registered in the root layout. */
-export const GOOGLE_ATTRIBUTION_FONT = 'Roboto_400Regular';
+export { GOOGLE_ATTRIBUTION_FONT } from '@/components/google/google-maps-logo';
 const PHOTO_H = 160;
 
 type Props = {
@@ -21,13 +20,13 @@ type Props = {
 /**
  * Google Maps content on a court page, under what Paume players say and set apart on its
  * own background (docs/specs/google-places.md). Shown live, never stored. Follows
- * Google's attribution rules: "Google Maps" in Roboto at the top of the block, each
- * photo's author credited with a link, and a way to open the place on Google Maps.
+ * Google's attribution rules: the Google Maps logo (or its text fallback) at the top of the
+ * block, every author of every photo credited with a link to their profile, and a way to
+ * open the place on Google Maps.
  * Never placed on the Mapbox map.
  */
 export function GooglePlaceSection({ place, loading, searchUrl }: Props) {
   const theme = useTheme();
-  const scheme = useColorScheme();
   const open = (url: string | null) => url && Linking.openURL(url);
 
   if (loading) {
@@ -48,13 +47,7 @@ export function GooglePlaceSection({ place, loading, searchUrl }: Props) {
 
   return (
     <View style={[styles.block, { backgroundColor: theme.backgroundElement }]} testID="google-place">
-      <Text
-        accessibilityLabel="Google Maps"
-        style={[styles.attribution, { color: scheme === 'dark' ? '#FFFFFF' : '#5E5E5E' }]}
-        numberOfLines={1}
-        testID="google-attribution">
-        Google Maps
-      </Text>
+      <GoogleMapsLogo />
       {place.rating !== null ? (
         <ThemedText type="small" testID="google-rating">
           {place.rating.toFixed(1)} out of 5 from {place.ratingCount.toLocaleString('en-US')}{' '}
@@ -65,22 +58,32 @@ export function GooglePlaceSection({ place, loading, searchUrl }: Props) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
           {place.photos.map((p, i) => {
             const w = p.width && p.height ? Math.round((PHOTO_H * p.width) / p.height) : PHOTO_H * 1.5;
-            const author = p.authors[0];
+            const names = p.authors.map((a) => a.name).join(', ');
             return (
               <View key={p.uri} style={{ width: Math.min(Math.max(w, 120), 280) }} testID={`google-photo-${i}`}>
                 <Pressable
                   onPress={() => open(p.mapsUri ?? place.mapsUri)}
                   accessibilityRole="imagebutton"
-                  accessibilityLabel={author ? `Photo by ${author.name}, open on Google Maps` : 'Open on Google Maps'}>
+                  accessibilityLabel={names ? `Photo by ${names}, open on Google Maps` : 'Open on Google Maps'}>
                   <Image source={{ uri: p.uri }} style={[styles.photo, { backgroundColor: theme.backgroundSelected }]} />
                 </Pressable>
-                {author ? (
-                  <Pressable onPress={() => open(author.uri)} disabled={!author.uri} hitSlop={6}>
-                    <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-                      {author.name}
-                    </ThemedText>
-                  </Pressable>
-                ) : null}
+                {/* Every author, each linked to their profile (Google: always credit the author). */}
+                <View style={styles.authors} testID={`google-photo-${i}-authors`}>
+                  {p.authors.map((a, j) => (
+                    <Pressable
+                      key={`${a.name}-${j}`}
+                      onPress={() => open(a.uri)}
+                      disabled={!a.uri}
+                      hitSlop={6}
+                      accessibilityRole={a.uri ? 'link' : 'text'}
+                      accessibilityLabel={a.uri ? `${a.name}, open profile` : a.name}
+                      testID={`google-photo-${i}-author-${j}`}>
+                      <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+                        {j < p.authors.length - 1 ? `${a.name},` : a.name}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
             );
           })}
@@ -96,7 +99,7 @@ export function GooglePlaceSection({ place, loading, searchUrl }: Props) {
 const styles = StyleSheet.create({
   loading: { minHeight: 44, justifyContent: 'center', alignItems: 'flex-start' },
   block: { borderRadius: Radius.control, padding: Spacing.three, gap: Spacing.two },
-  attribution: { fontFamily: GOOGLE_ATTRIBUTION_FONT, fontSize: 14, lineHeight: 18 },
   photos: { gap: Spacing.two },
   photo: { height: PHOTO_H, width: '100%', borderRadius: Radius.control - 4 },
+  authors: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.one },
 });

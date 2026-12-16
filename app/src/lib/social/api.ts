@@ -7,6 +7,7 @@ import type { CourtSurface } from '@/lib/courts/types';
 import { reportHit } from '@/lib/hits/api';
 import type { ActivityItem } from '@/lib/social/activity';
 import { getSupabase } from '@/lib/supabase';
+import { REPORT_PROMISE } from '@/lib/social/rules';
 
 /**
  * Social v1 client (spec section 7). Every call goes through a database function
@@ -294,7 +295,7 @@ export function openSafetySheet(
             else await reportUser(target.username, reason, target.details);
             Alert.alert(
               'Report sent',
-              'Thank you. A moderator reviews every report within a day. You can also block this account.',
+              `Thank you. ${REPORT_PROMISE} You can also block this account.`,
             );
           } catch (e) {
             Alert.alert('Report not sent', e instanceof Error ? e.message : undefined);

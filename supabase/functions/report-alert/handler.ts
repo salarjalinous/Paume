@@ -53,6 +53,8 @@ export function alertEmail(reports: AlertReport[]): { subject: string; text: str
 export async function handleAlert(req: Request, deps: AlertDeps): Promise<Response> {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
   const secret = req.headers.get('x-cron-secret');
+  // The Vault secret is 32+ characters; a shorter one is refused before any database call.
+  if (secret && secret.length < 32) return Response.json({ error: 'unauthorized' }, { status: 401 });
   const allowed = secret ? await deps.cronSecretOk(secret) : await deps.isSignedIn(req);
   if (!allowed) return Response.json({ error: 'unauthorized' }, { status: 401 });
   const reports = await deps.claim();

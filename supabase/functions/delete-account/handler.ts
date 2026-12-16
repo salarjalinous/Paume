@@ -21,6 +21,9 @@
 // whose owner said they are under 13. Deployed with --no-verify-jwt: this handler checks the
 // caller itself, a signed-in account (its own deletion only) or the cron secret.
 
+/** The Vault secret is 32+ characters; anything shorter is refused before a database call. */
+const MIN_SECRET_LENGTH = 32;
+
 export interface DeleteDeps {
   userFromRequest(req: Request): Promise<{ id: string } | null>;
   /** Records the request; 'held' while a legal hold runs (account_deletion_begin). */
@@ -51,6 +54,8 @@ export async function handleDelete(req: Request, deps: DeleteDeps): Promise<Resp
 
   const secret = req.headers.get('x-cron-secret');
   if (secret) {
+    // Too short to be the Vault secret (32+ characters): refuse before any database call.
+    if (secret.length < MIN_SECRET_LENGTH) return Response.json({ error: 'unauthorized' }, { status: 401 });
     if (!(await deps.cronSecretOk(secret))) return Response.json({ error: 'unauthorized' }, { status: 401 });
     let deleted = 0;
     let failed = 0;

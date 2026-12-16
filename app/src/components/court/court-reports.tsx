@@ -26,6 +26,7 @@ import {
   type NetsValue,
 } from '@/lib/courts/reports';
 import { blockUser, sheet } from '@/lib/social/api';
+import { REPORT_THANKS } from '@/lib/social/rules';
 
 type Props = {
   reports: Reports | null;
@@ -118,7 +119,7 @@ export function CourtReports({ reports, onChanged, now }: Props) {
       sheet('Why are you reporting this tip?', TIP_REPORT_REASONS.map((r) => r.label), undefined, (i) =>
         void run(async () => {
           await reportTip(tip.id, TIP_REPORT_REASONS[i].value);
-          return 'Thanks for the report. A moderator reviews every report within a day.';
+          return REPORT_THANKS;
         }),
       );
     if (!tip.username) {

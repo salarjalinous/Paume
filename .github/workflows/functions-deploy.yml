@@ -5,9 +5,11 @@ name: Deploy Edge Functions
 # supabase.com/dashboard/account/tokens) and SUPABASE_PROJECT_REF. Function
 # secrets (APPLE_TEAM_ID, TRUSTED_TESTER_IDS, RESEND_API_KEY, MODERATION_EMAILS,
 # ALERT_FROM, GOOGLE_PLACES_API_KEY) are set once in the
-# Supabase dashboard. area-weather and push-send are deployed without JWT verification: only
-# pg_cron calls them, with the x-cron-secret header (docs/setup.md, "Playing weather", and
-# docs/specs/notifications.md). push-send reads the optional EXPO_ACCESS_TOKEN secret.
+# Supabase dashboard. area-weather, push-send, delete-account and report-alert are deployed
+# without JWT verification: pg_cron calls them with the x-cron-secret header (docs/setup.md,
+# "Playing weather", and docs/specs/notifications.md), and each handler checks its caller itself
+# (delete-account and report-alert also take a signed-in user's JWT, checked with auth.getUser).
+# push-send reads the optional EXPO_ACCESS_TOKEN secret.
 on:
   workflow_dispatch:
 

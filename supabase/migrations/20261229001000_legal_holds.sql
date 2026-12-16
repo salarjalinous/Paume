@@ -116,7 +116,9 @@ begin
     return 'gone';
   end if;
   delete from public.legal_holds where user_id = p_user_id and keep_until <= now();
-  insert into public.account_deletions (user_id, reason) values (p_user_id, 'user')
+  -- Claimed from the start (last_attempt_at), so the cron queue does not delete the same account
+  -- while this request is still running.
+  insert into public.account_deletions (user_id, reason, last_attempt_at, attempts) values (p_user_id, 'user', now(), 1)
     on conflict (user_id) do update set last_attempt_at = now(), attempts = public.account_deletions.attempts + 1;
   return case when public.user_on_hold(p_user_id) then 'held' else 'ok' end;
 end;

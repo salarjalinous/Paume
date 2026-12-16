@@ -64,12 +64,18 @@ language sql stable security definer set search_path = '' as $$
     select regexp_replace(t, '[^a-z0-9]+', ' ', 'g') as spaced, regexp_replace(t, '[^a-z0-9]+', '', 'g') as joined
     from v
   )
-  select p_text is null or not exists (
-    select 1 from public.blocked_terms b cross join n
-    where n.spaced ~ ('(^| )' || b.term || '( |$)')
-       or n.joined = replace(b.term, ' ', '')
-       or (b.match = 'part' and n.spaced ~ b.term)
-  )
+  -- Text over 1000 characters is refused unread: every filtered field is far shorter, and a bio
+  -- reaches this trigger before its length check, so a huge value would cost seconds of matching.
+  select case
+    when p_text is null then true
+    when char_length(p_text) > 1000 then false
+    else not exists (
+      select 1 from public.blocked_terms b cross join n
+      where n.spaced ~ ('(^| )' || b.term || '( |$)')
+         or n.joined = replace(b.term, ' ', '')
+         or (b.match = 'part' and n.spaced ~ b.term)
+    )
+  end
 $$;
 revoke all on function public.text_is_allowed(text) from public, anon, authenticated;
 

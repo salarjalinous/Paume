@@ -600,7 +600,7 @@ it("a court page puts the word on the court under players' ratings and above Goo
   );
   await open('/court/sample-mccarren');
   expect(await screen.findByTestId('court-brief-summary')).toHaveTextContent(/Players on Reddit say/);
-  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent(/^From 1 source, researched Dec 15/);
+  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent(/^Summarized by AI from 1 source, researched Dec 15\. May be wrong or out of date\./);
   expect(mockBrief).toHaveBeenCalledWith('sample-mccarren');
   const tree = JSON.stringify(screen.toJSON());
   const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
@@ -687,8 +687,12 @@ it('a link to /checkin still opens the check-in flow now that the tab is gone', 
 it('the check-in flow asks for location with a reason before anything else', async () => {
   perm.value = { granted: false, canAskAgain: true, ios: { accuracy: 'none' } };
   await open('/checkin');
-  expect(screen.getByText('Allow location')).toBeTruthy();
-  expect(screen.getByText(/Only the court and the day are kept after 30 days/)).toBeTruthy();
+  expect(screen.getByTestId('checkin-primer-continue')).toHaveTextContent('Continue');
+  expect(screen.getByText(/Your exact location is deleted after 30 days; the check-in \(court, date and time\) stays in your record\./)).toBeTruthy();
+  // App Store 5.1.1(iv): no "Not now" before the OS prompt; the corner close is the way out.
+  expect(screen.queryByText('Not now')).toBeNull();
+  expect(screen.queryByText('Allow location')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
 });
 
 it('the check-in flow refuses approximate location and points to Settings', async () => {

@@ -48,7 +48,7 @@ it('a published brief shows the summary as reports, its credit, and sources on r
   await render(<CourtBrief brief={brief()} now={NOW} />);
   expect(screen.getByRole('header')).toHaveTextContent('Word on the court');
   expect(screen.getByTestId('court-brief-summary')).toHaveTextContent(/^Players on Reddit say/);
-  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent('From 2 sources, researched Dec 15');
+  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent('Summarized by AI from 2 sources, researched Dec 15. May be wrong or out of date.');
   expect(screen.queryByTestId('court-brief-thin')).toBeNull();
   expect(screen.getByTestId('court-brief-chalk', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByTestId('court-brief-sources')).toBeNull();
@@ -80,7 +80,7 @@ it('a thin brief says so, adds a summary only when it says more, and invites the
   );
   expect(screen.getByTestId('court-brief-thin')).toBeTruthy();
   expect(screen.getByTestId('court-brief-summary')).toHaveTextContent(/One forum post/);
-  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent('From Paume players, researched Dec 15');
+  expect(screen.getByTestId('court-brief-credit')).toHaveTextContent('Summarized by AI from Paume players, researched Dec 15. May be wrong or out of date.');
   expect(screen.queryByTestId('court-brief-first-rating')).toBeNull();
 });
 

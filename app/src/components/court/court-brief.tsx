@@ -19,6 +19,7 @@ import {
   type CourtBrief as Brief,
 } from '@/lib/courts/brief';
 import { sheet } from '@/lib/social/api';
+import { REPORT_THANKS } from '@/lib/social/rules';
 
 type Props = {
   /** The newest brief, or null: then nothing renders. */
@@ -121,7 +122,7 @@ export function CourtBrief({ brief, now }: Props) {
           themeColor="textSecondary"
           accessibilityLiveRegion="polite"
           testID="court-brief-reported">
-          Thanks for the report. A moderator reviews every report within a day.
+          {REPORT_THANKS}
         </ThemedText>
       ) : (
         <>

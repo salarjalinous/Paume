@@ -1,7 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BallDrawing } from '@/components/illustrations/drawings';
@@ -11,13 +11,16 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { signInWithApple, type SignInResult } from '@/lib/auth/apple';
 import { signInWithGoogle } from '@/lib/auth/google';
+import { PRIVACY_URL, TERMS_URL } from '@/lib/legal/links';
 import { accountStepParams, resumeAfterAccountStep } from '@/lib/navigation';
 import { getSupabase } from '@/lib/supabase';
 
 /**
  * Sign in with Apple (iPhone) or Google (iPhone and Android). Decided
  * 2026-12-13 (Apple and Google only) and 2026-12-14 (Google on iPhone too).
- * After sign-in, a new user picks a username for the stamp.
+ * After sign-in, a new user picks a username for the stamp. The line under the buttons links
+ * the terms and privacy policy; nothing about the agreement is stored (founder decision
+ * pending on storing the terms version).
  */
 export default function SignInScreen() {
   const { next, courtId, code } = useLocalSearchParams<{ next?: string; courtId?: string; code?: string }>();
@@ -60,7 +63,7 @@ export default function SignInScreen() {
           Paume
         </Text>
         <ThemedText themeColor="textSecondary" style={styles.lede}>
-          Sign in to keep every court you play. Your username is the only thing other people ever see.
+          Sign in to keep every court you play. Other people see your username and only what you choose to share.
         </ThemedText>
       </View>
       <View style={styles.bottom}>
@@ -89,6 +92,25 @@ export default function SignInScreen() {
           <Text style={[styles.googleText, { color: theme.text }]}>Continue with Google</Text>
         </Pressable>
         {error ? <ThemedText style={{ color: theme.accent }}>{error}</ThemedText> : null}
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.agree} testID="sign-in-agree">
+          By continuing, you agree to the{' '}
+          <Text
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(TERMS_URL)}
+            style={styles.link}
+            testID="sign-in-terms">
+            Terms of use
+          </Text>{' '}
+          and the{' '}
+          <Text
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(PRIVACY_URL)}
+            style={styles.link}
+            testID="sign-in-privacy">
+            Privacy policy
+          </Text>
+          .
+        </ThemedText>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.later}>
           <ThemedText type="link" themeColor="textSecondary">
             Not now
@@ -109,4 +131,6 @@ const styles = StyleSheet.create({
   google: { height: 50, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
   googleText: { fontFamily: BrandFonts.uiSemiBold, fontSize: 17 },
   later: { alignSelf: 'center' },
+  agree: { textAlign: 'center' },
+  link: { textDecorationLine: 'underline' },
 });

@@ -22,7 +22,7 @@ Read `README.md` for layout and `docs/decisions.md` before changing architecture
 
 - Foreground ("while using") location only. Background location is blocked in `app.json`.
 - Map queries send a coordinate rounded to 3 decimals (about 110 m).
-- Precise location is sent only by the check-in flow, kept in `checkin_location` for 30 days, then purged; only court and day remain.
+- Precise location is sent only by the check-in flow, kept in `checkin_location` for 30 days, then purged; only court, day and time remain.
 - Analytics never carry coordinates, and check-in events never carry the court.
 
 ## Data licenses

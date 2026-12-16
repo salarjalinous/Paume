@@ -8,6 +8,7 @@ import { ResultView, type ResultState } from '@/components/checkin/result-view';
 import { CourtWithPlayer } from '@/components/illustrations/drawings';
 import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
+import { Icon } from '@/components/ui/icon';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
@@ -230,6 +231,16 @@ export default function CheckinScreen() {
       <View
         style={[styles.primer, { backgroundColor: theme.background, paddingTop: insets.top + Spacing.five }]}
         testID="checkin-location-primer">
+        {/* The only way out besides the button: no "Not now" before the OS prompt (App Store 5.1.1(iv)). */}
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          hitSlop={10}
+          style={[styles.close, { top: insets.top + Spacing.two }]}
+          testID="checkin-primer-close">
+          <Icon name="xmark" size={18} color={theme.text} />
+        </Pressable>
         {/* What location proves: you on a court, nothing else (the camera primer draws the same). */}
         <View style={styles.art}>
           <CourtWithPlayer testID="checkin-primer-court" />
@@ -241,6 +252,7 @@ export default function CheckinScreen() {
         <Pressable
           accessibilityRole="button"
           style={[styles.primary, { backgroundColor: theme.text }]}
+          testID="checkin-primer-continue"
           onPress={() =>
             canAsk
               ? requestLoc().then(
@@ -250,13 +262,8 @@ export default function CheckinScreen() {
               : Linking.openSettings()
           }>
           <Text style={[styles.primaryText, { color: theme.background }]}>
-            {canAsk ? 'Allow location' : 'Open Settings to allow'}
+            {canAsk ? 'Continue' : 'Open Settings to allow'}
           </Text>
-        </Pressable>
-        <Pressable onPress={() => router.back()} accessibilityRole="button">
-          <ThemedText type="link" themeColor="textSecondary">
-            Not now
-          </ThemedText>
         </Pressable>
       </View>
     );
@@ -311,6 +318,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   primer: { flex: 1, padding: Spacing.four, gap: Spacing.three },
   art: { marginBottom: Spacing.two },
+  close: { position: 'absolute', right: Spacing.four, zIndex: 1, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   primary: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.four,

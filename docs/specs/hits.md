@@ -67,7 +67,8 @@ RLS: clients read `hits` as the host or a player who is in, and `hit_players` on
 
 ## 8. Tennis notes (tennis-pro)
 
-- Rec players in the US describe level in NTRP: 3.0 rallies, 3.5 plays points with some consistency, 4.0 has reliable strokes and plays league doubles, 4.5 and up hit with pace and spin. "Newer player" covers anyone under 3.0 without the jargon.
+- Rec players in the US describe level in NTRP: 3.0 rallies, 3.5 plays points with some consistency, 4.0 has reliable strokes and plays league doubles, 4.5 and up hit with pace and spin. "Newer player" covers anyone under 3.0 without the jargon. The picker labels levels "3.5 (self-rated, NTRP scale)" with one line "Not a USTA rating." under it (counsel review 2026-12-16).
+- The planner (under "Plan and share the link") and every hit page say: "Anyone with this link sees when and where you will play. Send it only to people you know. Meet at the court, and report anyone who makes you feel unsafe."
 - 90 minutes is the common booking at NYC bubbles; 60 and 120 are offered too.
 - Up to 3 others covers singles (1) and doubles (3).
 

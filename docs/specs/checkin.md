@@ -63,7 +63,7 @@ Response:
 ## 5. Data and rules
 
 - `checkins`: one live (verified or pending) check-in per player, court, and New York day; a repeat returns the first.
-- `checkin_location`: the precise fix, purged after 30 days by `purge_checkin_locations` (pg_cron where available). Only court and day remain.
+- `checkin_location`: the precise fix, purged after 30 days by `purge_checkin_locations` (pg_cron where available). Only court, day and time remain (`checkins.checked_in_at` keeps the time).
 - `points_ledger`: `played` 10 points for the first scoring check-in at a venue in 12 hours, at most 2 venues scoring a day; `new_court` +25 the first time at the venue. A venue counts once (`20261225000000_ratings_v2.sql`): a NYC Parks site and the bubble over it are one place, so the bonus is once per venue, the cooldown covers every row of the venue, and the cap counts distinct venues. A court without a venue is its own venue. Rule 4 is still per row: a closed row earns nothing even when its sibling is open. Zero unless `court_scores_points` (approved, open, in season, access public, permit, pay and play, or members; never private, removed, rejected, or opted out). Rule 4.
 - A verified check-in with no points keeps status verified and gets one reason code, returned as `points_reason` and appended to `checkins.reasons`, checked in this order (`award_checkin_points`):
 

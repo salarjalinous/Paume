@@ -16,6 +16,7 @@ import {
   type TrustGroup,
 } from '@/lib/ratings/trust';
 import { sheet } from '@/lib/social/api';
+import { REPORT_THANKS } from '@/lib/social/rules';
 
 type ReportState = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'failed'; message: string };
 
@@ -151,7 +152,7 @@ export function RatingsTrust({
 
       {report.kind === 'sent' ? (
         <ThemedText type="caption" themeColor="textSecondary" accessibilityLiveRegion="polite" testID="ratings-reported">
-          Thanks for the report. A moderator looks at every report within a day.
+          {REPORT_THANKS}
         </ThemedText>
       ) : (
         <>

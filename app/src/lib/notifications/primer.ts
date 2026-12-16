@@ -11,18 +11,28 @@ import type { NotificationPrefs } from './kinds';
 export const PRIMER_REASONS = ['hit_planned', 'hit_joined', 'invite_sent'] as const;
 export type PrimerReason = (typeof PRIMER_REASONS)[number];
 
+/**
+ * Every primer names all the kinds Paume may send once allowed, not only the one that
+ * prompted it (App Store 5.1.1(iv), counsel review 2026-12-16).
+ */
+export const PRIMER_ALSO =
+  "Plus reminders about your own play, like your streak or rating yesterday's court. Turn any off in Settings.";
+
+/** The primer's one button. It leads straight to the OS prompt, so it says only that. */
+export const PRIMER_BUTTON = 'Continue';
+
 export const PRIMER_COPY: Record<PrimerReason, { title: string; body: string }> = {
   hit_planned: {
     title: 'Know when someone is in',
-    body: 'Paume can tell you when a player joins or drops out, and remind you two hours before.',
+    body: `Paume can tell you when a player joins or drops out, and remind you two hours before. ${PRIMER_ALSO}`,
   },
   hit_joined: {
     title: 'Hear if plans change',
-    body: 'Paume can tell you if the host cancels, and remind you two hours before you play.',
+    body: `Paume can tell you if the host cancels, and remind you two hours before you play. ${PRIMER_ALSO}`,
   },
   invite_sent: {
     title: 'Know when they accept',
-    body: 'Paume can tell you when your friend accepts, and when someone asks to be your friend.',
+    body: `Paume can tell you when your friend accepts, and when someone asks to be your friend. ${PRIMER_ALSO}`,
   },
 };
 

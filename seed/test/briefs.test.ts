@@ -3,7 +3,18 @@ import { test } from 'node:test';
 
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { blockedUrl, checkBrief, MAX_SOURCES, normalizeUrl, plainText, seenUrls, THIN_TEXT } from '../src/briefs/checks.ts';
+import {
+  BLOCKED_DOMAINS,
+  blockedUrl,
+  checkBrief,
+  FETCH_BLOCKED_DOMAINS,
+  MAX_SOURCES,
+  normalizeUrl,
+  personNames,
+  plainText,
+  seenUrls,
+  THIN_TEXT,
+} from '../src/briefs/checks.ts';
 import { centsUp, MODEL, requestCostUsd } from '../src/briefs/cost.ts';
 import { isActive, planRun, quietGroup, weekIndex } from '../src/briefs/plan.ts';
 import { courtMessage, SUBMIT_TOOL, SYSTEM, WEB_TOOLS } from '../src/briefs/prompt.ts';
@@ -232,6 +243,58 @@ test('cost: Haiku 5.5 rates, the long-prompt rate past 100K, searches at a cent'
   assert.ok(Math.abs(long - (110_000 * 0.5 + 1_000 * 2.5) / 1e6) < 1e-9, String(long));
   assert.equal(centsUp(0.141), 0.15);
   assert.equal(centsUp(0.14), 0.14);
+});
+
+test('a summary that names a person is held, and the held text never repeats the name', () => {
+  const own = ['Billie Jean King National Tennis Center', 'USTA Billie Jean King National Tennis Center', 'USTA', null];
+  for (const summary of [
+    'Players on Reddit say coach Maria Lopez runs the Saturday clinic.',
+    'A news story says manager John Smith was fired.',
+    "Locals praise Dave Kowalski's lessons.",
+  ]) {
+    const c = checkBrief(brief({ summary }), seen, 0, own);
+    assert.equal(c.state, 'held', summary);
+    assert.ok(c.problems.includes('summary may name a person'), summary);
+    assert.ok(!/Maria|Lopez|Smith|Kowalski/.test(c.summary), c.summary);
+  }
+  // The court's and venue's own names, places, dates and sentence starts are not people.
+  for (const summary of [
+    'Players on Reddit say weekend waits run over an hour. NYC Parks lists 7 hard courts.',
+    'NYC Parks says Billie Jean King National Tennis Center sells indoor time from October to May.',
+    'Players say Central Park and Forest Hills fill up on Saturday Morning.',
+    'Gothamist reports Randall Island courts reopen in April. The New York Times covered the bubble.',
+    'Not much chatter yet; NYC Parks lists 6 hard courts here.',
+  ]) {
+    const c = checkBrief(brief({ summary }), seen, 0, own);
+    assert.equal(c.state, 'published', summary);
+  }
+});
+
+test('personNames: pairs outside the court names, possessives trimmed', () => {
+  assert.deepEqual(personNames("Ask for Dave Kowalski's lessons at Sutton East.", ['Sutton East Tennis Club']), ['Dave Kowalski']);
+  assert.deepEqual(personNames('Cary Leeds Center has 20 courts.', ['Cary Leeds Center for Tennis']), []);
+  // Without its own names, a venue named for a person reads as a person: safe, it only holds.
+  assert.deepEqual(personNames('Cary Leeds Center has 20 courts.', []), ['Cary Leeds']);
+  assert.deepEqual(personNames('Ana Ivanovic played here.', ['McCarren Park']), ['Ana Ivanovic']);
+});
+
+test('Reddit is blocked for fetch only: still allowed in search results and as a source', () => {
+  const [search, fetch] = WEB_TOOLS;
+  assert.equal(search.name, 'web_search');
+  assert.equal(fetch.name, 'web_fetch');
+  assert.ok(!search.blocked_domains.includes('reddit.com'));
+  assert.ok(fetch.blocked_domains.includes('reddit.com'));
+  assert.deepEqual(FETCH_BLOCKED_DOMAINS.filter((d) => d !== 'reddit.com'), BLOCKED_DOMAINS);
+  assert.equal(blockedUrl(REDDIT), false);
+  assert.match(SYSTEM, /Reddit pages cannot be fetched/);
+});
+
+test('prompt: never repeats claims of crime, fraud, discrimination, violations or closing unless a government page says so', () => {
+  assert.ok(
+    SYSTEM.includes(
+      'Never repeat claims that a business, its staff or any person committed a crime, fraud, discrimination, or a safety or health violation, or is closing or in financial trouble, unless an NYC Parks or other government page states it.',
+    ),
+  );
 });
 
 // --- prompt -------------------------------------------------------------------------

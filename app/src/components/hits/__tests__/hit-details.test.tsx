@@ -41,12 +41,15 @@ describe('hit link screen', () => {
     expect(screen.getByText('McCarren Park')).toBeTruthy();
     expect(screen.getByTestId('hit-court-row')).toHaveTextContent('McCarren Tennis Center');
     expect(screen.getByTestId('hit-when')).toHaveTextContent('Sat, Dec 19, 9:00 to 10:30 am');
-    expect(screen.getByTestId('hit-facts')).toHaveTextContent('Hosted by salar. NTRP 3.5. 1 spot left');
+    expect(screen.getByTestId('hit-facts')).toHaveTextContent('Hosted by salar. 3.5 (self-rated, NTRP scale). 1 spot left');
     expect(screen.queryByTestId('hit-in')).toBeNull();
     expect(screen.queryByTestId('hit-report')).toBeNull();
     await fireEvent.press(screen.getByTestId('hit-sign-in'));
     expect(h.onSignIn).toHaveBeenCalled();
     expect(screen.getByTestId('hit-privacy')).toHaveTextContent(/never appears on the court page/);
+    expect(screen.getByTestId('hit-safety')).toHaveTextContent(
+      'Anyone with this link sees when and where you will play. Send it only to people you know. Meet at the court, and report anyone who makes you feel unsafe.',
+    );
   });
 
   it("lets a signed-in player say I'm in or Can't make it, without seeing who is in", async () => {
@@ -88,6 +91,7 @@ describe('hit link screen', () => {
     await render(<HitDetails hit={{ ...base, role: 'host', joinable: false, players: [] }} signedIn now={NOW} {...h} />);
     await fireEvent.press(screen.getByTestId('hit-share'));
     expect(h.onShare).toHaveBeenCalled();
+    expect(screen.getByTestId('hit-safety')).toHaveTextContent(/Send it only to people you know/);
     await fireEvent.press(screen.getByTestId('hit-cancel'));
     expect(h.onCancel).toHaveBeenCalled();
     expect(screen.queryByTestId('hit-report')).toBeNull();

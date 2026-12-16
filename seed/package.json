@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "courts:fetch": "node src/fetch.ts",
     "load": "node src/load.ts",
-    "briefs": "node src/briefs/run.ts"
+    "briefs": "node src/briefs/run.ts",
+    "export-odbl": "node src/export-odbl.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

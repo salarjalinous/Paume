@@ -178,6 +178,16 @@ begin
   assert (select target_user_id from public.content_reports where target_kind = 'brief' limit 1) is null,
     'a brief report names a user';
 end $$;
+-- One report holds a brief at once only from an account at least 7 days old.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "cbe00000-0000-0000-0000-000000000002"}';
+do $$ begin perform public.report_content('brief', 'cbb00000-0000-0000-0000-000000000006', 'privacy', 'Names a player'); end $$;
+reset role;
+do $$ begin
+  assert (select state::text from public.court_briefs where id = 'cbb00000-0000-0000-0000-000000000006') = 'published',
+    'a new account held a brief alone';
+end $$;
+update public.profiles set created_at = now() - interval '30 days' where id = 'cbe00000-0000-0000-0000-000000000002';
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "cbe00000-0000-0000-0000-000000000002"}';
 do $$ begin perform public.report_content('brief', 'cbb00000-0000-0000-0000-000000000001', 'other', null); end $$;

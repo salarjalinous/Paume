@@ -12,6 +12,10 @@
 
 alter table public.hit_players add column removed_at timestamptz;
 comment on column public.hit_players.removed_at is 'When the host removed this player (remove_hit_player). They cannot rejoin.';
+-- A removed player's hit just reads as full, so clients never see removed_at: the table
+-- grant becomes a column grant without it.
+revoke select on public.hit_players from authenticated;
+grant select (hit_id, user_id, status, created_at, updated_at) on public.hit_players to authenticated;
 
 -- As in the push notifications migration, with no message for a removal.
 create or replace function public.notify_hit_player_change() returns trigger

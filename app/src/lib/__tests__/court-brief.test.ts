@@ -168,24 +168,30 @@ describe('briefCredit', () => {
   const paume = source({ url: 'https://playpaume.com/courts/c1', site: 'Paume', kind: 'paume' });
 
   it('counts outside sources, singular and plural, with the research day', () => {
-    expect(briefCredit(brief(5), NOW)).toBe('From 5 sources, researched Dec 15');
-    expect(briefCredit(brief(1), NOW)).toBe('From 1 source, researched Dec 15');
-    expect(briefCredit(brief(1, [paume]), NOW)).toBe('From 1 source, researched Dec 15');
+    expect(briefCredit(brief(5), NOW)).toBe('Summarized by AI from 5 sources, researched Dec 15. May be wrong or out of date.');
+    expect(briefCredit(brief(1), NOW)).toBe('Summarized by AI from 1 source, researched Dec 15. May be wrong or out of date.');
+    expect(briefCredit(brief(1, [paume]), NOW)).toBe('Summarized by AI from 1 source, researched Dec 15. May be wrong or out of date.');
   });
 
   it('credits Paume players when there is no outside source', () => {
-    expect(briefCredit(brief(0), NOW)).toBe('From Paume players, researched Dec 15');
-    expect(briefCredit(brief(0, [paume]), NOW)).toBe('From Paume players, researched Dec 15');
+    expect(briefCredit(brief(0), NOW)).toBe('Summarized by AI from Paume players, researched Dec 15. May be wrong or out of date.');
+    expect(briefCredit(brief(0, [paume]), NOW)).toBe('Summarized by AI from Paume players, researched Dec 15. May be wrong or out of date.');
+  });
+
+  it('labels the brief as AI and says it may be wrong, even with no research day', () => {
+    expect(briefCredit({ ...brief(2), researchedOn: 'not a day' }, NOW)).toBe(
+      'Summarized by AI from 2 sources. May be wrong or out of date.',
+    );
   });
 
   it('adds the year only when it is not this year', () => {
-    expect(briefCredit({ ...brief(2), researchedOn: '2025-12-29' }, NOW)).toBe('From 2 sources, researched Dec 29, 2025');
+    expect(briefCredit({ ...brief(2), researchedOn: '2025-12-29' }, NOW)).toBe('Summarized by AI from 2 sources, researched Dec 29, 2025. May be wrong or out of date.');
   });
 
   it('never shifts the New York date through UTC', () => {
     // Late evening on Dec 15 in New York is already Dec 16 in UTC.
     const lateNight = new Date('2026-12-16T04:30:00Z');
-    expect(briefCredit({ ...brief(3), researchedOn: '2026-12-15' }, lateNight)).toMatch(/researched Dec 15$/);
+    expect(briefCredit({ ...brief(3), researchedOn: '2026-12-15' }, lateNight)).toMatch(/researched Dec 15\. May be wrong or out of date\.$/);
   });
 });
 

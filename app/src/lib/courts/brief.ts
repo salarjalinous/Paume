@@ -122,15 +122,20 @@ export function parseBrief(raw: unknown): CourtBrief | null {
 export const outsideSources = (b: Pick<CourtBrief, 'sources'>) => b.sources.filter((s) => s.kind !== 'paume');
 
 /**
- * The line under the brief: where it came from and when. "From 5 sources, researched
- * Dec 15", "From 1 source, ...", or "From Paume players, ..." with no outside sources.
+ * The line under the brief: it is labeled as AI, where it came from, when, and that it can
+ * be wrong. "Summarized by AI from 5 sources, researched Dec 15. May be wrong or out of
+ * date.", "... from 1 source, ...", or "... from Paume players, ..." with no outside sources.
  */
 export function briefCredit(b: Pick<CourtBrief, 'sources' | 'researchedOn'>, now: Date = new Date()): string {
   const n = outsideSources(b).length;
-  const from = n === 0 ? 'From Paume players' : `From ${n} ${n === 1 ? 'source' : 'sources'}`;
+  const from = n === 0 ? 'Paume players' : `${n} ${n === 1 ? 'source' : 'sources'}`;
   const day = shortDay(b.researchedOn, now);
-  return day ? `${from}, researched ${day}` : from;
+  const head = `Summarized by AI from ${from}`;
+  return `${day ? `${head}, researched ${day}` : head}. ${BRIEF_CAVEAT}`;
 }
+
+/** Said under every AI brief (counsel review, 2026-12-16). */
+export const BRIEF_CAVEAT = 'May be wrong or out of date.';
 
 /** "NYC Parks, Nov 3", or just the site when the page has no date. */
 export function sourceLabel(s: Pick<BriefSource, 'site' | 'publishedOn'>, now: Date = new Date()): string {

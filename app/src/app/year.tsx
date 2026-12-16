@@ -96,11 +96,16 @@ export default function YearScreen() {
         </ThemedText>
       ) : null}
       {courtOk ? (
-        <TextButton
-          label={showCourt ? 'Take the court off the card' : 'Put this court on the card'}
-          onPress={() => setShowCourt((s) => !s)}
-          testID="year-toggle-court"
-        />
+        <View>
+          <TextButton
+            label={showCourt ? 'Take the court off the card' : 'Put this court on the card'}
+            onPress={() => setShowCourt((s) => !s)}
+            testID="year-toggle-court"
+          />
+          <ThemedText type="caption" themeColor="textSecondary" testID="year-court-warning">
+            This shows where you play most.
+          </ThemedText>
+        </View>
       ) : review.mostPlayed ? (
         <ThemedText type="caption" themeColor="textSecondary" testID="year-court-private">
           Members clubs and schools never go on the card.
