@@ -39,6 +39,8 @@
 <li>When you check in, the app sends your precise location once, so we can confirm you are at the court. We delete that location after 30 days. The check-in itself (court, date and time) stays until you delete your account.</li>
 <li>Your individual ratings and your ranked list are private. Other people see only totals with counts, such as "Surface 4.2 from 37 players".</li>
 <li>Friends is optional, for people 18 and over, and only with people you approve. They see the court and the day you played, two days later. Never the time, never your location, never club or school courts, never courts you mute or check-ins you hide.</li>
+<li>Links you share show only what they say: a friend invite link shows your username, and a hit link shows the court, the time, your username, and the spots left. Anyone you send a link to can pass it on.</li>
+<li>Your saved courts and your notes on them are visible only to you.</li>
 <li>Analytics carry no location, and our analytics provider discards IP addresses. You can turn analytics off.</li>
 <li>We do not sell your information, use it for advertising, or track you across other companies' apps and websites.</li>
 <li>You can delete your account in the app at any time.</li>
@@ -52,7 +54,7 @@
 <li><strong>Sign in with Apple.</strong> We ask Apple for no name and no email. Apple gives our sign-in service an identifier for your account.</li>
 <li><strong>Google.</strong> Google shares your email address, and usually your name and a link to your profile photo, with our sign-in service. They are stored with your sign-in record. We do not show them in the app and do not use them for marketing.</li>
 <li><strong>User ID.</strong> A random identifier our systems create for your account.</li>
-<li><strong>Username.</strong> You choose it. It appears on your own check-in stamps, to friends you approve, to Friends users who type your exact username, and to moderators. Usernames pass a word filter, and names that look official are reserved.</li>
+<li><strong>Username.</strong> You choose it. It appears on your own check-in stamps, to friends you approve, to Friends users who type your exact username, to anyone who opens your friend invite link, on hits you host and to the players in a hit you join, and to moderators. Usernames pass a word filter, and names that look official are reserved.</li>
 <li><strong>Bio.</strong> Optional, up to 160 characters. Today only moderators reviewing a report can see it.</li>
 <li><strong>Settings and records.</strong> Whether you share analytics, and when you accepted the Friends terms and which version.</li>
 <li><strong>Sign-in sessions.</strong> Our sign-in service records sessions, including IP address and device type, to keep accounts secure.</li>
@@ -80,6 +82,7 @@
 
 <h3 id="map">Map and nearby courts</h3>
 <p>To show courts near you, the app sends our database a point rounded to 3 decimal places, about 110 meters. We use it to answer that request and do not store it. Your exact position stays on your device. Map images come from Mapbox (see <a href="#providers">Service providers</a>).</p>
+<p>Court information, such as opening hours, prices, seasons, and surfaces, comes from NYC Parks, OpenStreetMap, and the venues' own pages. It is about courts, not people, and contains no personal information.</p>
 
 <h3 id="ratings">Ratings</h3>
 <p>After a verified check-in you can rate the court: surface, nets and lines, cleanliness, lighting, wind and shade, amenities, booking, value, and how long you waited. Ratings are numbers and choices, not written reviews. We store your rating with the court, the check-in it came from, and when you made it.</p>
@@ -91,6 +94,18 @@
 <h3 id="saved">Saved courts</h3>
 <p>You can save a court to Want to play or Favorites, with an optional short note to yourself. We store the court, the list, the note, and when you saved it. Only you can see your saved courts, friends included. When you check in at a court on Want to play, it comes off that list.</p>
 
+<h3 id="hits">Plan a hit</h3>
+<p>Planning a hit is for people 18 and over. You pick a public court, a day, a start time, and how long, how many players you want (1 to 3), and if you like a level and a note of up to 140 characters. Notes pass a word filter. We store these with a random 12-character code, and for each player who answers, whether they are in or out.</p>
+<ul>
+<li><strong>Anyone with the link</strong> (playpaume.com/h/ and the code), signed in or not, sees the court and its venue and borough, the day and time, how long, the level, how many spots are left, whether it is cancelled, and your username as the host. Anyone you send the link to can pass it on.</li>
+<li><strong>Only you and the players who are in</strong> see the note and the usernames of the players who are in.</li>
+<li><strong>Never shown</strong> on the court page, in friends' activity, or in analytics.</li>
+</ul>
+<p>Hits are only at public courts, never at members clubs or schools. A link stops working 24 hours after the hit starts, and we delete the hit and the answers 30 days after it starts. Later, if you check in at that court around that time, your check-in can note who you played with; only you see it. Add to calendar makes a calendar file on your phone; we do not read your calendar.</p>
+
+<h3 id="sharing">Sharing a stamp</h3>
+<p>When you tap Share on a verified check-in, your phone makes an image of the stamp with your username, the day, and the court's name, and opens your phone's share sheet. Paume does not upload the image or see where you send it. Whoever receives it sees what is on it. The image stays in the app's cache on your phone until the system clears it.</p>
+
 <h3 id="friends">Friends</h3>
 <p>If you use Friends, we store follow requests and their status, the people you block, the courts you mute, and the check-ins you hide.</p>
 <p>Friends you approve see your verified check-ins as your username, the court, its borough and surfaces, and the day. A check-in appears at midnight New York time two days after the day you played, and never sooner than 24 hours after you checked in. Friends never see:</p>
@@ -101,22 +116,24 @@
 <li>pending or rejected check-ins.</li>
 </ul>
 <p>Other Friends users who type your exact username can send you a request. There is no search by partial name. Blocking works both ways and ends any follow, and the other person is not told.</p>
+<h3 id="invites">Friend invite links</h3>
+<p>Your invite link (playpaume.com/u/ and a random 12-character code, also shown as a QR code) lets someone ask to follow you. We store the code and when it was made, and mark a follow request that came from it. Anyone who opens the link in the app, signed in and through the 18+ check, sees your username and nothing else. The link names no court and no location. Anyone you send it to can pass it on, so "Make a new link" on the invite screen replaces the code at once and the old link stops working. The playpaume.com page for the link shows no code, name, or court.</p>
 
 <h3 id="reports">Reports and moderation</h3>
-<p>You can report a person or a check-in. We store who reported, the reason, any details you write (up to 500 characters), and what moderators did. Moderators see the usernames involved, the reason and details, the court behind a reported check-in, and the reported person's bio. They do not see locations. New reports are emailed to moderators.</p>
+<p>You can report a person or a check-in, including the host or a player from a hit link. We store who reported, the reason, any details you write (up to 500 characters), and what moderators did. A report from a hit link says so and, if you could see it, includes the hit's note. Moderators see the usernames involved, the reason and details, the court behind a reported check-in, and the reported person's bio. They do not see locations. New reports are emailed to moderators.</p>
 
 <h3 id="device">Device checks (App Attest)</h3>
 <p>On iPhone, Paume uses Apple's App Attest to show that a check-in comes from the real Paume app on a real device. We store a key identifier and a public key for the app on your device, tied to your account. App Attest does not give us your device's serial number or other hardware identifiers.</p>
 
 <h3 id="notifications">Notifications</h3>
-<p>Paume asks before it sends notifications, and only after you plan or join a hit or send a friend invite. If you allow them, we store a push token for the app on your phone, the platform (iPhone or Android), and when it was last seen, plus your notification settings. Messages are about friend requests, a hit you planned or joined (who joined or dropped out, a cancellation, a reminder two hours before), and, only if you turn it on, a Friday note listing up to three courts open that weekend, picked from your Want to play list and the boroughs where you have played. A message names a username, a court, and a time you already share with that hit. Paume never sends a notification about a check-in or about where a friend is. The text of a message is deleted from our database once it is sent; the record that it was sent is deleted after 30 days. Signing out removes the token for that phone.</p>
+<p>Paume asks before it sends notifications, and only after you plan or join a hit or send a friend invite. If you allow them, we store a push token for the app on your phone, the platform (iPhone or Android), and when it was last seen, plus your notification settings. Messages are about friend requests, a hit you planned or joined (who joined or dropped out, a cancellation, a reminder two hours before), and, only if you turn it on, a Friday note listing up to three courts open that weekend, picked from your Want to play list and the boroughs where you have played. A message names a username, a court, and a time you already share with that hit. Paume never sends a notification about a check-in or about where a friend is. The text of a message is deleted from our database once it is sent; the record that it was sent is deleted after 30 days. Signing out removes the token for that phone. Messages travel through the Expo push service to Apple or Google, who deliver them to your phone (see <a href="#providers">Service providers</a>).</p>
 
 <h3 id="analytics">Analytics</h3>
 <p>We use PostHog to learn how the app is used, within these limits:</p>
 <ul>
-<li><strong>Only these events:</strong> finishing onboarding, your answer to the location prompt, opening a court page (with that court), starting a check-in, the check-in result (status, reason, points, and whether the court was new to you, but not which court), extending a streak, deleting your account, the screens you open, and the app opening or closing.</li>
-<li><strong>No location.</strong> A filter in the app removes location fields before anything is sent, location lookup from IP address is turned off, and PostHog is set to discard IP addresses.</li>
-<li><strong>Not tied to your name or email.</strong> Events carry a random identifier for the app on your device, plus basic device details such as model, operating system, app version, and language.</li>
+<li><strong>Only these events:</strong> choosing your username, your answer to a location prompt (allowed or not, precise or approximate, and whether the map or the check-in asked), opening a court page (the kind of court, such as clay, public, or indoor, never which court), starting a check-in, the check-in result (status, reason, points, and whether the court was new to you, never which court), extending your weekly streak (how many weeks), deleting your account, planning, sharing, and answering a hit (spots, length, in or out), sharing or opening an invite link and adding the friend, saving a court (which list, on or off), sharing a stamp, a search that finds nothing (how many letters, never the words), turning a map filter on or off, saving a rating (the kind of venue and how many questions you answered), a ranking answer, opening a winter guide, the screens you open (the kind of screen, never the court or code in it), and the app opening or closing.</li>
+<li><strong>No location, no court.</strong> No event carries a location, a borough, a court or venue, or any check-in, hit, or invite code or identifier. A filter in the app removes location fields before anything is sent, location lookup from IP address is turned off, and PostHog is set to discard IP addresses.</li>
+<li><strong>Not tied to your account.</strong> We never send your account identifier, username, name, or email to PostHog. Events carry a random identifier for the app on your device, plus basic device details such as model, operating system, app version, and language.</li>
 <li><strong>No recordings.</strong> Session replay and tap tracking are off.</li>
 <li><strong>Your choice.</strong> Turn it off any time: Stadium, then the settings button, then switch off "Share usage analytics". The switch applies to the device you set it on.</li>
 </ul>
@@ -149,6 +166,11 @@
 <tr><td>Precise check-in location</td><td>Nobody in the app. Only our verification service, and our team when needed to check a check-in, investigate abuse, or meet a legal duty, until it is deleted at 30 days</td></tr>
 <tr><td>Your ratings and ranked list</td><td>You. Everyone else sees only totals with counts</td></tr>
 <tr><td>Your saved courts and notes</td><td>Only you</td></tr>
+<tr><td>Your friend invite link</td><td>Anyone who opens it in the app sees your username</td></tr>
+<tr><td>Hits you host</td><td>Anyone with the link sees the court, time, length, level, spots left, and your username. You and players who are in also see the note and who is in</td></tr>
+<tr><td>Your answer to a hit</td><td>The host and players who are in see your username once you are in</td></tr>
+<tr><td>Push tokens and notification settings</td><td>Nobody in the app but you; our notification service uses the token to send to your phone</td></tr>
+<tr><td>A stamp image you share</td><td>Whoever you send it to. Paume never uploads it</td></tr>
 <tr><td>Reports</td><td>Moderators</td></tr>
 <tr><td>Email and name from Google sign-in</td><td>Our team, through the sign-in service</td></tr>
 </tbody>
@@ -184,6 +206,8 @@
 <tr><td>Map query point</td><td>Not stored</td></tr>
 <tr><td>Check-in session codes</td><td>1 day</td></tr>
 <tr><td>Profile, check-ins, points, ratings, rankings, saved courts, follows, blocks, mutes, device keys</td><td>Until you delete your account</td></tr>
+<tr><td>Friend invite code</td><td>Until you make a new link or delete your account</td></tr>
+<tr><td>Hits and answers to them</td><td>30 days after the hit starts (the link stops working after 24 hours), or sooner if the host deletes their account</td></tr>
 <tr><td>Records used for rate limits (what kind of request and when)</td><td>Until you delete your account</td></tr>
 <tr><td>Court review items</td><td>Linked to your check-in for 30 days, then the link is removed</td></tr>
 <tr><td>Reports you filed</td><td>Until you delete your account</td></tr>
@@ -197,12 +221,13 @@
 </table>
 
 <h2 id="delete">Delete your account</h2>
-<p>In the app: Stadium, then the settings button, then Delete account. Deletion happens right away and removes your profile, sign-in record, check-ins, precise locations, points, ratings, rankings and answers, saved courts, follows, blocks, mutes, device keys, and the reports you filed. Court totals that included your ratings update at once, and court scores update at the next nightly run. Analytics events are not linked to your account and expire after one year. If you cannot open the app, email us from the address on your Google account, or tell us your username, and we will help.</p>
+<p>In the app: Stadium, then the settings button, then Delete account. Deletion happens right away and removes your profile, sign-in record, check-ins, precise locations, points, ratings, rankings and answers, saved courts and notes, your invite code, hits you host and your answers to others' hits, follows, blocks, mutes, device keys, push tokens, notification settings and queued notifications, and the reports you filed. Court totals that included your ratings update at once, and court scores update at the next nightly run. Analytics events are not linked to your account and expire after one year. If you cannot open the app, email us from the address on your Google account, or tell us your username, and we will help.</p>
 
 <h2 id="choices">Your choices</h2>
 <ul>
 <li><strong>Location.</strong> Allow, deny, or change location access in iOS Settings. Without it you can still browse.</li>
-<li><strong>Friends.</strong> Use it or not. Hide any check-in, mute a court so it never shows, remove a follower, or block anyone.</li>
+<li><strong>Friends.</strong> Use it or not. Hide any check-in, mute a court so it never shows, remove a follower, or block anyone. Make a new invite link to stop the old one.</li>
+<li><strong>Hits.</strong> Share a link only with people you choose. Cancel a hit you host, or say you can't make it, at any time.</li>
 <li><strong>Notifications.</strong> Allow or deny them when asked, switch each kind on or off in Settings, Notifications, and keep quiet hours (10 PM to 8 AM New York time, on by default).</li>
 <li><strong>Analytics.</strong> Switch off "Share usage analytics" in settings.</li>
 <li><strong>Deletion.</strong> Delete your account in the app at any time.</li>

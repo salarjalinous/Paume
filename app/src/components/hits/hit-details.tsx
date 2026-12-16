@@ -34,8 +34,28 @@ type Props = {
   onCalendar(): void;
   onCancel(): void;
   onDirections?: () => void;
+  /** Usernames the viewer can report or block from here: the host, and for players who are in, the others in. */
+  reportable?: readonly string[];
   onReport?: () => void;
 };
+
+/**
+ * Who a viewer can report or block from a hit (App Store 1.2): the host for anyone signed in
+ * who is not the host, and every other player in for the host and players who are in. Never
+ * the viewer.
+ */
+export function reportableUsers(hit: Pick<HitView, 'hostUsername' | 'players' | 'role'>, me: string | null): string[] {
+  const names = new Set<string>();
+  if (hit.role !== 'host' && hit.hostUsername) names.add(hit.hostUsername);
+  if (hit.role === 'host' || hit.role === 'in') for (const p of hit.players ?? []) names.add(p.username);
+  if (me) names.delete(me);
+  return [...names];
+}
+
+/** The report button's label: the name when there is one person, otherwise a choice. */
+export function reportLabel(names: readonly string[]): string {
+  return names.length === 1 ? `Report or block ${names[0]}` : 'Report or block a player';
+}
 
 /**
  * A hit as its link shows it (docs/specs/hits.md section 6): where and when, who hosts, the
@@ -53,6 +73,7 @@ export function HitDetails({
   onCalendar,
   onCancel,
   onDirections,
+  reportable = [],
   onReport,
 }: Props) {
   const phase = hitPhase(hit, now);
@@ -158,8 +179,8 @@ export function HitDetails({
         {hit.role === 'host' && phase === 'open' ? (
           <TextButton label="Cancel the hit" onPress={onCancel} testID="hit-cancel" />
         ) : null}
-        {signedIn && hit.role !== 'host' && onReport ? (
-          <TextButton label="Report or block the host" onPress={onReport} testID="hit-report" />
+        {signedIn && reportable.length && onReport ? (
+          <TextButton label={reportLabel(reportable)} onPress={onReport} testID="hit-report" />
         ) : null}
       </View>
 

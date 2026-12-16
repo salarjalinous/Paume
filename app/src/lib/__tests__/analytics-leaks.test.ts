@@ -31,7 +31,7 @@ const court: Court = { ...SAMPLE_COURTS[0], id: COURT_ID };
 /** One representative payload per event. Typed, so a new event must be added here. */
 const SAMPLES: { [E in keyof AnalyticsEvents]: AnalyticsEvents[E] } = {
   onboarding_completed: {},
-  permission_location_result: { status: 'granted' },
+  permission_location_result: { status: 'granted', purpose: 'checkin', precise: true },
   court_opened: courtType(court),
   checkin_started: {},
   checkin_result: { status: 'verified', reason: null, points: 10, new_court: true },

@@ -1,7 +1,9 @@
 import type PostHog from 'posthog-react-native';
 
-import { identifyUser, setAnalyticsClientForTests, setAnalyticsOptOut, track } from '@/lib/analytics';
+import * as analytics from '@/lib/analytics';
+import { setAnalyticsClientForTests, setAnalyticsOptOut, track } from '@/lib/analytics';
 import { POSTHOG_AUTOCAPTURE, POSTHOG_OPTIONS } from '@/lib/analytics/config';
+import { isPreciseLocation, locationPermissionProps } from '@/lib/analytics/props';
 import { isLocationKey, scrubEvent } from '@/lib/analytics/scrub';
 
 describe('isLocationKey', () => {
@@ -78,15 +80,43 @@ describe('analytics wrapper', () => {
     expect(fake.capture).not.toHaveBeenCalled();
   });
 
-  it('forwards events, identifies by id only, and opts out', async () => {
+  it('forwards events and opts out, and never identifies an account', async () => {
     setAnalyticsClientForTests(fake as unknown as PostHog);
     track('court_opened', { surface: 'clay', access: 'public', indoor: false });
-    identifyUser('user-uuid');
     await setAnalyticsOptOut(true);
     await setAnalyticsOptOut(false);
     expect(fake.capture).toHaveBeenCalledWith('court_opened', { surface: 'clay', access: 'public', indoor: false });
-    expect(fake.identify).toHaveBeenCalledWith('user-uuid');
+    expect(fake.identify).not.toHaveBeenCalled();
+    // Retention stays per install: the module offers no way to send an account id.
+    expect(Object.keys(analytics)).not.toContain('identifyUser');
     expect(fake.optOut).toHaveBeenCalledTimes(1);
     expect(fake.optIn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('locationPermissionProps (permission_location_result)', () => {
+  it('sends the answer, the primer that asked and whether it is precise, never a position', () => {
+    expect(locationPermissionProps({ status: 'granted', ios: { accuracy: 'full' } }, 'checkin')).toEqual({
+      status: 'granted',
+      purpose: 'checkin',
+      precise: true,
+    });
+    expect(locationPermissionProps({ status: 'granted', ios: { accuracy: 'reduced' } }, 'nearby')).toEqual({
+      status: 'granted',
+      purpose: 'nearby',
+      precise: false,
+    });
+    expect(locationPermissionProps({ status: 'denied', android: { accuracy: 'none' } }, 'nearby')).toEqual({
+      status: 'denied',
+      purpose: 'nearby',
+      precise: null,
+    });
+    expect(locationPermissionProps({ status: 'something-new' }, 'nearby').status).toBe('undetermined');
+  });
+
+  it('reads precision the way the check-in screen does', () => {
+    expect(isPreciseLocation({ status: 'granted', android: { accuracy: 'fine' } })).toBe(true);
+    expect(isPreciseLocation({ status: 'granted', android: { accuracy: 'coarse' } })).toBe(false);
+    expect(isPreciseLocation({ status: 'granted' })).toBe(true);
   });
 });

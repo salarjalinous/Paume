@@ -184,8 +184,13 @@ export async function reportCheckin(checkinId: string, reason: ReportReason) {
   alertModerators();
   return id;
 }
-export async function reportUser(username: string, reason: ReportReason) {
-  await rpc<void>('report_user', { p_username: username, p_reason: reason });
+/** `details` gives moderators the context the reporter saw (up to 500 characters, as the table allows). */
+export async function reportUser(username: string, reason: ReportReason, details?: string) {
+  await rpc<void>('report_user', {
+    p_username: username,
+    p_reason: reason,
+    ...(details ? { p_details: details.slice(0, 500) } : {}),
+  });
   alertModerators();
 }
 
@@ -256,7 +261,10 @@ export function sheet(title: string, options: string[], destructive: number | un
 }
 
 /** Report or block from any item or profile (App Store 1.2). */
-export function openSafetySheet(target: { username: string; checkinId?: string }, onBlocked: () => void) {
+export function openSafetySheet(
+  target: { username: string; checkinId?: string; details?: string },
+  onBlocked: () => void,
+) {
   sheet(target.username, ['Report', `Block ${target.username}`], 1, (i) => {
     if (i === 0) {
       sheet(
@@ -267,7 +275,7 @@ export function openSafetySheet(target: { username: string; checkinId?: string }
           const reason = REPORT_REASONS[j].value;
           try {
             if (target.checkinId) await reportCheckin(target.checkinId, reason);
-            else await reportUser(target.username, reason);
+            else await reportUser(target.username, reason, target.details);
             Alert.alert(
               'Report sent',
               'Thank you. A moderator reviews every report within a day. You can also block this account.',

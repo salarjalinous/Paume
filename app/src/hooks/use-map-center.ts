@@ -1,6 +1,8 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 
+import { track } from '@/lib/analytics';
+import { locationPermissionProps } from '@/lib/analytics/props';
 import { NYC_CENTER } from '@/lib/courts/discover';
 import type { LatLng } from '@/lib/courts/types';
 import { useTopicVersion } from '@/lib/data/refresh';
@@ -47,6 +49,8 @@ export function useMapCenter() {
       const perm = prompt
         ? await Location.requestForegroundPermissionsAsync()
         : await Location.getForegroundPermissionsAsync();
+      // Only an answer to the prompt the player asked for, never a silent read. No position.
+      if (prompt) track('permission_location_result', locationPermissionProps(perm, 'nearby'));
       if (perm.status !== 'granted') {
         if (!isCancelled())
           setState((s) => ({ ...s, loading: false, permission: perm.status as MapCenterState['permission'] }));

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { HitDetails, hitPhase } from '@/components/hits/hit-details';
+import { HitDetails, hitPhase, reportableUsers, reportLabel } from '@/components/hits/hit-details';
 import type { HitView } from '@/lib/hits/api';
 
 jest.mock('expo-router', () => ({ Link: ({ children }: { children: unknown }) => children }));
@@ -51,7 +51,7 @@ describe('hit link screen', () => {
 
   it("lets a signed-in player say I'm in or Can't make it, without seeing who is in", async () => {
     const h = handlers();
-    await render(<HitDetails hit={base} signedIn now={NOW} {...h} />);
+    await render(<HitDetails hit={base} signedIn now={NOW} reportable={['salar']} {...h} />);
     expect(screen.queryByTestId('hit-players')).toBeNull();
     expect(screen.queryByTestId('hit-note')).toBeNull();
     await fireEvent.press(screen.getByTestId('hit-in'));
@@ -109,5 +109,41 @@ describe('hit link screen', () => {
     expect(hitPhase({ ...base, spotsLeft: 0, role: 'in' }, NOW)).toBe('open');
     expect(hitPhase({ ...base, spotsLeft: 0, role: 'host' }, NOW)).toBe('open');
     expect(hitPhase({ ...base, spotsLeft: 0, role: 'out' }, NOW)).toBe('full');
+  });
+});
+
+describe('report or block from a hit (App Store 1.2)', () => {
+  const players = [
+    { username: 'salar', host: true },
+    { username: 'nadia', host: false },
+    { username: 'omar', host: false },
+  ];
+
+  it('anyone signed in who is not in can report only the host', () => {
+    expect(reportableUsers({ ...base, role: null }, 'kim')).toEqual(['salar']);
+    expect(reportableUsers({ ...base, role: 'out' }, 'kim')).toEqual(['salar']);
+  });
+
+  it('players who are in can report the host and the others in, never themselves', () => {
+    expect(reportableUsers({ ...base, role: 'in', players }, 'nadia')).toEqual(['salar', 'omar']);
+  });
+
+  it('the host can report the players who joined', () => {
+    expect(reportableUsers({ ...base, role: 'host', players }, 'salar')).toEqual(['nadia', 'omar']);
+    expect(reportableUsers({ ...base, role: 'host', players: [players[0]] }, 'salar')).toEqual([]);
+  });
+
+  it('names the person when there is one, otherwise offers a choice', () => {
+    expect(reportLabel(['salar'])).toBe('Report or block salar');
+    expect(reportLabel(['salar', 'omar'])).toBe('Report or block a player');
+  });
+
+  it('shows the button to the host once someone joined', async () => {
+    const h = handlers();
+    await render(
+      <HitDetails hit={{ ...base, role: 'host', joinable: false, players }} signedIn now={NOW} reportable={['nadia', 'omar']} {...h} />,
+    );
+    await fireEvent.press(screen.getByTestId('hit-report'));
+    expect(h.onReport).toHaveBeenCalled();
   });
 });

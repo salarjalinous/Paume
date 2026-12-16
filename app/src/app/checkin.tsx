@@ -13,6 +13,7 @@ import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
+import { isPreciseLocation, locationPermissionProps } from '@/lib/analytics/props';
 import { useProfile } from '@/lib/auth/profile';
 import { checkinAttester, prepareAttestKey } from '@/lib/checkin/attest-native';
 import { CheckinError, startCheckinSession, submitCheckin } from '@/lib/checkin/client';
@@ -23,6 +24,7 @@ import { useMyRecord } from '@/lib/checkin/mine';
 import type { CheckinSignals } from '@/lib/checkin/types';
 import { computeGoals, goalCelebration, type Goal } from '@/lib/goals/goals';
 import { accountStepParams } from '@/lib/navigation';
+import { extendedStreak } from '@/lib/streak/weekly';
 import { checkinSwapNotice, expectedCheckinRow, venueOf } from '@/lib/venues/venues';
 
 type Session = { id: string; nonce: string; openedAt: number };
@@ -49,11 +51,7 @@ export default function CheckinScreen() {
   const [goalsBefore, setGoalsBefore] = useState<Goal[] | null>(null);
 
   // Check-ins need precise location: with iOS approximate location the geofence proves nothing.
-  const precise = locPerm?.ios
-    ? locPerm.ios.accuracy === 'full'
-    : locPerm?.android
-      ? locPerm.android.accuracy === 'fine'
-      : true;
+  const precise = locPerm ? isPreciseLocation(locPerm) : true;
   const granted = !!locPerm?.granted && precise;
   const signedIn = !!profile?.username;
   // Reactive, so a hint for a court the map never loaded still gets its name once fetched.
@@ -116,7 +114,9 @@ export default function CheckinScreen() {
     }
     setError(null);
     setState({ kind: 'verifying' });
-    setGoalsBefore(record.mode === 'mine' && !record.error ? computeGoals(record.checkins, new Date()) : null);
+    track('checkin_started', {});
+    const recordBefore = record.mode === 'mine' && !record.error ? record.checkins : null;
+    setGoalsBefore(recordBefore ? computeGoals(recordBefore, new Date()) : null);
     const checkedInAt = new Date().toISOString();
     try {
       // The network steps share one timeout; on a weak signal they fail as offline instead of spinning.
@@ -146,6 +146,14 @@ export default function CheckinScreen() {
         points: result.points,
         new_court: result.new_court,
       });
+      // The first verified check-in of a week extends the streak: only the week count goes out.
+      if (result.status === 'verified' && recordBefore) {
+        const weeks = extendedStreak(
+          recordBefore.filter((c) => c.status === 'verified').map((c) => c.checkedInAt),
+          new Date(checkedInAt),
+        );
+        if (weeks !== null) track('streak_extended', { weeks });
+      }
       setState({ kind: 'done', result });
     } catch (e) {
       // The server may have used the session before the connection dropped.
@@ -205,7 +213,14 @@ export default function CheckinScreen() {
         <Pressable
           accessibilityRole="button"
           style={[styles.primary, { backgroundColor: theme.text }]}
-          onPress={() => (canAsk ? requestLoc() : Linking.openSettings())}>
+          onPress={() =>
+            canAsk
+              ? requestLoc().then(
+                  (perm) => track('permission_location_result', locationPermissionProps(perm, 'checkin')),
+                  () => undefined,
+                )
+              : Linking.openSettings()
+          }>
           <Text style={[styles.primaryText, { color: theme.background }]}>
             {canAsk ? 'Allow location' : 'Open Settings to allow'}
           </Text>

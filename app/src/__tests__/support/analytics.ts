@@ -33,8 +33,9 @@ export function expectNoPlace(props: Record<string, unknown>, ids: readonly stri
   expect(text).not.toMatch(UUID_PATTERN);
   expect(text).not.toMatch(COORDINATE_PAIR_PATTERN);
   for (const id of ids) expect(text).not.toContain(id);
-  // A character count is fine; the words typed are not (docs/analytics.md).
+  // A character count and a yes/no are fine; the words typed and the court are not
+  // (docs/analytics.md; the same reviewed exceptions as the leak test).
   for (const key of Object.keys(props)) {
-    if (key !== 'query_length') expect(key).not.toMatch(/court|venue|lat|lng|location|borough|code|query|name|text/i);
+    if (key !== 'query_length' && key !== 'new_court') expect(key).not.toMatch(/court|venue|lat|lng|location|borough|code|query|name|text/i);
   }
 }

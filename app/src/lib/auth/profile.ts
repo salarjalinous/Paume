@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { invalidate, invalidateAll, useTopicVersion } from '@/lib/data/refresh';
 import { forgetThisDevice } from '@/lib/notifications/api';
 import { clearRanking } from '@/lib/ranking/store';
+import { track } from '@/lib/analytics';
 import { getSupabase } from '@/lib/supabase';
 
 import { useSession } from './session';
@@ -99,9 +100,11 @@ export async function signOut(): Promise<void> {
   invalidateAll();
 }
 
-/** Deletes the account, check-ins, points, and photos, then signs out (which clears this phone's copy). */
+/** Deletes the account and everything tied to it (docs/privacy/data-map.md, Deletion), then signs out (which clears this phone's copy). */
 export async function deleteAccount(): Promise<void> {
   const { error } = await getSupabase()!.functions.invoke('delete-account', { method: 'POST' });
   if (error) throw new Error(error.message);
+  // From the anonymous install id, like every event; no account id goes to PostHog.
+  track('account_deleted', {});
   await signOut();
 }

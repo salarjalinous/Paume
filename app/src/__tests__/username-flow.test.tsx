@@ -7,7 +7,10 @@ import { Text } from 'react-native';
 import CheckinScreen from '@/app/checkin';
 import ChooseUsernameScreen from '@/app/choose-username';
 import SignInScreen from '@/app/sign-in';
+import { saveUsername } from '@/lib/auth/profile';
 import { accountStepParams, resumeAfterAccountStep } from '@/lib/navigation';
+
+import { captureAnalytics, expectNoPlace } from './support/analytics';
 
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/checkin/stamp', () => ({ LusiHicStamp: () => null }));
@@ -125,4 +128,36 @@ it('signing in from the check-in without a username goes to setup, still carryin
   await fireEvent.press(screen.getByLabelText('Continue with Google'));
   await waitFor(() => expect(screen).toHavePathname('/choose-username'));
   expect(screen).toHaveSearchParams({ next: 'checkin', courtId: 'sample-mccarren' });
+});
+
+describe('onboarding_completed', () => {
+  it('is sent once the username is saved, with no name or account id', async () => {
+    const analytics = captureAnalytics();
+    try {
+      await renderRouter(
+        { checkin: CheckinStub, 'choose-username': ChooseUsernameScreen },
+        { initialUrl: '/choose-username?next=checkin&courtId=sample-mccarren' },
+      );
+      await fireEvent.changeText(screen.getByPlaceholderText('username'), 'salar');
+      await fireEvent.press(screen.getByText('Continue'));
+      await waitFor(() => expect(analytics.events('onboarding_completed')).toEqual([{}]));
+      expectNoPlace(analytics.events('onboarding_completed')[0], ['salar', 'u1', 'sample-mccarren']);
+    } finally {
+      analytics.restore();
+    }
+  });
+
+  it('is not sent when the name is taken', async () => {
+    const analytics = captureAnalytics();
+    jest.mocked(saveUsername).mockResolvedValueOnce('taken');
+    try {
+      await renderRouter({ 'choose-username': ChooseUsernameScreen }, { initialUrl: '/choose-username' });
+      await fireEvent.changeText(screen.getByPlaceholderText('username'), 'salar');
+      await fireEvent.press(screen.getByText('Continue'));
+      await waitFor(() => expect(screen.getByText('That name is taken. Try another.')).toBeTruthy());
+      expect(analytics.events('onboarding_completed')).toEqual([]);
+    } finally {
+      analytics.restore();
+    }
+  });
 });

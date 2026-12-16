@@ -51,3 +51,14 @@ export function streakLine(playDates: readonly Date[], now: Date): string {
   if (thisWeek) return `${n}-week streak. This week is done.`;
   return `${n}-week streak. One match this week keeps it.`;
 }
+
+/**
+ * When a new verified check-in at `playedAt` is the first of its week, the streak length it
+ * makes (counting the weeks before it); otherwise null. `before` holds the player's earlier
+ * verified check-ins. Used for the `streak_extended` event, which carries only this number.
+ */
+export function extendedStreak(before: readonly Date[], playedAt: Date): number | null {
+  const week = key(weekStart(playedAt));
+  if (before.some((d) => key(weekStart(d)) === week)) return null;
+  return streakWeeks([...before, playedAt], playedAt);
+}

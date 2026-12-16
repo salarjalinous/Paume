@@ -52,7 +52,7 @@ it('warns before deleting, naming what goes', async () => {
   await fireEvent.press(screen.getByTestId('account-delete'));
   const [title, message] = alert.mock.calls[0];
   expect(title).toBe('Delete your account?');
-  expect(message).toBe('This deletes your check-ins, points, and photos. It cannot be undone.');
+  expect(message).toBe('This deletes your check-ins, points, ratings, rankings, saved courts, hits, friends, and photos. It cannot be undone.');
 });
 
 it('has a Theme setting that changes the theme', async () => {

@@ -35,10 +35,8 @@ export function trackScreen(name: string): void {
   getAnalytics()?.screen(safeScreenName(name));
 }
 
-/** Identify by Supabase user id only: no email, name or other traits. */
-export function identifyUser(userId: string): void {
-  getAnalytics()?.identify(userId);
-}
+// No identify call, on purpose: no account id goes to PostHog, so every event belongs to an
+// anonymous install id and retention is per install (docs/decisions.md, 2026-12-16).
 
 export async function setAnalyticsOptOut(optedOut: boolean): Promise<void> {
   const ph = getAnalytics();

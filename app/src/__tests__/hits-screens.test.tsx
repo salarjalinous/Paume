@@ -25,9 +25,15 @@ jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
 const mockSession: { value: unknown } = { value: null };
 jest.mock('@/lib/auth/session', () => ({ useSession: () => mockSession.value }));
 const mockGate: { value: string | undefined } = { value: 'ready' };
+const mockSafety = jest.fn();
+const mockSheet = jest.fn();
 jest.mock('@/lib/social/api', () => ({
   useSocialGate: () => ({ gate: mockGate.value, reload: jest.fn() }),
-  openSafetySheet: jest.fn(),
+  openSafetySheet: (...a: unknown[]) => mockSafety(...a),
+  sheet: (...a: unknown[]) => mockSheet(...a),
+}));
+jest.mock('@/lib/auth/profile', () => ({
+  useProfile: () => ({ profile: { id: 'u1', username: 'nadia', memberSince: '2026-12-13' }, reload: () => {} }),
 }));
 const mockLoadHit = jest.fn();
 const mockAnswer = jest.fn();
@@ -125,6 +131,56 @@ describe('/h/[code]', () => {
     await waitFor(() => expect(analytics.events('hit_shared')).toEqual([{ from: 'hit_page', completed: false }]));
     expectNoPlace(analytics.events('hit_shared')[0], ['sample-mccarren', 'Xq7k2mWp9rTa', 'Brooklyn']);
     analytics.restore();
+  });
+
+  it('reports the host from the link, telling moderators it came from a hit', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValue(hit);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-report')).toHaveTextContent('Report or block salar'));
+    await fireEvent.press(screen.getByTestId('hit-report'));
+    expect(mockSafety).toHaveBeenCalledWith({ username: 'salar', details: 'From a hit link.' }, expect.any(Function));
+  });
+
+  it("a player who is in can report the host or another player, never themselves, with the hit's note", async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValue({
+      ...hit,
+      role: 'in',
+      note: 'Bring balls',
+      players: [
+        { username: 'salar', host: true },
+        { username: 'nadia', host: false },
+        { username: 'omar', host: false },
+      ],
+    });
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-report')).toHaveTextContent('Report or block a player'));
+    await fireEvent.press(screen.getByTestId('hit-report'));
+    expect(mockSheet).toHaveBeenCalledWith('Report or block', ['salar', 'omar'], undefined, expect.any(Function));
+    // Picking omar opens the usual Report or Block sheet for omar.
+    mockSheet.mock.calls[0][3](1);
+    expect(mockSafety).toHaveBeenCalledWith(
+      { username: 'omar', details: "From a hit link. The hit's note: Bring balls" },
+      expect.any(Function),
+    );
+  });
+
+  it('the host can report a player who joined', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValue({
+      ...hit,
+      hostUsername: 'nadia',
+      role: 'host',
+      players: [
+        { username: 'nadia', host: true },
+        { username: 'omar', host: false },
+      ],
+    });
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-report')).toHaveTextContent('Report or block omar'));
+    await fireEvent.press(screen.getByTestId('hit-report'));
+    expect(mockSafety).toHaveBeenCalledWith({ username: 'omar', details: 'From a hit link.' }, expect.any(Function));
   });
 
   it('sends a player without confirmed age to the age gate before joining', async () => {
