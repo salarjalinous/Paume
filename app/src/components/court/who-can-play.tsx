@@ -2,12 +2,14 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
+import { Panel, PanelRow } from '@/components/ui/panel';
+import { Section } from '@/components/ui/section';
 import { BrandFonts, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import {
   accessHeadline,
   accessLinks,
   formatPrice,
+  priceParts,
   pricesSourceLine,
   type CourtAccessInfo,
 } from '@/lib/courts/access';
@@ -22,18 +24,16 @@ type Props = {
 
 /**
  * "Who can play": the access rule, who runs the court, what it costs, and where to book.
- * Prices are the venue's published prices with their source and date (docs/specs/court-access.md).
+ * Prices sit in a framed panel, like a price board at the desk: what each is for on the
+ * left, the figure on the right, and where the prices came from and when at the foot
+ * (docs/specs/court-access.md).
  */
 export function WhoCanPlay({ court, info, loaded }: Props) {
-  const theme = useTheme();
   const links = accessLinks(court, info);
   const source = pricesSourceLine(info.prices);
 
   return (
-    <View style={styles.section} testID="court-access">
-      <ThemedText type="heading" accessibilityRole="header">
-        Who can play
-      </ThemedText>
+    <Section title="Who can play" gap={Spacing.two} testID="court-access">
       <ThemedText style={styles.headline} testID="court-access-headline">
         {accessHeadline(court, info.operator)}
       </ThemedText>
@@ -49,29 +49,42 @@ export function WhoCanPlay({ court, info, loaded }: Props) {
       ) : null}
 
       {info.prices.length ? (
-        <View style={styles.prices} testID="court-prices">
-          {info.prices.map((p, i) => (
-            <View
-              key={`${p.label}-${i}`}
-              style={[styles.price, i > 0 && { borderTopColor: theme.rule, borderTopWidth: StyleSheet.hairlineWidth }]}
-              accessible
-              accessibilityLabel={`${p.label}: ${formatPrice(p)}${p.note ? `. ${p.note}` : ''}`}>
-              <View style={styles.priceLine}>
-                <ThemedText type="small" style={styles.priceLabel}>
-                  {p.label}
-                </ThemedText>
-                <ThemedText type="smallBold" style={styles.amount}>
-                  {formatPrice(p)}
-                </ThemedText>
-              </View>
-              {p.note ? (
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {p.note}
-                </ThemedText>
-              ) : null}
-            </View>
-          ))}
-        </View>
+        <Panel framed style={styles.prices} testID="court-prices">
+          {info.prices.map((p, i) => {
+            const { amount, unit } = priceParts(p);
+            return (
+              <PanelRow
+                key={`${p.label}-${i}`}
+                first={i === 0}
+                accessible
+                accessibilityLabel={`${p.label}: ${formatPrice(p)}${p.note ? `. ${p.note}` : ''}`}>
+                <View style={styles.priceLine}>
+                  <ThemedText type="small" style={styles.priceLabel}>
+                    {p.label}
+                  </ThemedText>
+                  <View style={styles.figure}>
+                    <ThemedText style={styles.amount}>{amount}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary" style={styles.unit}>
+                      {unit}
+                    </ThemedText>
+                  </View>
+                </View>
+                {p.note ? (
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {p.note}
+                  </ThemedText>
+                ) : null}
+              </PanelRow>
+            );
+          })}
+          {source ? (
+            <PanelRow>
+              <ThemedText type="caption" themeColor="textSecondary" testID="court-prices-source">
+                {source}
+              </ThemedText>
+            </PanelRow>
+          ) : null}
+        </Panel>
       ) : loaded && court.access !== 'public' ? (
         <ThemedText type="caption" themeColor="textSecondary" testID="court-prices-none">
           No published prices yet. Ask the venue.
@@ -85,23 +98,26 @@ export function WhoCanPlay({ court, info, loaded }: Props) {
           ))}
         </View>
       ) : null}
-
-      {source ? (
-        <ThemedText type="caption" themeColor="textSecondary" testID="court-prices-source">
-          {source}
-        </ThemedText>
-      ) : null}
-    </View>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: Spacing.five, gap: Spacing.two },
   headline: { fontFamily: BrandFonts.uiSemiBold, fontSize: 18, lineHeight: 24 },
   prices: { marginTop: Spacing.two },
-  price: { paddingVertical: Spacing.two + 2, gap: Spacing.half },
   priceLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.three },
   priceLabel: { flex: 1, minWidth: 0 },
-  amount: { fontSize: 15, textAlign: 'right', flexShrink: 0, maxWidth: '55%' },
+  // Figure and unit on one baseline; the unit wraps under, right aligned, only when it must.
+  figure: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    alignItems: 'baseline',
+    columnGap: Spacing.one,
+    flexShrink: 1,
+    maxWidth: '60%',
+  },
+  amount: { fontFamily: BrandFonts.display, fontSize: 20, lineHeight: 24, textAlign: 'right' },
+  unit: { textAlign: 'right' },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four },
 });

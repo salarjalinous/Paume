@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { createElement } from 'react';
@@ -12,6 +12,7 @@ import type { NearbyCourtRow } from '@/lib/courts/repository';
 import type { AreaWeather } from '@/lib/home/briefs';
 import { newYorkDowHour } from '@/lib/home/courts';
 import type { ActivityRow } from '@/lib/social/api';
+import { formatRecency } from '@/lib/time/recency';
 
 /** Drawings are hidden from screen readers, so queries for them include hidden elements. */
 const HIDDEN = { includeHiddenElements: true };
@@ -281,7 +282,8 @@ it('lists the nearest open courts before closer closed ones, with the facts play
 it('shows ratings only above the thresholds, always with a count (Rule 2), and typical busyness for this hour', async () => {
   await openHome();
   expect(await screen.findByTestId(`home-court-${courts.indoor.id}-rating`)).toHaveTextContent(
-    "Players' score 8.4 from 14 players, surface 4.2 of 5 from 12 players. Latest rating 3 days ago",
+    // A rating day reads as noon that day, so "3 days ago" before noon reads "2 days ago": take it from the formatter.
+    `Players' score 8.4 from 14 players, surface 4.2 of 5 from 12 players. Latest rating ${formatRecency(`${daysAgo(3)}T12:00:00`)}`,
   );
   expect(screen.queryByTestId(`home-court-${courts.bubble.id}-rating`)).toBeNull();
   expect(screen.queryByText(/9\.9/)).toBeNull();
@@ -306,7 +308,15 @@ it('shows fresh weather for the nearest borough with the wind line, plus sunset 
   );
   expect(screen.getByTestId('home-season')).toHaveTextContent(
     /^NYC Parks outdoor courts reopen in April\. 3 indoor and bubble venues within [\d.]+ mi are open$/,
-  );
+  );  // Sectioned, not floating (founder ask 2026-12-16): a chalk line opens each section, and the
+  // briefs sit in one framed panel with what each line is about beside it.
+  for (const id of ['home-courts', 'home-briefs']) {
+    expect(screen.getByTestId(`${id}-chalk`, { includeHiddenElements: true })).toBeTruthy();
+  }
+  const labels = within(screen.getByTestId('home-briefs'))
+    .getAllByText(/^(Weather|Light|Season|Streak)$/)
+    .map((t) => t.props.children);
+  expect(labels).toEqual(['Weather', 'Light', 'Season']);
 });
 
 it('hides the weather when it is stale or missing', async () => {

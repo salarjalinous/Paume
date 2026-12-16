@@ -16,6 +16,7 @@ import { MeterBar } from '@/components/ratings/meter-bar';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { Section } from '@/components/ui/section';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { COURT_M } from '@/lib/courts/geometry';
 import { useCourtAccess } from '@/hooks/use-court-access';
@@ -155,10 +156,7 @@ export default function CourtScreen() {
           <WhoCanPlay court={court} info={access.data} loaded={access.loaded} />
 
           {summary.live || summary.typical ? (
-            <View style={styles.section} testID="court-busy">
-              <ThemedText type="heading" accessibilityRole="header">
-                Busy now
-              </ThemedText>
+            <Section title="Busy now" gap={Spacing.two} testID="court-busy">
               {summary.live ? <BusyTicks {...summary.live} /> : null}
               {summary.typical ? (
                 <BusyHistogram
@@ -167,13 +165,10 @@ export default function CourtScreen() {
                   nowHour={new Date().getHours()}
                 />
               ) : null}
-            </View>
+            </Section>
           ) : null}
 
-          <View style={styles.section} testID="court-ratings">
-            <ThemedText type="heading" accessibilityRole="header">
-              What players say
-            </ThemedText>
+          <Section title="What players say" gap={Spacing.two} testID="court-ratings">
             {meters.length || summary.wait ? (
               <>
                 {summary.wait ? (
@@ -195,11 +190,11 @@ export default function CourtScreen() {
                 shows how many players rated it and when.
               </ThemedText>
             )}
-          </View>
+          </Section>
 
           <CourtBrief brief={brief.data} />
 
-          <View style={styles.block} testID="court-google">
+          <View style={styles.google} testID="court-google">
             {summaryLoaded && wantsGoogle(summary) ? (
               <GooglePlaceSection place={google.place} loading={google.loading} searchUrl={googleMapsSearchUrl(court)} />
             ) : summaryLoaded ? (
@@ -261,7 +256,7 @@ const styles = StyleSheet.create({
   facts: { marginTop: Spacing.four },
   status: { marginTop: Spacing.three, fontSize: 15 },
   block: { marginTop: Spacing.four, gap: Spacing.two },
-  section: { marginTop: Spacing.five, gap: Spacing.two },
+  google: { marginTop: Spacing.five, gap: Spacing.two },
   credit: { marginTop: Spacing.five },
   bar: {
     position: 'absolute',
