@@ -25,6 +25,7 @@ import {
   useSocialGate,
   type SocialGate,
 } from '@/lib/social/api';
+import { REPORT_THANKS } from '@/lib/social/rules';
 
 type State =
   | { kind: 'loading' }
@@ -103,7 +104,7 @@ export default function HitScreen() {
         try {
           await reportHit(c, REPORT_REASONS[j].value);
           alertModerators();
-          Alert.alert('Report sent', 'Thank you. A moderator reviews every report within a day.');
+          Alert.alert('Report sent', REPORT_THANKS);
         } catch (e) {
           Alert.alert('Report not sent', e instanceof Error ? e.message : undefined);
         }
