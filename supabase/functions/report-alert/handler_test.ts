@@ -19,6 +19,7 @@ function deps(queue: AlertReport[], failSend = false, signedIn = true) {
     log,
     d: {
       isSignedIn: () => Promise.resolve(signedIn),
+      cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret'),
       claim: () => Promise.resolve(queue.splice(0)),
       release: (ids: string[]) => {
         log.push(`release ${ids.join(',')}`);
@@ -61,6 +62,25 @@ Deno.test('refuses signed-out callers and other methods', async () => {
 Deno.test('email text names reason, people and a trimmed note', () => {
   const e = alertEmail([report('1', { reason: 'stalking', details: 'line one\nline two', reporter: null })]);
   assertEquals(e.subject, 'Paume report: stalking (checkin)');
-  assertStringIncludes(e.text, 'stalking, checkin by @bob, reported by deleted account');
+  assertStringIncludes(e.text, 'stalking, checkin by @bob, reported by a deleted account');
   assertStringIncludes(e.text, '"line one line two"');
+});
+
+const cron = (secret: string) => new Request('http://x', { method: 'POST', headers: { 'x-cron-secret': secret } });
+
+Deno.test('pg_cron flushes the queue with the secret, never without it', async () => {
+  const t = deps([report('1')], false, false);
+  assertEquals((await handleAlert(cron('wrong'), t.d)).status, 401);
+  assertEquals(t.log, []);
+  assertEquals(await (await handleAlert(cron('right-secret'), t.d)).json(), { sent: 1 });
+});
+
+Deno.test('names the word filter and a deleted reporter apart', () => {
+  const { text } = alertEmail([
+    report('1', { target_kind: 'tip', reporter: null, source: 'word_filter' }),
+    report('2', { reporter: null, source: 'user', reason: 'child_safety' }),
+  ]);
+  assertStringIncludes(text, 'reported by the word filter');
+  assertStringIncludes(text, 'reported by a deleted account');
+  assertStringIncludes(text, 'under 18 come first');
 });

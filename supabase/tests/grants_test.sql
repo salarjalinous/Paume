@@ -36,14 +36,16 @@ begin
   -- post_court_tip, delete_court_tip, report_court_condition and report_court_price write only
   -- the caller's own rows from their own verified check-ins (docs/specs/court-reports.md).
   -- save_hit_log and my_hit_logs write and read only the caller's own hit log (docs/specs/hit-log.md).
+  -- remove_hit_player acts only for the hit's host; report_hit files a report as the caller on a
+  -- hit they host, answered or hold a live link to (legal_safety_test).
   assert got = 'accept_terms,block_user,can_view_photo_object,cancel_hit,checkin_surface_form,court_busyness,court_friends,'
     'court_gallery,court_rating_trust,court_reports,court_summary,courts_live,create_hit,delete_checkin,'
     'delete_court_tip,delete_photo,end_follow,find_user,follow_requests_context,friends_activity,friends_feed,'
     'friends_photos,gallery_object_visible,hit_preview,hit_view,invite_preview,is_moderator,join_hit,leave_hit,'
     'mod_act,mod_evidence_decide,mod_photo_evidence,mod_reports,move_ranked_court,my_connections,my_court_rating,'
     'my_hit_logs,my_hits,my_invite_code,my_photos,photo_upload_allowed,played_with,post_court_tip,rate_court,'
-    'rating_form,redeem_invite,register_push_token,remove_ranked_court,report_busyness,report_content,'
-    'report_court_condition,report_court_price,report_user,request_follow,respond_follow,rotate_invite_code,'
+    'rating_form,redeem_invite,register_push_token,remove_hit_player,remove_ranked_court,report_busyness,'
+    'report_content,report_court_condition,report_court_price,report_hit,report_user,request_follow,respond_follow,rotate_invite_code,'
     'save_hit_log,save_ranking,set_age_band,set_checkin_surface,set_photo_sharing,start_photo,unblock_user,'
     'username_available,venue_summary',
     format('authenticated can call security definer functions: %s', got);
@@ -63,7 +65,8 @@ begin
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings',
                            'google_places_usage', 'area_weather_grid', 'brief_runs',
                            'notification_outbox', 'push_tickets',
-                           'court_tips', 'court_conditions', 'court_price_reports', 'court_alert_state'] loop
+                           'court_tips', 'court_conditions', 'court_price_reports', 'court_alert_state',
+                           'legal_holds', 'account_deletions'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')
@@ -193,6 +196,25 @@ begin
     and not has_column_privilege('authenticated', 'public.permit_wallet', 'reminded_for', 'update')
     and not has_table_privilege('authenticated', 'public.permit_wallet', 'truncate, references, trigger'),
     'clients can rewrite the permit wallet';
+
+  -- Legal holds and the deletion queue (counsel review 2026-12-16): service role and moderator
+  -- functions only. Clients never call the queue, the cron requests or the secret check.
+  foreach t in array array['account_deletion_begin(uuid)', 'account_deletions_due(integer)', 'cron_secret_ok(text)',
+                           'request_account_deletions()', 'request_report_alert()', 'user_on_hold(uuid)',
+                           'end_minor_social(uuid)', 'username_is_reserved(text)', 'claim_report_alerts(integer)'] loop
+    assert not has_function_privilege('anon', format('public.%s', t), 'execute')
+      and not has_function_privilege('authenticated', format('public.%s', t), 'execute'),
+      format('a client role can call %s', t);
+  end loop;
+  assert has_function_privilege('service_role', 'public.account_deletion_begin(uuid)', 'execute')
+    and has_function_privilege('service_role', 'public.account_deletions_due(integer)', 'execute')
+    and has_function_privilege('service_role', 'public.cron_secret_ok(text)', 'execute')
+    and has_function_privilege('service_role', 'public.claim_report_alerts(integer)', 'execute'),
+    'the service role cannot work the deletion queue or alerts';
+  -- A brief's pre-hold state is not for clients.
+  assert not has_column_privilege('anon', 'public.court_briefs', 'report_hold_from', 'select')
+    and not has_column_privilege('authenticated', 'public.court_briefs', 'report_hold_from', 'select'),
+    'clients can read why a brief was held';
 
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),

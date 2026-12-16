@@ -5,6 +5,8 @@
 begin;
 
 -- 1. No foreign key to an account or a profile blocks deletion: each one cascades or sets null.
+--    The one exception is legal_holds.user_id (restrict, by design): a held account must not be
+--    deleted from anywhere until the hold ends (docs/specs/social-safety.md, Holds).
 do $$
 declare bad text;
 begin
@@ -12,8 +14,14 @@ begin
   from pg_constraint c
   where c.contype = 'f'
     and c.confrelid in ('auth.users'::regclass, 'public.profiles'::regclass)
-    and c.confdeltype not in ('c', 'n');
+    and c.confdeltype not in ('c', 'n')
+    and c.conname <> 'legal_holds_user_id_fkey';
   assert bad is null, 'foreign keys that would block account deletion: ' || bad;
+  assert (select confdeltype from pg_constraint where conname = 'legal_holds_user_id_fkey') = 'r',
+    'legal holds no longer stop deletion';
+  -- Reports outlive their reporter (counsel review 2026-12-16).
+  assert (select confdeltype from pg_constraint where conname = 'content_reports_reporter_id_fkey') = 'n',
+    'reports cascade on the reporter''s deletion';
 end $$;
 
 -- 2. Every public table with a per-player column ties it to the account, so deletion reaches it.
@@ -48,7 +56,7 @@ declare t text;
 begin
   foreach t in array array['saved_courts', 'friend_invites', 'hits', 'hit_players', 'push_tokens',
                            'notification_prefs', 'notification_outbox', 'hit_logs', 'hit_log_partners',
-                           'permit_wallet'] loop
+                           'permit_wallet', 'account_deletions'] loop
     assert exists (
       select 1 from pg_constraint c
       where c.contype = 'f' and c.conrelid = format('public.%I', t)::regclass

@@ -39,11 +39,13 @@ jobs:
           done
       - name: Deploy
         run: |
-          for fn in checkin-session verify-checkin delete-account register-attest report-alert court-google; do
+          for fn in checkin-session verify-checkin register-attest court-google; do
             npx -y supabase@3.6.0 functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes \
               --import-map supabase/functions/deno.json
           done
-          for fn in area-weather push-send; do
+          # pg_cron calls these through pg_net with the x-cron-secret header; each checks its caller
+          # itself (delete-account and report-alert also accept a signed-in account).
+          for fn in area-weather push-send delete-account report-alert; do
             npx -y supabase@3.6.0 functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes \
               --import-map supabase/functions/deno.json --no-verify-jwt
           done

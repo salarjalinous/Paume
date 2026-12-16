@@ -178,7 +178,8 @@ it('the author sees their own tip, when others will see it, and can delete it', 
 it('report and block from a tip; signed out goes to sign-in', async () => {
   const os = Platform.OS;
   Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
-  const picks = [0, 3];
+  // Report, then the fifth reason (inaccurate, child safety, privacy, stalking, harassment).
+  const picks = [0, 4];
   const spy = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((_o, cb) => cb(picks.shift()!));
   await render(<CourtReports reports={reports()} onChanged={jest.fn()} />);
   await act(async () => {

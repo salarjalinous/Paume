@@ -6,31 +6,44 @@ import { getSupabase } from '@/lib/supabase';
  */
 
 export type ReportStatus = 'open' | 'actioned' | 'dismissed';
-export type ModAction = 'dismiss' | 'remove_content' | 'suspend' | 'unsuspend';
+export type ModAction = 'dismiss' | 'remove_content' | 'suspend' | 'unsuspend' | 'mark_under_18' | 'hold_account';
 
 export type ModReport = {
   id: string;
   created_at: string;
   status: ReportStatus;
   /** 'ratings': a court's ratings as a whole (target_id is the court); single ratings are never shown. */
-  target_kind: 'user' | 'checkin' | 'photo' | 'brief' | 'ratings' | 'tip';
+  target_kind: 'user' | 'checkin' | 'photo' | 'brief' | 'ratings' | 'tip' | 'hit';
   target_id: string;
   reason: string;
   details: string | null;
+  /** The reporter's username; null for the word filter (see source) or a deleted account. */
   reporter: string | null;
+  /** 'word_filter' when the filter held a tip; 'user' for every report a person filed. */
+  source?: 'user' | 'word_filter';
   target_user: string | null;
   target_suspended: boolean;
+  /** When the target account's legal hold ends, or null when it has none. */
+  target_held_until?: string | null;
+  /** Whether the target account is under 18 (self-declared or marked by a moderator). */
+  target_minor?: boolean;
   preview: string | null;
   removed: boolean;
   open_reports_on_target: number;
 };
 
-const URGENT = new Set(['stalking', 'harassment', 'hate', 'sexual']);
+const URGENT = new Set(['harassment', 'hate', 'sexual', 'privacy']);
 
-/** Urgent reasons first (stalking leads), then oldest first, so nothing waits behind spam. */
+/** How soon a report needs a moderator: child safety, then stalking, then other harm, then the rest. Matches report_urgency in SQL. */
+export function urgency(reason: string): number {
+  if (reason === 'child_safety') return 0;
+  if (reason === 'stalking') return 1;
+  return URGENT.has(reason) ? 2 : 3;
+}
+
+/** Most urgent first (child safety leads, then stalking), then oldest first, so nothing waits behind spam. */
 export function sortInbox(rows: readonly ModReport[]): ModReport[] {
-  const rank = (r: ModReport) => (r.reason === 'stalking' ? 0 : URGENT.has(r.reason) ? 1 : 2);
-  return [...rows].sort((a, b) => rank(a) - rank(b) || a.created_at.localeCompare(b.created_at));
+  return [...rows].sort((a, b) => urgency(a.reason) - urgency(b.reason) || a.created_at.localeCompare(b.created_at));
 }
 
 /** The actions that make sense for a report, in the order the sheet shows them. */
@@ -39,7 +52,11 @@ export function actionsFor(r: ModReport): ModAction[] {
   if (r.status === 'open') out.push('dismiss');
   // A court's ratings are reviewed in the rating hold queue (resolve_rating_hold), never taken down from here.
   if (r.target_kind !== 'user' && r.target_kind !== 'ratings' && !r.removed) out.push('remove_content');
-  if (r.target_user) out.push(r.target_suspended ? 'unsuspend' : 'suspend');
+  if (r.target_user) {
+    out.push(r.target_suspended ? 'unsuspend' : 'suspend');
+    if (!r.target_minor) out.push('mark_under_18');
+    out.push('hold_account');
+  }
   return out;
 }
 
@@ -48,16 +65,49 @@ export const ACTION_LABELS: Record<ModAction, string> = {
   remove_content: 'Take it down',
   suspend: 'Suspend from Social',
   unsuspend: 'Lift suspension',
+  mark_under_18: 'Mark under 18',
+  hold_account: 'Hold account',
 };
+
+/** The action's label for this report: a running hold can only be extended. */
+export function actionLabel(r: ModReport, a: ModAction): string {
+  return a === 'hold_account' && r.target_held_until ? 'Extend the hold' : ACTION_LABELS[a];
+}
+
+/** Who filed it, as the inbox says it. */
+export function reporterLabel(r: Pick<ModReport, 'reporter' | 'source'>): string {
+  if (r.source === 'word_filter') return 'the word filter';
+  return r.reporter ?? 'a deleted account';
+}
+
+/** What a confirmed action does, said before it happens. */
+export function confirmBody(r: ModReport, action: ModAction): string {
+  switch (action) {
+    case 'suspend':
+      return `${r.target_user} loses Social, and their follows end. Check-ins still work.`;
+    case 'remove_content':
+      return r.target_kind === 'hit'
+        ? 'The hit is cancelled and its link says so. Players are told the host cancelled it.'
+        : 'It disappears from friends’ activity, the court page or a shared link. The owner keeps their own copy.';
+    case 'mark_under_18':
+      return `${r.target_user} is treated as 13 to 17: their follows end, they leave upcoming hits, hits they host are cancelled, and their tips stop showing. Check-ins still work.`;
+    case 'hold_account':
+      return `Everything tied to ${r.target_user} is kept for a year, and the account cannot be deleted until the hold ends. They are not told. ${ACTION_LABELS.hold_account} again to extend it.`;
+    default:
+      return `${r.target_user} gets Social and sharing back. Their old follows do not return.`;
+  }
+}
 
 export function targetLabel(r: ModReport): string {
   const who = r.target_user ?? 'a deleted account';
   if (r.target_kind === 'checkin') return `Check-in by ${who}${r.preview ? ` at ${r.preview}` : ''}`;
   if (r.target_kind === 'ratings') return r.details?.startsWith('Ratings at ') ? r.details : "A court's ratings";
-  // Tips preview their words and court; a tip the word filter held has "word filter" as the reporter.
+  // Tips preview their words and court.
   if (r.target_kind === 'tip') return `Tip by ${who}${r.preview ? `: ${r.preview}` : ''}`;
   if (r.target_kind === 'photo') return `Photo by ${who}${r.preview ? ` at ${r.preview}` : ''}`;
-  if (r.target_kind === 'brief') return 'A court brief';
+  // The server's own record of the hit (court, time, host, the real note), never the reporter's words.
+  if (r.target_kind === 'hit') return `Hit, reporting ${who}${r.preview ? `. ${r.preview}` : ''}`;
+  if (r.target_kind === 'brief') return r.preview ? `A court brief. ${r.preview}` : 'A court brief';
   return `Account ${who}`;
 }
 

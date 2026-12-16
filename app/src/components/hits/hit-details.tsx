@@ -37,6 +37,8 @@ type Props = {
   /** Usernames the viewer can report or block from here: the host, and for players who are in, the others in. */
   reportable?: readonly string[];
   onReport?: () => void;
+  /** The host takes a player out (remove_hit_player). Shown to the host only. */
+  onRemove?: (username: string) => void;
 };
 
 /**
@@ -75,6 +77,7 @@ export function HitDetails({
   onDirections,
   reportable = [],
   onReport,
+  onRemove,
 }: Props) {
   const phase = hitPhase(hit, now);
   const level = levelLabel(hit.level);
@@ -162,14 +165,24 @@ export function HitDetails({
       {member && hit.players?.length ? (
         <Section title="Who's in" testID="hit-players">
           {hit.players.map((p) => (
-            <ThemedText key={p.username} type="default" testID={`hit-player-${p.username}`}>
-              {p.username}
-              {p.host ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {'  '}host
-                </ThemedText>
+            <View key={p.username} style={styles.player}>
+              <ThemedText type="default" testID={`hit-player-${p.username}`}>
+                {p.username}
+                {p.host ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {'  '}host
+                  </ThemedText>
+                ) : null}
+              </ThemedText>
+              {hit.role === 'host' && !p.host && phase !== 'over' && onRemove ? (
+                <TextButton
+                  label="Remove"
+                  accessibilityLabel={`Remove ${p.username} from this hit`}
+                  onPress={() => onRemove(p.username)}
+                  testID={`hit-remove-${p.username}`}
+                />
               ) : null}
-            </ThemedText>
+            </View>
           ))}
         </Section>
       ) : null}
@@ -197,5 +210,6 @@ const styles = StyleSheet.create({
   note: { marginTop: Spacing.three },
   actions: { marginTop: Spacing.five, gap: Spacing.two },
   more: { marginTop: Spacing.five },
+  player: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   privacy: { marginTop: Spacing.five },
 });

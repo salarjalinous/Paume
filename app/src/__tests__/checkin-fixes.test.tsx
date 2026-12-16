@@ -16,6 +16,8 @@ import type { VerifyResponse } from '@/lib/checkin/types';
 jest.mock('@/global.css', () => ({}));
 jest.mock('@/components/checkin/stamp', () => ({ LusiHicStamp: () => null }));
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
+// The gate deletes an under-13 account through the profile module; not exercised here (under-13.test.tsx).
+jest.mock('@/lib/auth/profile', () => ({ AccountDeletionHeld: Error, deleteAccount: jest.fn(), signOut: jest.fn() }));
 
 const mockRecord: { checkins: MyCheckin[] } = { checkins: [] };
 jest.mock('@/lib/checkin/mine', () => ({
@@ -162,10 +164,11 @@ describe('one gate for age and terms', () => {
 
   it('under 18: the band is saved, the terms are not, and Friends stays closed', async () => {
     await renderRouter(routes, { initialUrl: '/friends/gate?next=invite' });
-    await fireEvent.changeText(screen.getByTestId('age-year'), '2015');
+    // 13 to 17 (under 13 deletes the account instead: under-13.test.tsx).
+    await fireEvent.changeText(screen.getByTestId('age-year'), String(new Date().getFullYear() - 15));
     await fireEvent.press(screen.getByTestId('gate-continue'));
     expect(await screen.findByTestId('gate-under-18')).toHaveTextContent(/18 and over/);
-    expect(mockSetAge).toHaveBeenCalledWith('under_13');
+    expect(mockSetAge).toHaveBeenCalledWith('13_17');
     expect(mockAccept).not.toHaveBeenCalled();
     expect(screen).toHavePathname('/friends/gate');
   });

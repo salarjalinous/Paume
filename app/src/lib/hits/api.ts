@@ -181,6 +181,30 @@ export async function cancelHit(code: string): Promise<void> {
   if (error) throw hitErrorMessage(error);
 }
 
+/**
+ * The host takes a player out of their hit (remove_hit_player). The player cannot say they are
+ * in again, gets no reminder, and is not told.
+ */
+export async function removeHitPlayer(code: string, username: string): Promise<void> {
+  const { error } = await db().rpc('remove_hit_player', { p_code: code, p_username: username });
+  if (error) throw hitErrorMessage(error);
+}
+
+/**
+ * Reports a hit (report_hit): the host by default, or one of its players. The server records the
+ * court, the time and the hit's own note for moderators, so nothing typed here stands in for it.
+ * Works for 7 days after the start for the host and anyone who answered, even once the link is
+ * dead. The server answers the same whether or not the report was filed.
+ */
+export async function reportHit(code: string, reason: string, username?: string | null): Promise<void> {
+  const { error } = await db().rpc('report_hit', { p_code: code, p_reason: reason, p_username: username ?? null });
+  if (error) {
+    if (/too many report/.test(error.message))
+      throw new HitError('You have sent a lot of reports today. Email hello@playpaume.com if it is urgent.', 'rejected');
+    throw hitErrorMessage(error);
+  }
+}
+
 type MyHitRow = {
   code: string;
   status: HitStatus;

@@ -1,9 +1,9 @@
 import { assertEquals, assertRejects } from '@std/assert';
 
-import { handleDelete, PAGE } from './handler.ts';
+import { handleDelete, HELD_MESSAGE, PAGE } from './handler.ts';
 
 // A fake court-photos folder: list() pages by offset and limit like Storage does.
-function deps(files: string[], evidence: string[] = []) {
+function deps(files: string[], evidence: string[] = [], opts: { held?: boolean; queue?: string[] } = {}) {
   const store = [...files].sort();
   const log: string[] = [];
   return {
@@ -11,6 +11,9 @@ function deps(files: string[], evidence: string[] = []) {
     store,
     d: {
       userFromRequest: (r: Request) => Promise.resolve(r.headers.get('authorization') ? { id: 'u1' } : null),
+      begin: (_id: string) => Promise.resolve(opts.held ? ('held' as const) : ('ok' as const)),
+      cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret'),
+      due: (_limit: number) => Promise.resolve([...(opts.queue ?? [])]),
       evidencePaths: (id: string) => {
         log.push(`evidence ${id}`);
         return Promise.resolve([...evidence]);
@@ -84,4 +87,31 @@ Deno.test('never deletes outside the user folder', async () => {
   const t = deps(['u2/x.jpg']);
   await assertRejects(() => handleDelete(post(), t.d));
   assertEquals(t.log, ['evidence u1']);
+});
+
+Deno.test('a held account is not deleted and the caller hears why', async () => {
+  const t = deps(['u1/a.jpg'], [], { held: true });
+  const res = await handleDelete(post(), t.d);
+  assertEquals(res.status, 409);
+  assertEquals(await res.json(), { error: 'held', message: HELD_MESSAGE });
+  assertEquals(t.store, ['u1/a.jpg']);
+  assertEquals(t.log, []);
+});
+
+const cron = (secret: string) => new Request('http://x', { method: 'POST', headers: { 'x-cron-secret': secret } });
+
+Deno.test('pg_cron deletes the queued accounts with the secret, never without it', async () => {
+  const t = deps([], [], { queue: ['u7', 'u8'] });
+  assertEquals((await handleDelete(cron('wrong'), t.d)).status, 401);
+  assertEquals(t.log, []);
+  const res = await handleDelete(cron('right-secret'), t.d);
+  assertEquals(await res.json(), { deleted: 2, failed: 0 });
+  assertEquals(t.log, ['evidence u7', 'user u7', 'evidence u7', 'evidence u8', 'user u8', 'evidence u8']);
+});
+
+Deno.test('one failed account does not stop the queue', async () => {
+  const t = deps([], [], { queue: ['u7', 'u8'] });
+  const ok = t.d.deleteUser;
+  t.d.deleteUser = (id: string) => (id === 'u7' ? Promise.reject(new Error('auth down')) : ok(id));
+  assertEquals(await (await handleDelete(cron('right-secret'), t.d)).json(), { deleted: 1, failed: 1 });
 });

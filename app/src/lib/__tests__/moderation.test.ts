@@ -1,4 +1,4 @@
-import { actionsFor, sortInbox, targetLabel, type ModReport } from '@/lib/moderation/api';
+import { actionLabel, actionsFor, confirmBody, reporterLabel, sortInbox, targetLabel, type ModReport } from '@/lib/moderation/api';
 
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
 
@@ -30,11 +30,17 @@ it('puts stalking, then other harm, ahead of spam, oldest first within each', ()
 });
 
 it('offers only actions that fit the report', () => {
-  expect(actionsFor(r({}))).toEqual(['dismiss', 'remove_content', 'suspend']);
-  expect(actionsFor(r({ target_kind: 'user' }))).toEqual(['dismiss', 'suspend']);
+  expect(actionsFor(r({}))).toEqual(['dismiss', 'remove_content', 'suspend', 'mark_under_18', 'hold_account']);
+  expect(actionsFor(r({ target_kind: 'user' }))).toEqual(['dismiss', 'suspend', 'mark_under_18', 'hold_account']);
+  // Someone already under 18 is not marked again.
+  expect(actionsFor(r({ target_kind: 'user', target_minor: true }))).toEqual(['dismiss', 'suspend', 'hold_account']);
   // A court's ratings go to the rating hold review; there is nothing to take down or suspend here.
   expect(actionsFor(r({ target_kind: 'ratings', target_user: null }))).toEqual(['dismiss']);
-  expect(actionsFor(r({ status: 'actioned', removed: true, target_suspended: true }))).toEqual(['unsuspend']);
+  expect(actionsFor(r({ status: 'actioned', removed: true, target_suspended: true }))).toEqual([
+    'unsuspend',
+    'mark_under_18',
+    'hold_account',
+  ]);
   expect(actionsFor(r({ status: 'actioned', target_user: null, removed: true }))).toEqual([]);
 });
 
@@ -51,5 +57,34 @@ it('labels a tip report with its words and court, and photo and brief reports pl
   );
   expect(targetLabel(r({ target_kind: 'photo', preview: 'CR Parks' }))).toBe('Photo by bob at CR Parks');
   expect(targetLabel(r({ target_kind: 'brief', target_user: null }))).toBe('A court brief');
-  expect(actionsFor(r({ target_kind: 'tip' }))).toEqual(['dismiss', 'remove_content', 'suspend']);
+  expect(targetLabel(r({ target_kind: 'brief', target_user: null, preview: 'LS Park: Players say' }))).toBe(
+    'A court brief. LS Park: Players say',
+  );
+  expect(actionsFor(r({ target_kind: 'tip' }))).toEqual(['dismiss', 'remove_content', 'suspend', 'mark_under_18', 'hold_account']);
+});
+
+it('puts child safety first, then stalking, then other harm, then the rest', () => {
+  const rows = [
+    r({ id: 'stalk', reason: 'stalking', created_at: '2026-12-14T01:00:00Z' }),
+    r({ id: 'spam', reason: 'spam', created_at: '2026-12-14T00:00:00Z' }),
+    r({ id: 'privacy', reason: 'privacy' }),
+    r({ id: 'child', reason: 'child_safety', created_at: '2026-12-14T12:00:00Z' }),
+  ];
+  expect(sortInbox(rows).map((x) => x.id)).toEqual(['child', 'stalk', 'privacy', 'spam']);
+});
+
+it('says the word filter only for filter reports, and a deleted account otherwise', () => {
+  expect(reporterLabel({ reporter: null, source: 'word_filter' })).toBe('the word filter');
+  expect(reporterLabel({ reporter: null, source: 'user' })).toBe('a deleted account');
+  expect(reporterLabel({ reporter: 'amy', source: 'user' })).toBe('amy');
+});
+
+it('labels a hit report from the server record, and a running hold as one to extend', () => {
+  const hit = r({ target_kind: 'hit', preview: 'Hit at LS Park, Dec 19 9:00 AM. Host bob. Note: Bring balls', details: 'ignore me' });
+  expect(targetLabel(hit)).toBe('Hit, reporting bob. Hit at LS Park, Dec 19 9:00 AM. Host bob. Note: Bring balls');
+  expect(actionLabel(r({}), 'hold_account')).toBe('Hold account');
+  expect(actionLabel(r({ target_held_until: '2027-12-16T00:00:00Z' }), 'hold_account')).toBe('Extend the hold');
+  expect(confirmBody(r({}), 'hold_account')).toMatch(/kept for a year/);
+  expect(confirmBody(r({}), 'mark_under_18')).toMatch(/13 to 17/);
+  expect(confirmBody(hit, 'remove_content')).toMatch(/cancelled/);
 });
