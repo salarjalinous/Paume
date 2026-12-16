@@ -10,7 +10,7 @@ import { useCallback, useSyncExternalStore } from 'react';
  * Dependency-free on purpose: a few topics and a counter do not need a query library.
  * Screens opt in to focus and foreground refreshes with the hooks in `use-refresh.ts`.
  */
-export type Topic = 'checkins' | 'profile' | 'court-summary' | 'location' | 'ranking' | 'saved' | 'logged';
+export type Topic = 'checkins' | 'profile' | 'court-summary' | 'location' | 'ranking' | 'saved' | 'logged' | 'hitlog';
 
 export const ALL_TOPICS: readonly Topic[] = [
   'checkins',
@@ -20,6 +20,7 @@ export const ALL_TOPICS: readonly Topic[] = [
   'ranking',
   'saved',
   'logged',
+  'hitlog',
 ];
 
 /** A focus or foreground refresh skips data reloaded more recently than this. Writes always reload. */
@@ -33,6 +34,7 @@ const versions: Record<Topic, number> = {
   ranking: 0,
   saved: 0,
   logged: 0,
+  hitlog: 0,
 };
 const refreshedAt: Record<Topic, number> = {
   checkins: 0,
@@ -42,6 +44,7 @@ const refreshedAt: Record<Topic, number> = {
   ranking: 0,
   saved: 0,
   logged: 0,
+  hitlog: 0,
 };
 const listeners = new Set<() => void>();
 

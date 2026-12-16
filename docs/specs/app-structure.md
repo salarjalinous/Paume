@@ -10,7 +10,7 @@ Status: v3, 2026-12-15. Tabs renamed and reordered with the founder's OK (Map, R
 | Map | `(tabs)/index` | Opens with a view and filters from route params (`view=list`, `filter=open`), as Home's "See all on the map" does. Map of courts drawn as small courts in their surface color, search by court, park, neighborhood or borough (typos allowed), filters (open today, indoor, surfaces, lights, public, pay to play, clubs) answered by the server across 10 km with the nearest match named when none is near, list rows with an open line and a source label, a "Winter guides" link at the top of the list, selected-court sheet (Check in here, Court page), list mode, data credit |
 | Ranked | `(tabs)/ranked` | Your ranked list, best first, and players' top courts (score with 10 players or more, always beside the count) |
 | Friends | `(tabs)/social` | Friends activity (court and day), find friends, requests; can be hidden by a PostHog flag |
-| Stadium | `(tabs)/profile` | your figures (courts, boroughs, week streak); before the first check-in, "Next up" (a court open this week and how check-in works); surfaces played drawn as courts; NYC goals; your top courts from your ranking, your courts by plays, points |
+| Stadium | `(tabs)/profile` | your figures (courts, boroughs, week streak); before the first check-in, "Next up" (a court open this week and how check-in works); surfaces played drawn as courts; NYC goals; the Court Passport (`passport`); "Played with" and doubles counts and "Your <year>" (`year`) from the private hit log (`docs/specs/hit-log.md`); your top courts from your ranking, your courts by plays, points |
 
 Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*` (including `friends/invite` and the full-screen `friends/qr`), `moderation`, `share-stamp` (modal), `u/[code]` (friend invite), `c/[id]` (redirects to `court/[id]`), `guides/index` and `guides/[id]` (winter guides).
 
@@ -29,6 +29,8 @@ Without the app, each path opens a static page on playpaume.com that says what P
 ## Share
 
 - Friend invite: "Invite a friend" on the Friends tab, the requests screen and Stadium opens `friends/invite`: the link, Share link (the system share sheet with one line saying what Paume is), Show QR code (full screen, black on white), Make a new link.
+- Hit log: "Add to your hit log" on a check-in's result and "Add hit log" or "Edit hit log" on each check-in in the list open `hit-log/[checkinId]` (private notes; `docs/specs/hit-log.md`).
+- Year: "Your <year>" on Stadium opens `year`, which shares a counts-only card the same way as the stamp (below).
 - Stamp: "Share stamp" on a verified check-in's result, and "Share your last stamp" on Stadium, open `share-stamp`, which shows the exact image first: the existing stamp (still), the wordmark and playpaume.com. Only Share makes the image (`react-native-view-shot`) and opens the share sheet (`expo-sharing`). It holds the username, the day and the court's public name, never a time or a location, and pending check-ins have none.
 
 ## Rules
