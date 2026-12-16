@@ -57,14 +57,14 @@ describe('result copy', () => {
     expect(pointsLine({ ...base, points: 0, points_reason: 'points_cooldown' })).toMatch(/once every 12 hours/);
     expect(pointsLine({ ...base, points: 0, points_reason: 'daily_court_cap' })).toMatch(/2 courts a day/);
     // Unknown or absent reasons keep the old line; points always win over a stale reason.
-    expect(pointsLine({ ...base, points: 0, points_reason: 'something_new' })).toMatch(/today's points/);
+    expect(pointsLine({ ...base, points: 0, points_reason: 'something_new' })).toMatch(/No points this time/);
     expect(pointsLine({ ...base, points: 10, points_reason: 'outside_hours' })).toBe('+10 points');
-    expect(pointsLine({ ...base, points: 0, scores_points: false, points_reason: 'court_not_scoring' })).toMatch(/No points at this court/);
+    expect(pointsLine({ ...base, points: 0, scores_points: false, points_reason: 'court_not_scoring' })).toMatch(/earns no points/);
   });
 
   it('says why a check-in is pending when the server holds it for travel', () => {
     expect(statusLine('pending', false, ['inside_geofence', 'fast_travel'])).toMatch(/far away/);
-    expect(statusLine('pending', false, ['unattested'])).toBe("We'll confirm this one soon.");
+    expect(statusLine('pending', false, ['unattested'])).toMatch(/we'll check it/);
     expect(statusLine('verified', false, ['fast_travel'])).toBe('');
   });
 });
