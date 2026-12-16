@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { deleteAccount, loadProfile, signOut } from '@/lib/auth/profile';
+import { AccountDeletionHeld, deleteAccount, loadProfile, signOut } from '@/lib/auth/profile';
 
 import { captureAnalytics, expectNoPlace } from '@/__tests__/support/analytics';
 
@@ -89,4 +89,22 @@ describe('account_deleted', () => {
       analytics.restore();
     }
   });
+});
+
+it('a legal hold stops the deletion with the server\'s message and keeps the phone signed in', async () => {
+  const analytics = captureAnalytics();
+  mockSignOut.mockClear();
+  const message = 'This account is on hold, so it cannot be deleted yet.';
+  mockInvoke.mockImplementationOnce(
+    async () => ({ error: { message: 'non-2xx', context: { json: async () => ({ error: 'held', message }) } } }) as never,
+  );
+  try {
+    const err = await deleteAccount().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AccountDeletionHeld);
+    expect((err as Error).message).toBe(message);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(analytics.events('account_deleted')).toEqual([]);
+  } finally {
+    analytics.restore();
+  }
 });

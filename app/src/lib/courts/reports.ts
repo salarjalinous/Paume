@@ -299,9 +299,10 @@ export function parseDollars(text: string): number | null {
 
 export const TIP_REPORT_REASONS = [
   { value: 'inaccurate', label: 'Wrong or out of date' },
+  { value: 'child_safety', label: 'Involves someone under 18' },
   { value: 'privacy', label: 'Names or exposes a person' },
   { value: 'stalking', label: 'Following me or sharing where I am' },
-  { value: 'harassment', label: 'Harassment or bullying' },
+  { value: 'harassment', label: 'Threats, harassment or bullying' },
   { value: 'hate', label: 'Hate or abuse' },
   { value: 'sexual', label: 'Sexual content' },
   { value: 'spam', label: 'Spam or advertising' },

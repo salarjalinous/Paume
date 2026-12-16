@@ -7,7 +7,7 @@ import { ThemePicker } from '@/components/ui/theme-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { analyticsOptedOut, setAnalyticsOptOut } from '@/lib/analytics';
-import { deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
+import { AccountDeletionHeld, deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
 import { isModerator } from '@/lib/moderation/api';
 import { getSupabase } from '@/lib/supabase';
 
@@ -50,8 +50,9 @@ export default function AccountScreen() {
             try {
               await deleteAccount();
               router.dismissAll();
-            } catch {
-              Alert.alert('Could not delete', 'Check your connection and try again.');
+            } catch (e) {
+              if (e instanceof AccountDeletionHeld) Alert.alert('Deletion is on hold', e.message);
+              else Alert.alert('Could not delete', 'Check your connection and try again.');
             } finally {
               setBusy(false);
             }

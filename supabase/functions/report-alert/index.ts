@@ -14,6 +14,11 @@ Deno.serve((req) =>
       const { data } = await admin.auth.getUser(jwt);
       return Boolean(data.user);
     },
+    async cronSecretOk(secret) {
+      const { data, error } = await admin.rpc('cron_secret_ok', { p_secret: secret });
+      if (error) throw new Error(`cron_secret_ok: ${error.message}`);
+      return data === true;
+    },
     async claim() {
       const { data, error } = await admin.rpc('claim_report_alerts', { p_limit: 50 });
       if (error) throw new Error(error.message);

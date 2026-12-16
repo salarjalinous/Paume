@@ -68,6 +68,8 @@ it('asks before suspending, then records the action', async () => {
     'Dismiss, no action',
     'Take it down',
     'Suspend from Social',
+    'Mark under 18',
+    'Hold account',
     'Cancel',
   ]);
   sheet[2].onPress?.();
@@ -83,4 +85,28 @@ it('shows why the inbox is closed to non-moderators', async () => {
   (loadReports as jest.Mock).mockRejectedValue(new Error('Moderators only.'));
   await renderScreen();
   await waitFor(() => expect(screen.getByText('Moderators only.')).toBeTruthy());
+});
+
+it('holds an account after a confirmation, and says who is held or under 18', async () => {
+  (loadReports as jest.Mock).mockResolvedValue([
+    report({ id: 'r3', reason: 'child_safety', target_kind: 'user', preview: null, target_minor: true }),
+    report({ id: 'r4', reason: 'spam', reporter: null, source: 'word_filter', target_held_until: '2027-12-16T00:00:00Z' }),
+  ]);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderScreen();
+  await waitFor(() => expect(screen.getByTestId('report-r3')).toBeTruthy());
+  expect(screen.getAllByTestId(/^report-/).map((n) => n.props.testID)).toEqual(['report-r3', 'report-r4']);
+  expect(screen.getByTestId('report-r3')).toHaveTextContent(/involves someone under 18/);
+  expect(screen.getByTestId('report-r3')).toHaveTextContent(/under 18/);
+  expect(screen.getByTestId('report-r4')).toHaveTextContent(/from the word filter/);
+  expect(screen.getByTestId('report-r4')).toHaveTextContent(/on hold until/);
+  await fireEvent.press(screen.getByTestId('report-r3'));
+  const sheet = alert.mock.calls[0][2]!;
+  expect(sheet.map((b) => b.text)).toEqual(['Dismiss, no action', 'Suspend from Social', 'Hold account', 'Cancel']);
+  sheet[2].onPress?.();
+  const [title, body, confirm] = alert.mock.calls[1];
+  expect(title).toBe('Hold account');
+  expect(body).toMatch(/cannot be deleted until the hold ends/);
+  confirm!.find((b) => b.text === 'Confirm')?.onPress?.();
+  await waitFor(() => expect(actOnReport).toHaveBeenCalledWith('r3', 'hold_account'));
 });

@@ -18,6 +18,21 @@ Deno.serve((req) =>
       const { data } = await admin.auth.getUser(jwt);
       return data.user ? { id: data.user.id } : null;
     },
+    async begin(userId) {
+      const { data, error } = await admin.rpc('account_deletion_begin', { p_user_id: userId });
+      if (error) throw new Error(error.message);
+      return data as 'ok' | 'held' | 'gone';
+    },
+    async cronSecretOk(secret) {
+      const { data, error } = await admin.rpc('cron_secret_ok', { p_secret: secret });
+      if (error) throw new Error(`cron_secret_ok: ${error.message}`);
+      return data === true;
+    },
+    async due(limit) {
+      const { data, error } = await admin.rpc('account_deletions_due', { p_limit: limit });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as string[];
+    },
     async evidencePaths(userId) {
       const { data, error } = await admin.rpc('account_evidence_paths', { p_user_id: userId });
       if (error) throw new Error(error.message);

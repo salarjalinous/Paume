@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { Alert, Share } from 'react-native';
 
 import type { HitView } from '@/lib/hits/api';
 
@@ -31,6 +31,11 @@ jest.mock('@/lib/social/api', () => ({
   useSocialGate: () => ({ gate: mockGate.value, reload: jest.fn() }),
   openSafetySheet: (...a: unknown[]) => mockSafety(...a),
   sheet: (...a: unknown[]) => mockSheet(...a),
+  alertModerators: jest.fn(),
+  REPORT_REASONS: [
+    { value: 'child_safety', label: 'Involves someone under 18' },
+    { value: 'spam', label: 'Spam' },
+  ],
 }));
 jest.mock('@/lib/auth/profile', () => ({
   useProfile: () => ({ profile: { id: 'u1', username: 'nadia', memberSince: '2026-12-13' }, reload: () => {} }),
@@ -38,6 +43,8 @@ jest.mock('@/lib/auth/profile', () => ({
 const mockLoadHit = jest.fn();
 const mockAnswer = jest.fn();
 const mockCreate = jest.fn();
+const mockRemove = jest.fn();
+const mockReportHit = jest.fn();
 jest.mock('@/lib/hits/api', () => {
   const actual = jest.requireActual('@/lib/hits/api');
   return {
@@ -45,6 +52,8 @@ jest.mock('@/lib/hits/api', () => {
     loadHit: (...a: unknown[]) => mockLoadHit(...a),
     answerHit: (...a: unknown[]) => mockAnswer(...a),
     createHit: (...a: unknown[]) => mockCreate(...a),
+    removeHitPlayer: (...a: unknown[]) => mockRemove(...a),
+    reportHit: (...a: unknown[]) => mockReportHit(...a),
     loadPlanFacts: async () => ({ status: 'open', seasonOpenMd: null, seasonCloseMd: null, hours: null }),
   };
 });
@@ -133,16 +142,16 @@ describe('/h/[code]', () => {
     analytics.restore();
   });
 
-  it('reports the host from the link, telling moderators it came from a hit', async () => {
+  it('reports the host from the link as a hit report (the server adds the note)', async () => {
     mockSession.value = { user: { id: 'u1' } };
     mockLoadHit.mockResolvedValue(hit);
     await render(<HitScreen />);
     await waitFor(() => expect(screen.getByTestId('hit-report')).toHaveTextContent('Report or block salar'));
     await fireEvent.press(screen.getByTestId('hit-report'));
-    expect(mockSafety).toHaveBeenCalledWith({ username: 'salar', details: 'From a hit link.' }, expect.any(Function));
+    expect(mockSafety).toHaveBeenCalledWith({ username: 'salar', hitCode: 'Xq7k2mWp9rTa' }, expect.any(Function));
   });
 
-  it("a player who is in can report the host or another player, never themselves, with the hit's note", async () => {
+  it('a player who is in can report the host or another player, never themselves', async () => {
     mockSession.value = { user: { id: 'u1' } };
     mockLoadHit.mockResolvedValue({
       ...hit,
@@ -160,10 +169,8 @@ describe('/h/[code]', () => {
     expect(mockSheet).toHaveBeenCalledWith('Report or block', ['salar', 'omar'], undefined, expect.any(Function));
     // Picking omar opens the usual Report or Block sheet for omar.
     mockSheet.mock.calls[0][3](1);
-    expect(mockSafety).toHaveBeenCalledWith(
-      { username: 'omar', details: "From a hit link. The hit's note: Bring balls" },
-      expect.any(Function),
-    );
+    // The client sends no note: report_hit records the hit's real note on the server.
+    expect(mockSafety).toHaveBeenCalledWith({ username: 'omar', hitCode: 'Xq7k2mWp9rTa' }, expect.any(Function));
   });
 
   it('the host can report a player who joined', async () => {
@@ -180,7 +187,55 @@ describe('/h/[code]', () => {
     await render(<HitScreen />);
     await waitFor(() => expect(screen.getByTestId('hit-report')).toHaveTextContent('Report or block omar'));
     await fireEvent.press(screen.getByTestId('hit-report'));
-    expect(mockSafety).toHaveBeenCalledWith({ username: 'omar', details: 'From a hit link.' }, expect.any(Function));
+    expect(mockSafety).toHaveBeenCalledWith({ username: 'omar', hitCode: 'Xq7k2mWp9rTa' }, expect.any(Function));
+  });
+
+  it('the host removes a player after a confirmation, then reloads', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValue({
+      ...hit,
+      hostUsername: 'nadia',
+      role: 'host',
+      players: [
+        { username: 'nadia', host: true },
+        { username: 'omar', host: false },
+      ],
+    });
+    mockRemove.mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-remove-omar')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('hit-remove-omar'));
+    const [title, body, buttons] = alert.mock.calls[0];
+    expect(title).toBe('Remove omar?');
+    expect(body).toMatch(/They are not told/);
+    expect(mockRemove).not.toHaveBeenCalled();
+    await buttons!.find((b) => b.text === 'Remove')?.onPress?.();
+    expect(mockRemove).toHaveBeenCalledWith('Xq7k2mWp9rTa', 'omar');
+    await waitFor(() => expect(mockLoadHit).toHaveBeenCalledTimes(2));
+    alert.mockRestore();
+  });
+
+  it('a dead link can still be reported when signed in', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValue(null);
+    mockReportHit.mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-dead-report')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('hit-dead-report'));
+    expect(mockSheet.mock.calls[0][1]).toEqual(['Involves someone under 18', 'Spam']);
+    await mockSheet.mock.calls[0][3](0);
+    expect(mockReportHit).toHaveBeenCalledWith('Xq7k2mWp9rTa', 'child_safety');
+    expect(alert).toHaveBeenCalledWith('Report sent', expect.any(String));
+    alert.mockRestore();
+  });
+
+  it('a dead link offers no report signed out', async () => {
+    mockLoadHit.mockResolvedValue(null);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-dead')).toBeTruthy());
+    expect(screen.queryByTestId('hit-dead-report')).toBeNull();
   });
 
   it('sends a player without confirmed age to the age gate before joining', async () => {

@@ -100,10 +100,39 @@ export async function signOut(): Promise<void> {
   invalidateAll();
 }
 
-/** Deletes the account and everything tied to it (docs/privacy/data-map.md, Deletion), then signs out (which clears this phone's copy). */
+/**
+ * A legal hold stopped the deletion. The request is saved on the server and finishes when the
+ * hold ends; `message` is the server's plain explanation, shown as it is.
+ */
+export class AccountDeletionHeld extends Error {}
+
+/** The JSON body of a failed Edge Function call (FunctionsHttpError keeps the Response as `context`). */
+async function errorBody(error: unknown): Promise<{ error?: string; message?: string } | null> {
+  const context = (error as { context?: { json?: () => Promise<unknown> } } | null)?.context;
+  if (!context || typeof context.json !== 'function') return null;
+  try {
+    return (await context.json()) as { error?: string; message?: string };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deletes the account and everything tied to it (docs/privacy/data-map.md, Deletion), then signs
+ * out (which clears this phone's copy). Throws AccountDeletionHeld, without signing out, when a
+ * legal hold stops it.
+ */
 export async function deleteAccount(): Promise<void> {
   const { error } = await getSupabase()!.functions.invoke('delete-account', { method: 'POST' });
-  if (error) throw new Error(error.message);
+  if (error) {
+    const body = await errorBody(error);
+    if (body?.error === 'held') {
+      throw new AccountDeletionHeld(
+        body.message ?? 'This account is on hold, so it cannot be deleted yet. We saved your request.',
+      );
+    }
+    throw new Error(error.message);
+  }
   // From the anonymous install id, like every event; no account id goes to PostHog.
   track('account_deleted', {});
   await signOut();
