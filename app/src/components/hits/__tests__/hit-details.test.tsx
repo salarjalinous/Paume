@@ -1,0 +1,113 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { HitDetails, hitPhase } from '@/components/hits/hit-details';
+import type { HitView } from '@/lib/hits/api';
+
+jest.mock('expo-router', () => ({ Link: ({ children }: { children: unknown }) => children }));
+
+const NOW = new Date('2026-12-16T15:00:00Z');
+const base: HitView = {
+  code: 'Xq7k2mWp9rTa',
+  status: 'open',
+  startsAt: new Date('2026-12-19T14:00:00Z'),
+  durationMin: 90,
+  spots: 2,
+  spotsLeft: 1,
+  level: '3.5',
+  courtId: 'c1',
+  courtName: 'McCarren Tennis Center',
+  venueName: 'McCarren Park',
+  borough: 'Brooklyn',
+  hostUsername: 'salar',
+  role: null,
+  joinable: true,
+  note: null,
+  players: null,
+};
+const handlers = () => ({
+  onAnswer: jest.fn(),
+  onSignIn: jest.fn(),
+  onShare: jest.fn(),
+  onCalendar: jest.fn(),
+  onCancel: jest.fn(),
+  onDirections: jest.fn(),
+  onReport: jest.fn(),
+});
+
+describe('hit link screen', () => {
+  it('shows a signed-out visitor the preview and asks them to sign in', async () => {
+    const h = handlers();
+    await render(<HitDetails hit={base} signedIn={false} now={NOW} {...h} />);
+    expect(screen.getByText('McCarren Park')).toBeTruthy();
+    expect(screen.getByTestId('hit-court-row')).toHaveTextContent('McCarren Tennis Center');
+    expect(screen.getByTestId('hit-when')).toHaveTextContent('Sat, Dec 19, 9:00 to 10:30 am');
+    expect(screen.getByTestId('hit-facts')).toHaveTextContent('Hosted by salar. NTRP 3.5. 1 spot left');
+    expect(screen.queryByTestId('hit-in')).toBeNull();
+    expect(screen.queryByTestId('hit-report')).toBeNull();
+    await fireEvent.press(screen.getByTestId('hit-sign-in'));
+    expect(h.onSignIn).toHaveBeenCalled();
+    expect(screen.getByTestId('hit-privacy')).toHaveTextContent(/never appears on the court page/);
+  });
+
+  it("lets a signed-in player say I'm in or Can't make it, without seeing who is in", async () => {
+    const h = handlers();
+    await render(<HitDetails hit={base} signedIn now={NOW} {...h} />);
+    expect(screen.queryByTestId('hit-players')).toBeNull();
+    expect(screen.queryByTestId('hit-note')).toBeNull();
+    await fireEvent.press(screen.getByTestId('hit-in'));
+    expect(h.onAnswer).toHaveBeenLastCalledWith('in');
+    await fireEvent.press(screen.getByTestId('hit-out'));
+    expect(h.onAnswer).toHaveBeenLastCalledWith('out');
+    await fireEvent.press(screen.getByTestId('hit-report'));
+    expect(h.onReport).toHaveBeenCalled();
+  });
+
+  it('shows a player who is in the note, who is in, and Add to calendar', async () => {
+    const h = handlers();
+    const hit: HitView = {
+      ...base,
+      role: 'in',
+      note: 'Bring balls',
+      players: [
+        { username: 'salar', host: true },
+        { username: 'nadia', host: false },
+      ],
+    };
+    await render(<HitDetails hit={hit} signedIn now={NOW} {...h} />);
+    expect(screen.getByTestId('hit-answer')).toHaveTextContent("You're in.");
+    expect(screen.getByTestId('hit-note')).toHaveTextContent('Bring balls');
+    expect(screen.getByTestId('hit-player-salar')).toHaveTextContent(/salar\s+host/);
+    expect(screen.getByTestId('hit-player-nadia')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('hit-calendar'));
+    expect(h.onCalendar).toHaveBeenCalled();
+    expect(screen.queryByTestId('hit-in')).toBeNull();
+  });
+
+  it('gives the host Share, Add to calendar and Cancel, and no report', async () => {
+    const h = handlers();
+    await render(<HitDetails hit={{ ...base, role: 'host', joinable: false, players: [] }} signedIn now={NOW} {...h} />);
+    await fireEvent.press(screen.getByTestId('hit-share'));
+    expect(h.onShare).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('hit-cancel'));
+    expect(h.onCancel).toHaveBeenCalled();
+    expect(screen.queryByTestId('hit-report')).toBeNull();
+    expect(screen.queryByTestId('hit-in')).toBeNull();
+  });
+
+  it.each([
+    ['cancelled', { status: 'cancelled' as const, spotsLeft: 0 }, 'The host cancelled this hit.'],
+    ['full', { spotsLeft: 0 }, 'This hit is full.'],
+    ['over', { startsAt: new Date('2026-12-16T12:00:00Z') }, 'This hit is over.'],
+  ])('says when a hit is %s and offers no answer', async (_label, patch, line) => {
+    await render(<HitDetails hit={{ ...base, ...patch }} signedIn now={NOW} {...handlers()} />);
+    expect(screen.getByTestId('hit-phase')).toHaveTextContent(line);
+    expect(screen.queryByTestId('hit-in')).toBeNull();
+    expect(screen.queryByTestId('hit-sign-in')).toBeNull();
+  });
+
+  it('a full hit is still open to someone already in', () => {
+    expect(hitPhase({ ...base, spotsLeft: 0, role: 'in' }, NOW)).toBe('open');
+    expect(hitPhase({ ...base, spotsLeft: 0, role: 'host' }, NOW)).toBe('open');
+    expect(hitPhase({ ...base, spotsLeft: 0, role: 'out' }, NOW)).toBe('full');
+  });
+});

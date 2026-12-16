@@ -6,6 +6,7 @@ import { CourtGlyph } from '@/components/court/court-glyph';
 import { SurfacesToPlay } from '@/components/illustrations/drawings';
 import { SavedSections } from '@/components/saved/saved-sections';
 import { ThemedText } from '@/components/themed-text';
+import { UpcomingHits } from '@/components/hits/upcoming-hits';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
@@ -167,6 +168,8 @@ export default function ProfileScreen() {
           />
         </View>
       ) : null}
+
+      <UpcomingHits signedIn={signedIn} />
 
       {stadium.courts ? (
         <Section title="Surfaces played" testID="profile-stadium">
