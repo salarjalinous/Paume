@@ -98,6 +98,44 @@ Deno.test('threshold boundaries', () => {
   assertEquals(bad.status, 'rejected');
 });
 
+// Twin venue: a Parks outdoor site and its winter bubble, a few meters apart (one venue).
+const outdoorWinter = { courtId: 'outdoor', distanceM: 4, radiusM: 100, scoresPoints: false, venueId: 'v1' };
+const bubbleWinter = { courtId: 'bubble', distanceM: 9, radiusM: 100, scoresPoints: true, venueId: 'v1' };
+const outdoorSummer = { ...outdoorWinter, scoresPoints: true };
+const bubbleSummer = { ...bubbleWinter, scoresPoints: false };
+
+Deno.test('winter: the open bubble wins over its closed outdoor twin, tapped or not', () => {
+  const winter = [outdoorWinter, bubbleWinter];
+  assertEquals(pickCourt(winter, null)?.courtId, 'bubble');
+  assertEquals(pickCourt(winter, 'outdoor')?.courtId, 'bubble');
+  assertEquals(pickCourt(winter, 'bubble')?.courtId, 'bubble');
+  assertEquals(scoreCheckin(base({ candidates: winter, hintCourtId: 'outdoor' })).courtId, 'bubble');
+});
+
+Deno.test('summer: the open outdoor courts win over the packed-away bubble', () => {
+  const summer = [outdoorSummer, bubbleSummer];
+  assertEquals(pickCourt(summer, null)?.courtId, 'outdoor');
+  assertEquals(pickCourt(summer, 'bubble')?.courtId, 'outdoor');
+});
+
+Deno.test('ties go by distance, and the tapped row wins a tie', () => {
+  const bothOpen = [{ ...bubbleWinter, distanceM: 30 }, { ...outdoorSummer, distanceM: 12 }];
+  assertEquals(pickCourt(bothOpen, null)?.courtId, 'outdoor');
+  assertEquals(pickCourt(bothOpen, 'bubble')?.courtId, 'bubble');
+  const bothClosed = [{ ...outdoorWinter, distanceM: 30 }, { ...bubbleSummer, distanceM: 12 }];
+  assertEquals(pickCourt(bothClosed, null)?.courtId, 'bubble');
+  assertEquals(pickCourt(bothClosed, 'outdoor')?.courtId, 'outdoor');
+});
+
+Deno.test('an open court at another venue never beats the venue the player is at', () => {
+  const closedHere = { courtId: 'here', distanceM: 10, radiusM: 100, scoresPoints: false, venueId: null };
+  const openNextDoor = { courtId: 'next', distanceM: 120, radiusM: 100, scoresPoints: true, venueId: 'v2' };
+  assertEquals(pickCourt([closedHere, openNextDoor], null)?.courtId, 'here');
+  assertEquals(pickCourt([openNextDoor, closedHere], 'here')?.courtId, 'here');
+  // The tapped row is out of range: the nearest venue decides, then its open row.
+  assertEquals(pickCourt([outdoorWinter, bubbleWinter, openNextDoor], 'elsewhere')?.courtId, 'bubble');
+});
+
 Deno.test('the tapped court wins when it is in range, otherwise the nearest', () => {
   const two = [{ courtId: 'b', distanceM: 60, radiusM: 100 }, { courtId: 'a', distanceM: 20, radiusM: 100 }];
   assertEquals(pickCourt(two, 'b')?.courtId, 'b');

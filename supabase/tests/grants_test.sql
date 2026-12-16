@@ -14,7 +14,7 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute');
-  assert got = 'court_busyness,court_gallery,court_summary,gallery_object_visible', format('anon can call security definer functions: %s', got);
+  assert got = 'court_busyness,court_gallery,court_summary,gallery_object_visible,venue_summary', format('anon can call security definer functions: %s', got);
 
   -- Security definer functions a signed-in client may call. Each acts only as auth.uid().
   -- Adding one here is a reviewed decision; check-in functions stay service role only.
@@ -27,7 +27,7 @@ begin
   assert got = 'accept_terms,block_user,can_view_photo_object,court_busyness,court_gallery,court_summary,courts_live,'
     'delete_photo,end_follow,find_user,friends_activity,friends_photos,gallery_object_visible,is_moderator,mod_act,'
     'mod_evidence_decide,mod_photo_evidence,mod_reports,my_connections,my_photos,photo_upload_allowed,rate_court,report_busyness,report_content,report_user,'
-    'request_follow,respond_follow,save_ranking,set_age_band,set_photo_sharing,start_photo,unblock_user,username_available',
+    'request_follow,respond_follow,save_ranking,set_age_band,set_photo_sharing,start_photo,unblock_user,username_available,venue_summary',
     format('authenticated can call security definer functions: %s', got);
 
   -- Every security definer function pins its search_path.
