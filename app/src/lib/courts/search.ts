@@ -1,4 +1,5 @@
 import { applyCourtFilters, matchesQuery, normalizeText } from '@/lib/courts/filters';
+import { withHours } from '@/lib/courts/hours-api';
 import { rowToCourt, type NearbyCourtRow } from '@/lib/courts/repository';
 import { SAMPLE_COURTS } from '@/lib/courts/sample-courts';
 import { isVisibleCourt, type Court, type LatLng } from '@/lib/courts/types';
@@ -34,12 +35,13 @@ export async function searchCourts(query: string, near: LatLng | null): Promise<
   });
   if (error) throw new Error(`search_courts failed: ${error.message}`);
   // Defense in depth: the database already filters, but never render a private court.
-  return ((data ?? []) as (NearbyCourtRow & { place_name?: string | null })[])
+  const courts = ((data ?? []) as (NearbyCourtRow & { place_name?: string | null })[])
     .map((row): SearchCourt => {
       const { distanceM: _d, ...court } = rowToCourt({ ...row, distance_m: row.distance_m ?? 0 });
       return { ...court, placeName: row.place_name ?? null };
     })
     .filter(isVisibleCourt);
+  return withHours(courts);
 }
 
 /** The place a search found courts near ("Park Slope"), from the first result that names one. */

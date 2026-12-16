@@ -13,6 +13,7 @@
 // `parks_site` names the Parks site a bubble belongs to.
 
 import { inNyc } from '../geo.ts';
+import { type CourtHours, hoursErrors } from '../hours.ts';
 import { MAX_ACCESS_NOTE, priceListErrors } from '../prices.ts';
 import { isGoogleUrl, isHttpsUrl, isWebUrl } from '../urls.ts';
 import type { CourtAccess, CourtSurface, SeedCourt, SeedPrice } from '../types.ts';
@@ -62,6 +63,14 @@ export type CuratedVenue = {
   access_note: string | null;
   /** Published prices, each with the page it was read on (docs/specs/court-access.md). */
   prices: SeedPrice[];
+  /**
+   * Weekly opening hours, New York time (src/hours.ts), as posted on `hours_source_url` on
+   * `hours_checked_on`. Null when the venue publishes none or the page is not clear: a wrong
+   * close time would cost real players their points. Omitted means null.
+   */
+  hours?: CourtHours | null;
+  hours_source_url?: string | null;
+  hours_checked_on?: string | null;
   /** 'closed' for a venue shut for now (renovation); omitted means open. */
   status?: 'open' | 'closed';
   source_url: string;
@@ -120,6 +129,16 @@ export function venueErrors(v: CuratedVenue, today = new Date().toISOString().sl
   );
   req(v.status === undefined || v.status === 'open' || v.status === 'closed', "status must be 'open' or 'closed' when set");
   for (const err of priceListErrors(v.prices, today)) e.push(err);
+  for (const err of hoursErrors(v.hours ?? null)) e.push(err);
+  if (v.hours != null) {
+    req(isHttpsUrl(v.hours_source_url) && !isGoogleUrl(v.hours_source_url!), 'hours need an https hours_source_url (not Google)');
+    req(
+      typeof v.hours_checked_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.hours_checked_on) && v.hours_checked_on <= today,
+      'hours need hours_checked_on, a past ISO date',
+    );
+  } else {
+    req(v.hours_source_url == null && v.hours_checked_on == null, 'hours_source_url and hours_checked_on go with hours');
+  }
   req(typeof v.confirmed === 'boolean', 'confirmed must be true or false');
   req(typeof v.confirmed_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.confirmed_on) && v.confirmed_on <= today, 'confirmed_on must be a past ISO date');
   req(typeof v.notes === 'string', 'notes must be a string');
@@ -203,12 +222,16 @@ export function mapCurated(
       accessNote: v.access_note,
       accessCheckedOn: v.confirmed_on,
       prices: v.prices,
+      hours: v.hours ?? null,
       sourceRecord: {
         confirmed: v.confirmed,
         confirmed_on: v.confirmed_on,
         coordinate_source: v.coordinate_source,
         geocode_match: v.geocode_match ?? null,
         notes: v.notes,
+        // Where and when the hours were read; courts.hours holds the hours themselves.
+        hours_source_url: v.hours_source_url ?? null,
+        hours_checked_on: v.hours_checked_on ?? null,
         // Read by link_venues (supabase/migrations/20261224100000_venues.sql).
         parks_site: v.parks_site ?? null,
       },

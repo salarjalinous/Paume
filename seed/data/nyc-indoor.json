@@ -1,5 +1,5 @@
 {
-  "about": "Hand-curated NYC indoor and seasonal-bubble tennis venues (source_name paume_curated). Facts only, each confirmed on the cited page; no data from Google. Coordinates come only from OpenStreetMap or OSM Nominatim (then source_license is ODbL-1.0); null until geocoded. confirmed = name, address, indoor play and access confirmed on the venue's own site or an NYC Parks page; unconfirmed rows load as needs_review. Seasons are month * 100 + day and stored as the narrowest window the source supports. See docs/specs/courts-catalog.md section 3. Access notes and prices come only from each venue's own site, its operator, its own booking system or NYC Parks, each price with its source_url and checked_on date.",
+  "about": "Hand-curated NYC indoor and seasonal-bubble tennis venues (source_name paume_curated). Facts only, each confirmed on the cited page; no data from Google. Coordinates come only from OpenStreetMap or OSM Nominatim (then source_license is ODbL-1.0); null until geocoded. confirmed = name, address, indoor play and access confirmed on the venue's own site or an NYC Parks page; unconfirmed rows load as needs_review. Seasons are month * 100 + day and stored as the narrowest window the source supports. See docs/specs/courts-catalog.md section 3. Access notes and prices come only from each venue's own site, its operator, its own booking system or NYC Parks, each price with its source_url and checked_on date. hours are weekly opening hours in New York time (format in docs/specs/checkin.md section 5), copied from the venue's own page with hours_source_url and hours_checked_on; null when the venue publishes none or the page is unclear, because a wrong close time costs players their points.",
   "venues": [
     {
       "id": "alley-pond-tennis-center",
@@ -27,6 +27,7 @@
         {"kind": "court_time", "label": "Walk-in, off-peak to prime time", "amount_cents": 3600, "max_cents": 5100, "unit": "hour", "note": "Season year not stated on the page.", "url": null, "source_url": "https://www.commonpoint.org/turf-field-in-queens-new-york", "checked_on": "2026-12-15"},
         {"kind": "court_time", "label": "Seniors, any time", "amount_cents": 3500, "max_cents": null, "unit": "hour", "note": null, "url": null, "source_url": "https://www.commonpoint.org/turf-field-in-queens-new-york", "checked_on": "2026-12-15"}
       ],
+      "hours": null,
       "source_url": "https://www.nycgovparks.org/parks/alley-pond-park/facilities/tennis",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -65,6 +66,9 @@
         {"kind": "court_time", "label": "Walk-in, weekdays 6 am to 4 pm", "amount_cents": 3200, "max_cents": 3600, "unit": "hour", "note": "Seniors $26 to $30. No booking ahead at walk-in rates.", "url": null, "source_url": "https://cunninghamtennis.com/indoor-rates/", "checked_on": "2026-12-15"},
         {"kind": "contract", "label": "Seasonal court, one hour a week", "amount_cents": 74100, "max_cents": 153100, "unit": "season", "note": "26 weeks, Oct 19, 2026 to Apr 25, 2027; price depends on day and time.", "url": null, "source_url": "https://cunninghamtennis.com/indoor-rates/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["06:00", "24:00"]], "tue": [["06:00", "24:00"]], "wed": [["06:00", "24:00"]], "thu": [["06:00", "24:00"]], "fri": [["06:00", "24:00"]], "sat": [["06:00", "24:00"]], "sun": [["06:00", "24:00"]]},
+      "hours_source_url": "https://cunninghamtennis.com/contact-us/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://www.nycgovparks.org/parks/cunningham-park/facilities/tennis",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -99,6 +103,7 @@
       "booking_url": null,
       "access_note": "Parks says all 7 courts go under the bubble for the indoor season and are rented by the hour. Prices are not published where Paume could check.",
       "prices": [],
+      "hours": null,
       "source_url": "https://www.nycgovparks.org/parks/mccarren-park/facilities/tennis",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -137,6 +142,9 @@
         {"kind": "court_time", "label": "Weekends", "amount_cents": 4400, "max_cents": 9200, "unit": "hour", "note": "2026-27 indoor season, per court. Top rate 9 am to noon.", "url": null, "source_url": "https://www.prospectpark.org/visit-the-park/places-to-go/tennis-center/outdoor-tennis-information/", "checked_on": "2026-12-15"},
         {"kind": "court_time", "label": "Adults 62 and up, weekdays noon to 4 pm", "amount_cents": 4400, "max_cents": null, "unit": "hour", "note": null, "url": null, "source_url": "https://www.prospectpark.org/visit-the-park/places-to-go/tennis-center/outdoor-tennis-information/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["06:00", "23:00"]], "tue": [["06:00", "23:00"]], "wed": [["06:00", "23:00"]], "thu": [["06:00", "23:00"]], "fri": [["06:00", "23:00"]], "sat": [["06:00", "23:00"]], "sun": [["06:00", "23:00"]]},
+      "hours_source_url": "https://www.prospectpark.org/visit-the-park/places-to-go/tennis-center/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://www.prospectpark.org/visit-the-park/places-to-go/tennis-center",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -174,6 +182,9 @@
         {"kind": "court_time", "label": "Weekdays", "amount_cents": 3600, "max_cents": 10500, "unit": "hour", "note": "Indoor season, per court. Top rate weekdays 4 to 7 pm. Season year not stated on the page.", "url": null, "source_url": "https://www.nyjtl.org/caryleeds/play/rates/", "checked_on": "2026-12-15"},
         {"kind": "court_time", "label": "Weekends", "amount_cents": 4000, "max_cents": 10500, "unit": "hour", "note": "Indoor season, per court. Top rate 9 am to 1 pm.", "url": null, "source_url": "https://www.nyjtl.org/caryleeds/play/rates/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["07:00", "22:00"]], "tue": [["07:00", "22:00"]], "wed": [["07:00", "22:00"]], "thu": [["07:00", "22:00"]], "fri": [["07:00", "22:00"]], "sat": [["06:00", "22:00"]], "sun": [["06:00", "22:00"]]},
+      "hours_source_url": "https://www.nyjtl.org/caryleeds/play/rates/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://www.nyjtl.org/caryleeds/play/rates/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -214,6 +225,9 @@
         {"kind": "membership", "label": "Off-peak play, whole indoor season", "amount_cents": 175000, "max_cents": null, "unit": "season", "note": "Off-peak hours only.", "url": null, "source_url": "https://www.stadiumtennisnyc.com/court-rentals/", "checked_on": "2026-12-15"},
         {"kind": "guest_fee", "label": "Guest of an off-peak member", "amount_cents": 3500, "max_cents": null, "unit": "hour", "note": "Each guest up to three times.", "url": null, "source_url": "https://www.stadiumtennisnyc.com/court-rentals/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["08:00", "22:00"]], "tue": [["08:00", "22:00"]], "wed": [["08:00", "22:00"]], "thu": [["08:00", "22:00"]], "fri": [["08:00", "22:00"]], "sat": [["08:00", "22:00"]], "sun": [["08:00", "22:00"]]},
+      "hours_source_url": "https://www.stadiumtennisnyc.com/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://stadiumtennisnyc.com",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -248,6 +262,7 @@
       "booking_url": "https://suttoneasttennis.com/courttime/",
       "access_note": "No membership needed. Book hourly courts by phone for the next 7 days, or weekly court time by email. Rates vary by day and time.",
       "prices": [],
+      "hours": null,
       "source_url": "https://www.nycgovparks.org/parks/queensboro-oval/facilities/tennis",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -288,6 +303,7 @@
         {"kind": "initiation", "label": "Joining fee, Bronze membership", "amount_cents": 50000, "max_cents": null, "unit": "one_time", "note": null, "url": null, "source_url": "https://cdn.sportimeny.com/assets/4920_Junior_Membership_Program_App_2026-27_NYC.pdf", "checked_on": "2026-12-15"},
         {"kind": "membership", "label": "Platinum membership, individual", "amount_cents": 17300, "max_cents": null, "unit": "month", "note": "$750 to join. Platinum court time is 10% under the member rate.", "url": null, "source_url": "https://cdn.sportimeny.com/assets/4920_Junior_Membership_Program_App_2026-27_NYC.pdf", "checked_on": "2026-12-15"}
       ],
+      "hours": null,
       "source_url": "https://randallsisland.org/tennis",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -325,6 +341,9 @@
         {"kind": "court_time", "label": "Outdoor court, any player", "amount_cents": 4200, "max_cents": null, "unit": "hour", "note": "Daily 7 am to 11 pm.", "url": null, "source_url": "https://ntc.usta.com/book-a-court", "checked_on": "2026-12-15"},
         {"kind": "other", "label": "Ball machine", "amount_cents": 1800, "max_cents": null, "unit": "hour", "note": "Indoor courts only, on top of the court fee.", "url": null, "source_url": "https://ntc.usta.com/book-a-court", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["07:00", "23:00"]], "tue": [["07:00", "23:00"]], "wed": [["07:00", "23:00"]], "thu": [["07:00", "23:00"]], "fri": [["07:00", "23:00"]], "sat": [["07:00", "23:00"]], "sun": [["07:00", "23:00"]]},
+      "hours_source_url": "https://ntc.usta.com/book-a-court",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://ntc.usta.com/about/faq",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -364,6 +383,9 @@
         {"kind": "initiation", "label": "Joining fee, individual membership", "amount_cents": 75000, "max_cents": null, "unit": "one_time", "note": null, "url": null, "source_url": "https://advantagetennisclubs.com/membership/", "checked_on": "2026-12-15"},
         {"kind": "membership", "label": "Limited membership, non-prime hours only", "amount_cents": 181500, "max_cents": null, "unit": "year", "note": "Or $160 a month.", "url": null, "source_url": "https://advantagetennisclubs.com/membership/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["07:00", "23:30"]], "tue": [["07:00", "23:30"]], "wed": [["07:00", "23:30"]], "thu": [["07:00", "23:30"]], "fri": [["07:00", "23:30"]], "sat": [["07:00", "23:30"]], "sun": [["07:00", "23:30"]]},
+      "hours_source_url": "https://advantagetennisclubs.com/roosevelt-island-racquet-club/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://advantagetennisclubs.com/roosevelt-island-racquet-club/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -403,6 +425,9 @@
         {"kind": "initiation", "label": "Joining fee, individual membership", "amount_cents": 80000, "max_cents": 100000, "unit": "one_time", "note": null, "url": null, "source_url": "https://advantagetennisclubs.com/membership/", "checked_on": "2026-12-15"},
         {"kind": "membership", "label": "Off-peak membership", "amount_cents": 217500, "max_cents": null, "unit": "year", "note": "Or $188 a month. Off-peak hours only, book up to 7 days ahead; $400 to join.", "url": null, "source_url": "https://advantagetennisclubs.com/membership/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["06:00", "24:00"]], "tue": [["06:00", "24:00"]], "wed": [["06:00", "24:00"]], "thu": [["06:00", "24:00"]], "fri": [["06:00", "24:00"]], "sat": [["07:00", "24:00"]], "sun": [["07:00", "24:00"]]},
+      "hours_source_url": "https://advantagetennisclubs.com/manhattan-plaza-racquet-club/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://advantagetennisclubs.com/manhattan-plaza-racquet-club/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -440,6 +465,9 @@
         {"kind": "membership", "label": "Passport membership, all three Advantage clubs", "amount_cents": 466500, "max_cents": null, "unit": "year", "note": "Or $400 a month.", "url": null, "source_url": "https://advantagetennisclubs.com/membership/", "checked_on": "2026-12-15"},
         {"kind": "initiation", "label": "Joining fee, Passport membership", "amount_cents": 80000, "max_cents": 110000, "unit": "one_time", "note": null, "url": null, "source_url": "https://advantagetennisclubs.com/membership/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["07:00", "23:00"]], "tue": [["07:00", "23:00"]], "wed": [["07:00", "23:00"]], "thu": [["07:00", "23:00"]], "fri": [["07:00", "23:00"]], "sat": [["07:00", "23:00"]], "sun": [["07:00", "23:00"]]},
+      "hours_source_url": "https://advantagetennisclubs.com/new-york-tennis-club/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://advantagetennisclubs.com/new-york-tennis-club/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -475,6 +503,7 @@
       "prices": [
         {"kind": "court_time", "label": "Full court, any player", "amount_cents": 11000, "max_cents": 44700, "unit": "hour", "note": "Up to 4 players. $447 weekdays 6 to 10 pm; late night $110 to $150.", "url": null, "source_url": "https://vanderbilttennisclub.com/appfinder/", "checked_on": "2026-12-15"}
       ],
+      "hours": null,
       "source_url": "https://vanderbilttennisclub.com",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -514,6 +543,9 @@
         {"kind": "contract", "label": "Non-members, seasonal court", "amount_cents": 440000, "max_cents": 530000, "unit": "season", "note": "30-week season, one hour a week.", "url": null, "source_url": "https://gocolumbialions.com/sports/2019/12/13/milstein-family-tennis-center-information-site", "checked_on": "2026-12-15"},
         {"kind": "contract", "label": "Members, seasonal court", "amount_cents": 245000, "max_cents": 350000, "unit": "season", "note": "30-week season, one hour a week.", "url": null, "source_url": "https://gocolumbialions.com/sports/2019/12/13/milstein-family-tennis-center-information-site", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["07:00", "23:30"]], "tue": [["07:00", "23:30"]], "wed": [["07:00", "23:30"]], "thu": [["07:00", "23:30"]], "fri": [["07:00", "23:30"]], "sat": [["07:00", "23:30"]], "sun": [["07:00", "23:30"]]},
+      "hours_source_url": "https://gocolumbialions.com/sports/2019/12/13/milstein-family-tennis-center-information-site",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://gocolumbialions.com/sports/2019/12/13/milstein-family-tennis-center-information-site",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -552,6 +584,9 @@
         {"kind": "membership", "label": "One-year membership", "amount_cents": 25000, "max_cents": null, "unit": "year", "note": null, "url": null, "source_url": "https://queensknights.com/sports/2018/12/19/TennisCenter-Winter-Rates-Indoor.aspx", "checked_on": "2026-12-15"},
         {"kind": "membership", "label": "Two-year membership", "amount_cents": 30000, "max_cents": null, "unit": "one_time", "note": "Covers two years, parking included.", "url": null, "source_url": "https://queensknights.com/sports/2018/12/19/TennisCenter-Winter-Rates-Indoor.aspx", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["09:00", "22:00"]], "tue": [["09:00", "22:00"]], "wed": [["09:00", "22:00"]], "thu": [["09:00", "22:00"]], "fri": [["09:00", "22:00"]], "sat": [["07:00", "22:00"]], "sun": [["07:00", "22:00"]]},
+      "hours_source_url": "https://queensknights.com/sports/2018/12/19/TennisCenter.aspx?id=23",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://queensknights.com/sports/2018/12/19/TennisCenter-FAQ-Tennis.aspx?id=165",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -585,6 +620,7 @@
       "booking_url": "https://thewestsidetennisclub.com/membership",
       "access_note": "Private membership club; apply through the membership form or book a tour. No guest fees or non-member court time published.",
       "prices": [],
+      "hours": null,
       "source_url": "https://thewestsidetennisclub.com/blog/how-indoor-courts-improved-lucy-huangs-tennis-game",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -622,6 +658,7 @@
         {"kind": "membership", "label": "All access membership", "amount_cents": 52500, "max_cents": null, "unit": "month", "note": "Tennis at all hours plus padel and squash.", "url": null, "source_url": "https://cityviewracquet.com/pages/memberships", "checked_on": "2026-12-15"},
         {"kind": "membership", "label": "Padel plus off-peak tennis", "amount_cents": 35000, "max_cents": null, "unit": "month", "note": "Off-peak tennis is weekdays before 4 pm and after 9 pm, weekends after 4 pm.", "url": null, "source_url": "https://cityviewracquet.com/pages/memberships", "checked_on": "2026-12-15"}
       ],
+      "hours": null,
       "source_url": "https://www.cityviewracquet.com/?p=2471",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -657,6 +694,9 @@
       "prices": [
         {"kind": "membership", "label": "Adult tennis membership", "amount_cents": 68500, "max_cents": null, "unit": "year", "note": "Partner membership $343.", "url": null, "source_url": "https://www.court16.com/s/PricingV2Brooklyn-5pem.pdf", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["07:00", "22:00"]], "tue": [["07:00", "22:00"]], "wed": [["07:00", "22:00"]], "thu": [["07:00", "22:00"]], "fri": [["07:00", "21:30"]], "sat": [["07:00", "19:00"]], "sun": [["07:00", "19:00"]]},
+      "hours_source_url": "https://www.court16.com/tennis-clubs/downtown-brooklyn",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://www.court16.com/tennis-clubs/downtown-brooklyn",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -691,6 +731,9 @@
       "booking_url": null,
       "access_note": "Six courts, under a bubble in colder months. Court rental is by inquiry with prices on request; the club does not say if non-members can rent.",
       "prices": [],
+      "hours": {"mon": [["07:00", "24:00"]], "tue": [["07:00", "24:00"]], "wed": [["07:00", "24:00"]], "thu": [["07:00", "24:00"]], "fri": [["07:00", "24:00"]], "sat": [["07:00", "22:00"]], "sun": [["07:00", "22:00"]]},
+      "hours_source_url": "https://matchpoint.nyc/bensonhurst/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://matchpoint.nyc/our-clubs/bensonhurst/",
       "source_license": "ODbL-1.0",
       "confirmed": false,
@@ -724,6 +767,7 @@
       "booking_url": "https://hudsonrivertennisclub.com/membership-inquiry",
       "access_note": "Membership club; apply through the inquiry form. Members book online and may bring guests named on the booking. No non-member court time.",
       "prices": [],
+      "hours": null,
       "source_url": "https://www.hudsonrivertennisclub.com/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -758,6 +802,7 @@
       "booking_url": "https://yorkvilletennisclub.com/courttime/",
       "access_note": "Closed for renovation until March 1, 2027. No membership needed: book hourly court time by phone, or ask about weekly seasonal time.",
       "prices": [],
+      "hours": null,
       "source_url": "https://yorkvilletennisclub.com/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -794,6 +839,9 @@
         {"kind": "membership", "label": "Club membership, single adult, annual plan", "amount_cents": 21500, "max_cents": null, "unit": "month", "note": "Whole-club membership; $200 to join.", "url": null, "source_url": "https://tcr-nyc.com/membership/", "checked_on": "2026-12-15"},
         {"kind": "membership", "label": "Club membership, single adult, month to month", "amount_cents": 24500, "max_cents": null, "unit": "month", "note": "$300 to join; 30 days notice to cancel.", "url": null, "source_url": "https://tcr-nyc.com/membership/", "checked_on": "2026-12-15"}
       ],
+      "hours": {"mon": [["06:00", "22:00"]], "tue": [["06:00", "22:00"]], "wed": [["06:00", "22:00"]], "thu": [["06:00", "22:00"]], "fri": [["08:00", "22:00"]], "sat": [["07:30", "22:00"]], "sun": [["07:30", "18:00"]]},
+      "hours_source_url": "https://tcr-nyc.com/hours/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://tcr-nyc.com/tennis/court-rentals/",
       "source_license": "ODbL-1.0",
       "confirmed": true,
@@ -827,6 +875,7 @@
       "booking_url": null,
       "access_note": "The center says to call to book a court and publishes no prices or membership rules.",
       "prices": [],
+      "hours": null,
       "source_url": "https://www.statenislandtennis.com/",
       "source_license": "facts",
       "confirmed": false,
@@ -854,6 +903,7 @@
       "booking_url": null,
       "access_note": "Private members club. No public court booking or guest terms; membership inquiries go through the club.",
       "prices": [],
+      "hours": null,
       "source_url": "https://www.heightscasino.com/about-us",
       "source_license": "ODbL-1.0",
       "confirmed": false,
@@ -887,6 +937,9 @@
       "booking_url": "https://matchpoint.nyc/shell-rd/tennis/",
       "access_note": "8 indoor courts. Court rental, lessons and junior programs are by inquiry with prices on request; the club does not say if non-members can rent.",
       "prices": [],
+      "hours": {"mon": [["06:00", "23:00"]], "tue": [["06:00", "23:00"]], "wed": [["06:00", "23:00"]], "thu": [["06:00", "23:00"]], "fri": [["06:00", "23:00"]], "sat": [["07:00", "22:00"]], "sun": [["07:00", "22:00"]]},
+      "hours_source_url": "https://matchpoint.nyc/shell-rd/",
+      "hours_checked_on": "2026-12-16",
       "source_url": "https://matchpoint.nyc/shell-rd/tennis/",
       "source_license": "ODbL-1.0",
       "confirmed": false,
