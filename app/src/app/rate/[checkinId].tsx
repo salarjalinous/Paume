@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,10 +14,11 @@ import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
 import { answeredCount } from '@/lib/analytics/props';
 import { SURFACE_LABELS, type CourtSurface } from '@/lib/courts/types';
-import { loadRatingForm, rateCourt } from '@/lib/ratings/api';
+import { loadMyCourtRating, loadRatingForm, rateCourt } from '@/lib/ratings/api';
 import {
   AMENITIES,
   AMENITY_LABELS,
+  draftFromRating,
   LEAD_CHOICES,
   LEAD_LABELS,
   meterApplies,
@@ -34,6 +35,7 @@ import {
   type ScaleMeter,
   type WaitChoice,
 } from '@/lib/ratings/meters';
+import { formatRecency } from '@/lib/time/recency';
 import { isNightAt } from '@/lib/time/sunset';
 import { venueOf } from '@/lib/venues/venues';
 
@@ -68,6 +70,29 @@ export default function RateScreen() {
   const [draft, setDraft] = useState<RatingDraft>(() =>
     surface && surface in SURFACE_LABELS ? { surfacePlayed: surface as CourtSurface } : {},
   );
+  // The player's last rating of this same court fills the sheet in (only what describes the
+  // court, never today's wait or wind), until they touch an answer.
+  const [prefilledOn, setPrefilledOn] = useState<string | null>(null);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!courtId) return;
+    let live = true;
+    loadMyCourtRating(courtId).then(
+      (mine) => {
+        if (!live || !mine.rating || mine.rating.courtId !== courtId) return;
+        const previous = draftFromRating(mine.rating.meters);
+        if (!previous.scales && !previous.amenities) return;
+        if (touched.current) return;
+        // Keep the surface picked on the check-in result; it describes today, not the court.
+        setDraft((d) => (d.surfacePlayed ? { ...previous, surfacePlayed: d.surfacePlayed } : previous));
+        setPrefilledOn(mine.rating.ratedOn);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [courtId]);
   const profile: RatingProfile = useMemo(() => {
     if (form) return form;
     // No server form (offline or an older backend): the court and its venue's rows say enough.
@@ -92,10 +117,13 @@ export default function RateScreen() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const edit = (f: (d: RatingDraft) => RatingDraft) => {
+    touched.current = true;
+    setDraft(f);
+  };
   const setScale = (id: ScaleMeter['id'], v: number | null) =>
-    setDraft((d) => ({ ...d, scales: { ...d.scales, [id]: v ?? undefined } }));
-  const toggleAmenity = (a: Amenity) =>
-    setDraft((d) => ({ ...d, amenities: { ...d.amenities, [a]: !d.amenities?.[a] } }));
+    edit((d) => ({ ...d, scales: { ...d.scales, [id]: v ?? undefined } }));
+  const toggleAmenity = (a: Amenity) => edit((d) => ({ ...d, amenities: { ...d.amenities, [a]: !d.amenities?.[a] } }));
   const payload = toMetersPayload(draft, ctx);
   const lightingNote =
     profile.lit === true && !meterApplies('lighting', ctx) ? ' Lighting is asked after night sessions.' : '';
@@ -137,6 +165,12 @@ export default function RateScreen() {
         <ThemedText type="caption" themeColor="textSecondary">
           Every question is optional.{lightingNote}
         </ThemedText>
+        {prefilledOn ? (
+          <ThemedText type="caption" themeColor="textSecondary" testID="rate-prefilled">
+            {/* A New York day; noon keeps "today" and "yesterday" right. */}
+            {`Filled in from your rating ${formatRecency(`${prefilledOn}T12:00:00`)}. Change what was different today.`}
+          </ThemedText>
+        ) : null}
 
         {meterApplies('paid', ctx) ? (
           <View style={styles.group}>
@@ -149,7 +183,7 @@ export default function RateScreen() {
                 { id: 'no', label: 'No, I was a guest' },
               ]}
               value={draft.paid === undefined ? null : draft.paid ? 'yes' : 'no'}
-              onChange={(v) => setDraft((d) => ({ ...d, paid: v === null ? undefined : v === 'yes' }))}
+              onChange={(v) => edit((d) => ({ ...d, paid: v === null ? undefined : v === 'yes' }))}
             />
           </View>
         ) : null}
@@ -162,7 +196,7 @@ export default function RateScreen() {
               testID="rate-surface-played"
               options={profile.surfaces.map((id) => ({ id, label: SURFACE_LABELS[id] }))}
               value={draft.surfacePlayed ?? null}
-              onChange={(v) => setDraft((d) => ({ ...d, surfacePlayed: v ?? undefined }))}
+              onChange={(v) => edit((d) => ({ ...d, surfacePlayed: v ?? undefined }))}
             />
           </View>
         ) : null}
@@ -175,7 +209,7 @@ export default function RateScreen() {
               testID="rate-wait"
               options={WAIT_CHOICES.map((id) => ({ id, label: WAIT_LABELS[id] }))}
               value={draft.wait ?? null}
-              onChange={(v) => setDraft((d) => ({ ...d, wait: v ?? undefined }))}
+              onChange={(v) => edit((d) => ({ ...d, wait: v ?? undefined }))}
             />
           </View>
         ) : null}
@@ -188,7 +222,7 @@ export default function RateScreen() {
               testID="rate-lead"
               options={LEAD_CHOICES.map((id) => ({ id, label: LEAD_LABELS[id] }))}
               value={draft.lead ?? null}
-              onChange={(v) => setDraft((d) => ({ ...d, lead: v ?? undefined }))}
+              onChange={(v) => edit((d) => ({ ...d, lead: v ?? undefined }))}
             />
           </View>
         ) : null}

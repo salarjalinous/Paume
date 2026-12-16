@@ -5,6 +5,7 @@ import { MIN_METER_RATINGS, type CourtSummaryData } from '@/lib/courts/summary';
 import { ACCESS_LABELS, isVisibleCourt, SURFACE_LABELS, type Court, type CourtAccess } from '@/lib/courts/types';
 import { NYC_PARKS_SEASON } from '@/lib/courts/season';
 import { formatRecency } from '@/lib/time/recency';
+import { meterLine, SCORE_LABEL, scoreLine } from '@/lib/ratings/score-copy';
 
 /**
  * "Play this week" on Home: the courts near the player that are open and in season, one
@@ -175,11 +176,11 @@ export function courtConditionLine(c: Pick<Court, 'status' | 'inSeason' | 'acces
 export function homeRatingLine(s: CourtSummaryData, now: Date = new Date()): string | null {
   const parts: string[] = [];
   if (s.score != null && s.scorePlayers >= MIN_SCORE_PLAYERS) {
-    parts.push(`Players' score ${s.score.toFixed(1)} from ${s.scorePlayers} players`);
+    parts.push(`${SCORE_LABEL} ${scoreLine(s.score, s.scorePlayers)}`);
   }
   const surface = s.meters.find((m) => m.id === 'surface' && m.n >= MIN_METER_RATINGS);
   if (surface) {
-    parts.push(`${parts.length ? 'surface' : 'Surface'} ${surface.mean.toFixed(1)} of 5 from ${surface.n} players`);
+    parts.push(`${parts.length ? 'surface' : 'Surface'} ${meterLine(surface.mean, surface.n)}`);
   }
   if (!parts.length) return null;
   const recency = s.lastRatedAt ? formatRecency(s.lastRatedAt, now) : '';

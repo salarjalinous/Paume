@@ -97,6 +97,7 @@ jest.mock('@/lib/checkin/mine', () => ({
   useMyRecord: () => ({ mode: 'mine', checkins: [], points: 0, error: null }),
 }));
 jest.mock('@/lib/ranking/store', () => ({ loadRanking: async () => [], saveRanking: async () => {} }));
+jest.mock('@/lib/ranking/set-aside', () => ({ loadSetAside: async () => [], setAsideForLater: async () => {} }));
 jest.mock('@/hooks/use-court-summary', () => {
   const summary = () => jest.requireActual('@/lib/courts/summary').EMPTY_SUMMARY;
   return { useCourtSummary: summary, useCourtSummaryState: () => ({ data: summary(), loaded: true }) };

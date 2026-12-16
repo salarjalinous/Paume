@@ -6,6 +6,7 @@ import { CourtGlyph } from '@/components/court/court-glyph';
 import { GoalList } from '@/components/goals/goal-list';
 import { NextUp } from '@/components/goals/next-up';
 import { LoggedSection } from '@/components/logged/logged-section';
+import { RankLater } from '@/components/ranking/rank-later';
 import { SurfacesToPlay } from '@/components/illustrations/drawings';
 import { SavedSections } from '@/components/saved/saved-sections';
 import { ThemedText } from '@/components/themed-text';
@@ -27,14 +28,25 @@ import { FAMILY_LABELS, stadiumLine, surfaceCourtCounts, surfacesLine } from '@/
 import { buildStadium, useMyRecord } from '@/lib/checkin/mine';
 import { LUSI_HIC_GLOSS } from '@/lib/checkin/stamp';
 import { markerSurface } from '@/lib/courts/geojson';
-import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
+import { isVisibleCourt, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
 import { computeGoals } from '@/lib/goals/goals';
 import { courtsPlayedLine, loggedPlaces } from '@/lib/logged/logged';
-import { checkinsHref, courtHref, friendInviteHref, logSessionHref, pointsHref, shareStampHref } from '@/lib/navigation';
+import {
+  checkinsHref,
+  courtHref,
+  friendInviteHref,
+  logSessionHref,
+  openRank,
+  pointsHref,
+  shareStampHref,
+} from '@/lib/navigation';
 import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
+import { rankLaterCourts } from '@/lib/ranking/rank-later';
+import { setAsideForLater } from '@/lib/ranking/set-aside';
 import { useMyRanking } from '@/lib/ranking/use-my-ranking';
+import { useSetAside } from '@/lib/ranking/use-set-aside';
 import { streakWeeks } from '@/lib/streak/weekly';
 
 const TILE_SURFACE: Record<SurfaceFamily, CourtSurface> = {
@@ -80,7 +92,17 @@ export default function ProfileScreen() {
   const myRanking = useMyRanking();
   const ranking = signedIn && myRanking ? myRanking : [];
   const topIds = ranking.slice(0, 5);
-  const rankedCourts = useCourts(topIds);
+  // Rank later: verified check-ins not on the list yet (only once the list has loaded, so a
+  // ranked court never flashes up as unranked). Only courts still listed publicly.
+  const setAside = useSetAside();
+  const laterCandidates = signedIn && myRanking ? rankLaterCourts(checkins, ranking, setAside, () => true, 10) : [];
+  const rankedCourts = useCourts([...topIds, ...laterCandidates.map((c) => c.courtId)]);
+  const rankLater = signedIn && myRanking
+    ? rankLaterCourts(checkins, ranking, setAside, (id) => {
+        const c = rankedCourts.get(id);
+        return !!c && isVisibleCourt(c);
+      })
+    : [];
   const saved = useSavedCourts();
   const logged = useLoggedSessions();
   // Logged courts not since checked in at (a check-in at the court or its venue supersedes them).
@@ -256,6 +278,8 @@ export default function ProfileScreen() {
           ))}
         </Section>
       ) : null}
+
+      <RankLater courts={rankLater} onRank={openRank} onSetAside={(id) => void setAsideForLater(id)} now={now} />
 
       {stadium.favorites.length ? (
         <Section

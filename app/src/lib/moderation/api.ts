@@ -12,7 +12,8 @@ export type ModReport = {
   id: string;
   created_at: string;
   status: ReportStatus;
-  target_kind: 'user' | 'checkin';
+  /** 'ratings': a court's ratings as a whole (target_id is the court); single ratings are never shown. */
+  target_kind: 'user' | 'checkin' | 'photo' | 'brief' | 'ratings';
   target_id: string;
   reason: string;
   details: string | null;
@@ -36,7 +37,8 @@ export function sortInbox(rows: readonly ModReport[]): ModReport[] {
 export function actionsFor(r: ModReport): ModAction[] {
   const out: ModAction[] = [];
   if (r.status === 'open') out.push('dismiss');
-  if (r.target_kind !== 'user' && !r.removed) out.push('remove_content');
+  // A court's ratings are reviewed in the rating hold queue (resolve_rating_hold), never taken down from here.
+  if (r.target_kind !== 'user' && r.target_kind !== 'ratings' && !r.removed) out.push('remove_content');
   if (r.target_user) out.push(r.target_suspended ? 'unsuspend' : 'suspend');
   return out;
 }
@@ -51,6 +53,7 @@ export const ACTION_LABELS: Record<ModAction, string> = {
 export function targetLabel(r: ModReport): string {
   const who = r.target_user ?? 'a deleted account';
   if (r.target_kind === 'checkin') return `Check-in by ${who}${r.preview ? ` at ${r.preview}` : ''}`;
+  if (r.target_kind === 'ratings') return r.details?.startsWith('Ratings at ') ? r.details : "A court's ratings";
   return `Account ${who}`;
 }
 

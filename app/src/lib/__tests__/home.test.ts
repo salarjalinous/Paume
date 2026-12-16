@@ -181,7 +181,7 @@ describe('play this week', () => {
     expect(homeRatingLine(surfaceOnly, now)).toBe('Surface 4.2 of 5 from 12 players. Latest rating 3 days ago');
     const both = { ...surfaceOnly, score: 8.36, scorePlayers: 14 };
     expect(homeRatingLine(both, now)).toBe(
-      "Players' score 8.4 from 14 players, surface 4.2 of 5 from 12 players. Latest rating 3 days ago",
+      "Players' preference 8.4 of 10 from head-to-head picks by 14 players, surface 4.2 of 5 from 12 players. Latest rating 3 days ago",
     );
   });
 

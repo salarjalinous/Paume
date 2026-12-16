@@ -55,6 +55,9 @@ export const checkinsHref: Href = '/checkins' as Href;
 /** How points work, a sheet opened wherever points appear. */
 export const pointsHref: Href = '/points' as Href;
 
+/** How scores work, a sheet opened wherever a score or meter appears. */
+export const scoresHref: Href = '/scores' as Href;
+
 /**
  * The courts list with Open today on (Home's "See all on the map"). `k` makes each tap a
  * new navigation, so the filter turns on again even if the player switched it off.

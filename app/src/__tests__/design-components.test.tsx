@@ -113,8 +113,9 @@ describe('ScoreFigure (Rule 2)', () => {
   it('shows the score only beside its count and recency', async () => {
     await render(<ScoreFigure score={8.43} n={312} lastRatedAt="2026-06-11T10:00:00Z" yourRank={2} now={NOW} />);
     expect(screen.getByText('8.4')).toBeTruthy();
-    expect(screen.getByText(/from 312 players, latest 2 days ago/)).toBeTruthy();
-    expect(screen.getByLabelText(/Players' score 8.4 out of 10, from 312 players/)).toBeTruthy();
+    expect(screen.getByText("Players' preference")).toBeTruthy();
+    expect(screen.getByText(/8\.4 of 10 from head-to-head picks by 312 players, latest 2 days ago/)).toBeTruthy();
+    expect(screen.getByLabelText(/Players' preference, 8\.4 of 10 from head-to-head picks by 312 players/)).toBeTruthy();
   });
 
   it('hides the number below the minimum count', async () => {
@@ -126,7 +127,7 @@ describe('ScoreFigure (Rule 2)', () => {
   it('flags a score from 10 to 24 players as new', async () => {
     await render(<ScoreFigure score={7.2} n={14} isNew lastRatedAt={null} />);
     expect(screen.getByText('7.2')).toBeTruthy();
-    expect(screen.getByText(/from 14 players, a new score/)).toBeTruthy();
+    expect(screen.getByText(/by 14 players, a new score/)).toBeTruthy();
   });
 
   it('small size says New when there is no score', async () => {

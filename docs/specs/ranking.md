@@ -12,11 +12,13 @@ Binary insertion: compare the new court with the middle of your list, then halve
 
 Data: `court_rankings (user_id, court_id, position, updated_at)` plus `ranking_comparisons (user_id, winner_court_id, loser_court_id, created_at)`. Only courts with a verified check-in can be ranked (Rule 3).
 
+Editing (built in `20261228000000_rate_rank_polish.sql`): on Ranked, "Edit your list" moves a court up or down, places it again with head-to-head picks, or takes it off. `move_ranked_court(court, steps)` stores one pick against each court passed (only between public courts with the player's verified check-in); `remove_ranked_court(court)` withdraws every pick the player made about that court. Both keep the list contiguous and share `save_ranking`'s rate limit. Stadium's "Rank later" lists up to three courts with a verified check-in that are not ranked (one per venue), each opening the pairwise flow; "Not now" stops asking on that phone.
+
 Lists stay private to their owner. Friends learn nothing about them: an aggregate count on the court page was built and removed before launch (2026-12-16 appsec review), because a count over the same friends named in "Friends who played here" can be differenced to reveal one friend's list.
 
 ## 3. Aggregate score
 
-Bradley-Terry over all comparisons in the last 12 months, recomputed nightly, shown as a 0 to 10 score only with at least 10 players. Always beside "from N players". Ranked lists by borough and surface. Members clubs appear only if the founder decides they belong on the map.
+Bradley-Terry over all comparisons in the last 12 months, recomputed nightly, shown as a 0 to 10 score only with at least 10 players. It is labelled "Players' preference" and always reads "7.1 of 10 from head-to-head picks by N players", with a "How scores work" link (`app/scores.tsx`). On the court page it follows the condition meters. The players' top courts list grays out and labels courts closed or out of season today. Ranked lists by borough and surface. Members clubs appear only if the founder decides they belong on the map.
 
 Thresholds:
 

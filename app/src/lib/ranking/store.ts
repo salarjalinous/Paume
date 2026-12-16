@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { invalidate } from '@/lib/data/refresh';
+import { clearSetAside, setAsideForLater } from '@/lib/ranking/set-aside';
 import type { Comparison } from '@/lib/ranking/insertion';
 import { getSupabase } from '@/lib/supabase';
 
@@ -77,6 +78,7 @@ export async function loadRanking(): Promise<string[]> {
  */
 export async function clearRanking(): Promise<void> {
   await AsyncStorage.removeItem(KEY).catch(() => undefined);
+  await clearSetAside();
   invalidate('ranking');
 }
 
@@ -86,4 +88,47 @@ export async function saveRanking(list: readonly string[], answers: readonly Com
   await saveRemote(list, answers);
   // Stadium's top courts, Ranked, and the court page's "You rank it" follow the new list.
   invalidate('ranking', 'court-summary');
+}
+
+/** The outcome of an edit to the list: the server's list, best first, or a message for the player. */
+export type ListEdit = { ok: true; list: string[] } | { ok: false; message: string };
+
+const EDIT_FAILED = 'Could not change your list. Check your connection and try again.';
+/** Errors the edit functions raise with a message written for players (rate limit, sign-in, not on the list). */
+const PLAYER_MESSAGES = new Set(['54000', '42501', 'P0002', '22023']);
+
+/**
+ * Runs one list edit on the server (`remove_ranked_court`, `move_ranked_court`), which keeps
+ * the list contiguous and stores or withdraws the head-to-head picks (Rule 3; scores stay
+ * server side). The phone's copy is replaced with the server's answer, so the next load does
+ * not send an old list back up.
+ */
+async function editRemote(fn: string, args: Record<string, unknown>): Promise<ListEdit> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, message: 'Sign in to change your list.' };
+  try {
+    const { data: auth } = await supabase.auth.getSession();
+    if (!auth.session) return { ok: false, message: 'Sign in to change your list.' };
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) return { ok: false, message: PLAYER_MESSAGES.has(error.code) && error.message ? error.message : EDIT_FAILED };
+    const list = Array.isArray(data) ? data.filter((x): x is string => typeof x === 'string') : [];
+    await saveLocal(list);
+    invalidate('ranking', 'court-summary');
+    return { ok: true, list };
+  } catch {
+    return { ok: false, message: EDIT_FAILED };
+  }
+}
+
+/** Takes a court off the list. The server withdraws the player's picks about it too. */
+export async function removeRankedCourt(courtId: string): Promise<ListEdit> {
+  const r = await editRemote('remove_ranked_court', { p_court_id: courtId });
+  // Taken off on purpose: Stadium's "Rank later" does not ask about it again.
+  if (r.ok) await setAsideForLater(courtId);
+  return r;
+}
+
+/** Moves a court up (negative steps) or down; each court it passes becomes a pick on the server. */
+export function moveRankedCourt(courtId: string, steps: number): Promise<ListEdit> {
+  return editRemote('move_ranked_court', { p_court_id: courtId, p_steps: steps });
 }
