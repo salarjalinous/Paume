@@ -20,6 +20,11 @@ const REJECT_COPY: Record<string, { title: string; tip: string }> = {
   session_missing: { title: 'That took a while', tip: 'Open check-in again and tap once you are on court.' },
   checkin_out_of_session: { title: 'That took a while', tip: 'Open check-in again and tap once you are on court.' },
   attest_invalid: { title: "We couldn't check this device", tip: 'Update the app and try again.' },
+  // Only App Review accounts can see this (docs/specs/checkin.md section 4.3).
+  review_court_unavailable: {
+    title: 'This court is closed right now',
+    tip: 'Pick an open court, such as an indoor or bubble court in winter.',
+  },
 };
 
 const FALLBACK = { title: "That didn't count", tip: 'Move onto the court and try again.' };
@@ -53,6 +58,7 @@ const NO_POINTS_COPY: Record<string, string> = {
   outside_hours: 'On your record. No points outside the venue\'s opening hours.',
   points_cooldown: 'On your record. A court earns points once every 12 hours.',
   daily_court_cap: 'On your record. Points come from 2 courts a day.',
+  review_mode: 'On your record. App Review accounts earn no points.',
 };
 
 export function pointsLine(

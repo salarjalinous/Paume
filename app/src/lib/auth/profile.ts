@@ -7,6 +7,7 @@ import { clearRanking } from '@/lib/ranking/store';
 import { track } from '@/lib/analytics';
 import { getSupabase } from '@/lib/supabase';
 
+import { appleCodeForDeletion, hasAppleIdentity } from './apple';
 import { useSession } from './session';
 import { normalizeUsername } from './username';
 
@@ -117,13 +118,28 @@ async function errorBody(error: unknown): Promise<{ error?: string; message?: st
   }
 }
 
+/** What a finished deletion reports: whether Sign in with Apple was revoked (null: not an Apple account). */
+export type DeletionResult = { appleRevoked: boolean | null };
+
+/** What the app says when Paume could not leave the person's Apple ID by itself (Apple TN3194). */
+export const APPLE_MANUAL_REVOKE =
+  'To also remove Paume from your Apple Account, open Settings on your iPhone, tap your name, tap Sign in with Apple, choose Paume, then tap Delete.';
+
 /**
  * Deletes the account and everything tied to it (docs/privacy/data-map.md, Deletion), then signs
  * out (which clears this phone's copy). Throws AccountDeletionHeld, without signing out, when a
- * legal hold stops it.
+ * legal hold stops it. With `revokeApple`, an Apple account signs in with Apple once more and
+ * sends the fresh authorization code, so the server can revoke Paume's Apple tokens; canceling
+ * that sheet still deletes the account.
  */
-export async function deleteAccount(): Promise<void> {
-  const { error } = await getSupabase()!.functions.invoke('delete-account', { method: 'POST' });
+export async function deleteAccount(options: { revokeApple?: boolean } = {}): Promise<DeletionResult> {
+  const user = (await getSupabase()!.auth.getSession()).data.session?.user ?? null;
+  const apple = hasAppleIdentity(user);
+  const code = apple && options.revokeApple ? await appleCodeForDeletion() : null;
+  const { data, error } = await getSupabase()!.functions.invoke('delete-account', {
+    method: 'POST',
+    ...(code ? { body: { apple_authorization_code: code } } : {}),
+  });
   if (error) {
     const body = await errorBody(error);
     if (body?.error === 'held') {
@@ -136,4 +152,6 @@ export async function deleteAccount(): Promise<void> {
   // From the anonymous install id, like every event; no account id goes to PostHog.
   track('account_deleted', {});
   await signOut();
+  const revoked = (data as { apple_revoked?: unknown } | null)?.apple_revoked;
+  return { appleRevoked: apple ? revoked === true : null };
 }

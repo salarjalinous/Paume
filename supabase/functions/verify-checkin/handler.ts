@@ -8,6 +8,7 @@ import {
   haversineM,
   MAX_PER_HOUR,
   scoreCheckin,
+  scoreReviewCheckin,
   type SessionState,
   speedKmh,
 } from '../_shared/score.ts';
@@ -45,8 +46,30 @@ export interface Deps {
   rpc<T>(fn: string, args: Record<string, unknown>): Promise<T>;
   /** Field testers allowed to reach verified without App Attest (simulators, Android). */
   isTrustedTester(userId: string): boolean;
+  /**
+   * App Review accounts (REVIEW_ACCOUNT_IDS): checked in at the tapped court whatever the
+   * distance, verified with the reason review_mode, never rewarded (docs/specs/checkin.md 4.3).
+   */
+  isReviewAccount?(userId: string): boolean;
   /** 'unavailable' when the key is not registered for this user; 'invalid' when present but failing. */
   verifyAttest(input: { userId: string; keyId: string; assertion: string; clientData: string }): Promise<AttestState>;
+}
+
+/** At most this many App Review accounts; a longer list is a mistake, so none is honored. */
+export const MAX_REVIEW_ACCOUNTS = 5;
+
+/**
+ * The REVIEW_ACCOUNT_IDS secret: comma-separated auth user ids. Anything that is not a user id is
+ * dropped, and a list longer than MAX_REVIEW_ACCOUNTS turns review mode off for everyone, so a
+ * pasted list of real users can never get it.
+ */
+export function reviewAccountIds(raw: string | undefined, warn: (msg: string) => void = () => {}): Set<string> {
+  const ids = (raw ?? '').split(',').map((s) => s.trim().toLowerCase()).filter((s) => UUID.test(s));
+  if (ids.length > MAX_REVIEW_ACCOUNTS) {
+    warn(`REVIEW_ACCOUNT_IDS lists ${ids.length} accounts (most ${MAX_REVIEW_ACCOUNTS}); review mode is off`);
+    return new Set();
+  }
+  return new Set(ids);
 }
 
 const json = (status: number, body: unknown) =>
@@ -188,7 +211,8 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
   const accountAgeH = behavior?.account_created_at
     ? (now.getTime() - Date.parse(behavior.account_created_at)) / 3600000
     : 0;
-  let result = scoreCheckin({
+  const review = deps.isReviewAccount?.(user.id) ?? false;
+  const scoreInput = {
     candidates,
     hintCourtId: signals.court_id ?? null,
     accuracyM: signals.fix.accuracy_m,
@@ -201,9 +225,36 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     accountAgeH,
     speedKmhSinceLast: speed,
     travelMSinceLast: travelM,
-    trustedTester: deps.isTrustedTester(user.id),
+    // Review accounts skip App Attest the way field testers do.
+    trustedTester: deps.isTrustedTester(user.id) || review,
     fixAgeS: fixAgeSeconds(signals.fix.at, checkedInAt),
-  });
+  };
+
+  // Review mode: the tapped court (or, with none tapped, the nearest candidate) if it is public
+  // and open today. Never the normal scoring, so a review account never earns anything.
+  let reviewCourt: CandidateRow | null = null;
+  if (review) {
+    const target = signals.court_id ?? [...rows].sort((a, b) => a.distance_m - b.distance_m)[0]?.court_id ?? null;
+    if (target) {
+      const [r] = await deps.rpc<Array<{ court_id: string; court_name: string; venue_id: string | null }>>(
+        'review_checkin_court',
+        { p_court_id: target },
+      );
+      if (r) {
+        reviewCourt = {
+          court_id: r.court_id,
+          court_name: r.court_name,
+          distance_m: 0,
+          radius_m: 0,
+          scores_points: true,
+          venue_id: r.venue_id,
+        };
+      }
+    }
+  }
+  let result = review
+    ? scoreReviewCheckin(scoreInput, reviewCourt ? { courtId: reviewCourt.court_id } : null)
+    : scoreCheckin(scoreInput);
 
   type Recorded = {
     checkin_id: string;
@@ -235,6 +286,7 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
         accuracy_m: signals.fix.accuracy_m,
         candidates: rows.length,
         hint_court_id: signals.court_id ?? null,
+        ...(review ? { review_mode: true } : {}),
       },
       p_lat: signals.fix.lat,
       p_lng: signals.fix.lng,
@@ -256,11 +308,22 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     };
   }
 
-  const court = rows.find((r) => r.court_id === result.courtId) ?? null;
+  if (review) {
+    // Logged every time, with the account, so any use outside App Review is visible.
+    console.log(`verify-checkin: review_mode check-in user=${user.id} status=${result.status}`);
+    if (result.status !== 'rejected' && !rec.repeat) {
+      await deps.rpc('bump_ops_count', { p_name: 'review_mode_checkin' }).catch(() => undefined);
+    }
+  }
+
+  const court = (reviewCourt?.court_id === result.courtId ? reviewCourt : null) ??
+    rows.find((r) => r.court_id === result.courtId) ?? null;
   // No silent swap: when the recorded court is not the one the player tapped (a closed
   // twin's open sibling, or the tapped court out of range), the app says so.
   const hintId = signals.court_id ?? null;
-  const hintRow = hintId ? rows.find((r) => r.court_id === hintId) ?? null : null;
+  const hintRow = hintId
+    ? (reviewCourt?.court_id === hintId ? reviewCourt : null) ?? rows.find((r) => r.court_id === hintId) ?? null
+    : null;
   return json(200, {
     checkin_id: rec.checkin_id,
     status: rec.repeat ? rec.status : result.status,

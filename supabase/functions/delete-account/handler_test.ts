@@ -1,16 +1,33 @@
 import { assertEquals, assertRejects } from '@std/assert';
 
+import type { RevokeOutcome } from './apple.ts';
 import { handleDelete, HELD_MESSAGE, PAGE } from './handler.ts';
 
 // A fake court-photos folder: list() pages by offset and limit like Storage does.
-function deps(files: string[], evidence: string[] = [], opts: { held?: boolean; queue?: string[] } = {}) {
+function deps(
+  files: string[],
+  evidence: string[] = [],
+  opts: { held?: boolean; queue?: string[]; apple?: boolean; revoke?: RevokeOutcome | 'throw' } = {},
+) {
   const store = [...files].sort();
   const log: string[] = [];
   return {
     log,
     store,
     d: {
-      userFromRequest: (r: Request) => Promise.resolve(r.headers.get('authorization') ? { id: 'u1' } : null),
+      userFromRequest: (r: Request) =>
+        Promise.resolve(
+          r.headers.get('authorization') ? { id: 'u1', apple: opts.apple ? { sub: 'apple-sub-1' } : null } : null,
+        ),
+      revokeApple: (code: string | null, sub: string | null): Promise<RevokeOutcome> => {
+        log.push(`revoke ${code} ${sub}`);
+        if (opts.revoke === 'throw') return Promise.reject(new Error('boom'));
+        return Promise.resolve(opts.revoke ?? 'revoked');
+      },
+      count: (name: string) => {
+        log.push(`count ${name}`);
+        return Promise.resolve();
+      },
       begin: (_id: string) => Promise.resolve(opts.held ? ('held' as const) : ('ok' as const)),
       cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret-0123456789abcdefghijklmnop'),
       due: (_limit: number) => Promise.resolve([...(opts.queue ?? [])]),
@@ -33,8 +50,9 @@ function deps(files: string[], evidence: string[] = [], opts: { held?: boolean; 
   };
 }
 
-const post = (auth = true) =>
-  new Request('http://x', { method: 'POST', headers: auth ? { authorization: 'Bearer t' } : {} });
+const post = (auth = true, body?: string) =>
+  new Request('http://x', { method: 'POST', headers: auth ? { authorization: 'Bearer t' } : {}, body });
+const withCode = (code = 'c0de.abc-1_2') => post(true, JSON.stringify({ apple_authorization_code: code }));
 
 const many = (n: number, prefix = 'u1/p') =>
   Array.from({ length: n }, (_, i) => `${prefix}${String(i).padStart(5, '0')}.jpg`);
@@ -118,4 +136,86 @@ Deno.test('one failed account does not stop the queue', async () => {
     deleted: 1,
     failed: 1,
   });
+});
+
+// Sign in with Apple revocation ------------------------------------------------------------------
+
+Deno.test('an Apple account: the code is revoked first, then the account is deleted', async () => {
+  const t = deps(['u1/a.jpg'], [], { apple: true });
+  const res = await handleDelete(withCode(), t.d);
+  assertEquals(await res.json(), { deleted: true, apple_revoked: true });
+  assertEquals(t.log, [
+    'revoke c0de.abc-1_2 apple-sub-1',
+    'count apple_revoke_revoked',
+    'evidence u1',
+    'rm 1',
+    'user u1',
+    'evidence u1',
+  ]);
+});
+
+Deno.test('Apple refusing, or a revoke that throws, never stops the deletion', async () => {
+  for (const revoke of ['failed', 'not_configured', 'mismatch', 'throw'] as const) {
+    const t = deps([], [], { apple: true, revoke });
+    const res = await handleDelete(withCode(), t.d);
+    assertEquals(await res.json(), { deleted: true, apple_revoked: false });
+    assertEquals(t.log.includes('user u1'), true, revoke);
+    assertEquals(t.log[1], `count apple_revoke_${revoke === 'throw' ? 'failed' : revoke}`);
+  }
+});
+
+Deno.test('a failing counter never stops the deletion', async () => {
+  const t = deps([], [], { apple: true });
+  t.d.count = () => Promise.reject(new Error('db down'));
+  assertEquals(await (await handleDelete(withCode(), t.d)).json(), { deleted: true, apple_revoked: true });
+  assertEquals(t.log.includes('user u1'), true);
+});
+
+Deno.test('an Apple account with no body or a bad code is deleted without a code', async () => {
+  const huge = post(true, JSON.stringify({ apple_authorization_code: 'c0de', pad: 'x'.repeat(10_000) }));
+  const streamed = new Request('http://x', {
+    method: 'POST',
+    headers: { authorization: 'Bearer t' },
+    body: new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(`{"apple_authorization_code":"c0de","pad":"${'x'.repeat(5000)}"}`));
+        c.close();
+      },
+    }),
+  });
+  for (
+    const req of [
+      post(),
+      post(true, 'not json'),
+      withCode('has spaces and !'),
+      withCode('x'.repeat(2000)),
+      huge,
+      streamed,
+    ]
+  ) {
+    const t = deps([], [], { apple: true, revoke: 'no_code' });
+    assertEquals(await (await handleDelete(req, t.d)).json(), { deleted: true, apple_revoked: false });
+    assertEquals(t.log.slice(0, 2), ['revoke null apple-sub-1', 'count apple_revoke_no_code']);
+  }
+});
+
+Deno.test('a Google account never reaches Apple, even with a code', async () => {
+  const t = deps([], []);
+  assertEquals(await (await handleDelete(withCode(), t.d)).json(), { deleted: true });
+  assertEquals(t.log.some((l) => l.startsWith('revoke') || l.startsWith('count')), false);
+});
+
+Deno.test('a held Apple account is revoked now (the code expires) and kept', async () => {
+  const t = deps(['u1/a.jpg'], [], { apple: true, held: true });
+  const res = await handleDelete(withCode(), t.d);
+  assertEquals(res.status, 409);
+  assertEquals(await res.json(), { error: 'held', message: HELD_MESSAGE, apple_revoked: true });
+  assertEquals(t.log, ['revoke c0de.abc-1_2 apple-sub-1', 'count apple_revoke_revoked']);
+  assertEquals(t.store, ['u1/a.jpg']);
+});
+
+Deno.test('queued deletions from pg_cron skip revocation', async () => {
+  const t = deps([], [], { queue: ['u7'], apple: true });
+  await handleDelete(cron('right-secret-0123456789abcdefghijklmnop'), t.d);
+  assertEquals(t.log.some((l) => l.startsWith('revoke')), false);
 });

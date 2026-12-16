@@ -89,13 +89,15 @@ Pending founder decision: whether to make the whole app 18+ (an age check at sig
 
 ## 5. App Review notes (draft)
 
-Paste into App Store Connect, Review Notes, once the bracketed items are decided. The demo account and the review check-in path are pending founder decisions; do not submit with brackets left in.
+Paste into App Store Connect, Review Notes, once the bracketed items are decided. The demo account is still a pending founder decision; do not submit with brackets left in. The review check-in path was approved on 2026-12-16 (`docs/specs/checkin.md` section 4.3): before submitting, add the demo account's user id to the `REVIEW_ACCOUNT_IDS` function secret (`supabase secrets set REVIEW_ACCOUNT_IDS=<user id>`), and never add a player.
 
 > Thank you for reviewing Paume, a check-in and rating app for tennis courts in New York.
 >
 > Demo account: [pending founder decision: demo account details, with Friends turned on and sample check-ins].
 >
-> Checking in: a check-in confirms the player is within about 100 meters of a court, so it works only on court in New York. [Pending founder decision: how App Review can check in, for example a screen recording or a review check-in path.]
+> Checking in: a check-in confirms the player is within about 100 meters of a court, so for players it works only on court in New York.
+>
+> Checking in from outside New York: the demo account is set up for App Review, so it can check in from anywhere. Open any court that is open today (in winter, an indoor or bubble court, for example one listed as a tennis center or bubble), tap Check in, and allow location while using the app. The check-in is verified at the court you tapped and shows the stamp. It still needs a location fix. Review check-ins earn no points and stay out of ratings, rankings, busyness, friends' activity and streaks, so rating a court is not available from them; rating opens only after a verified check-in made at the court.
 >
 > Without an account: the map, court pages, ratings, guides and hit links can all be browsed without signing in. Signing in (Sign in with Apple or Google) is needed only to check in, rate, save courts or use Friends.
 >
@@ -105,7 +107,7 @@ Paste into App Store Connect, Review Notes, once the bracketed items are decided
 >
 > Age: the app is for 13 and over. Friends, planning or joining a hit and leaving tips need 18 and over, confirmed through Declared Age Range on iOS 26 or later and a birth year elsewhere.
 >
-> Delete account: Stadium, then the settings button, then Delete account. Deletion is immediate.
+> Delete account: Stadium, then the settings button, then Delete account. Deletion is immediate. For an account that signed in with Apple, the app asks to sign in with Apple once more and then revokes Paume's Sign in with Apple tokens with Apple (Sign in with Apple REST API, revoke tokens), so Paume also leaves the person's Apple Account. If that step is canceled or Apple does not confirm it, the account is still deleted and the app explains how to remove Paume in the Apple Account settings.
 >
 > Notifications: asked for only after planning or joining a hit or sending a friend invite, never at launch, after an in-app explanation. Every kind can be turned off in Settings, Notifications. Planning reminders never arrive between 9 PM and 8 AM New York time.
 >

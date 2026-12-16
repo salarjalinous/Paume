@@ -5,6 +5,18 @@
 
 export type WeekMark = { weekStart: string; played: boolean; current: boolean };
 
+/**
+ * The play dates a streak counts: verified check-ins, except App Review accounts' review-mode
+ * check-ins (reason review_mode, docs/specs/checkin.md section 4.3), which make no streak.
+ */
+export function streakDates(
+  checkins: readonly { status: string; reasons?: readonly string[] | null; checkedInAt: Date }[],
+): Date[] {
+  return checkins
+    .filter((c) => c.status === 'verified' && !c.reasons?.includes('review_mode'))
+    .map((c) => c.checkedInAt);
+}
+
 export function weekStart(d: Date): Date {
   const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const day = (s.getDay() + 6) % 7; // Monday = 0

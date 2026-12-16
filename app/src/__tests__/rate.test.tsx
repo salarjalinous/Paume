@@ -89,6 +89,23 @@ describe('check-in result', () => {
     expect(screen.getByTestId('checkin-finish')).toBeTruthy();
   });
 
+  it('does not offer a rating after an App Review check-in, and says it earns no points', async () => {
+    await render(
+      <ResultView
+        state={{
+          kind: 'done',
+          result: { ...verified, reasons: ['review_mode'], points: 0, new_court: false, points_reason: 'review_mode' },
+        }}
+        username="reviewer"
+        onDone={() => {}}
+        onRetry={() => {}}
+        onRate={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId('checkin-rate')).toBeNull();
+    expect(screen.getByText('On your record. App Review accounts earn no points.')).toBeTruthy();
+  });
+
   it('shows the free-courts report only when reporting is live', async () => {
     const onReportFree = jest.fn();
     const { rerender } = await render(

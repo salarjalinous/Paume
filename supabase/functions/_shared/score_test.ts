@@ -6,6 +6,7 @@ import {
   pickCourt,
   scoreCheckin,
   type ScoreInput,
+  scoreReviewCheckin,
   sessionScore,
   speedKmh,
   THRESHOLDS,
@@ -174,4 +175,16 @@ Deno.test('component scores', () => {
   assertEquals(behaviorScore(1, 4), 0);
   assertEquals(speedKmh(1000, 3600), 1);
   assertEquals(speedKmh(100, 0), Infinity);
+});
+
+Deno.test('review mode: verified at the given court with one reason, whatever the distance or travel speed', () => {
+  const r = scoreReviewCheckin(base({ candidates: [], speedKmhSinceLast: 4000, attest: 'unavailable' }), {
+    courtId: 'c9',
+  });
+  assertEquals([r.status, r.courtId, r.reasons, r.score], ['verified', 'c9', ['review_mode'], 0]);
+});
+
+Deno.test('review mode: the hourly cap and an unavailable court still reject', () => {
+  assertEquals(scoreReviewCheckin(base({ checkinsLastHour: 12 }), { courtId: 'c9' }).reasons, ['rate_limited']);
+  assertEquals(scoreReviewCheckin(base(), null).reasons, ['review_court_unavailable']);
 });

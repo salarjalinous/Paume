@@ -34,6 +34,7 @@ export const HARD_FAILS = new Set([
   'rate_limited',
   'impossible_travel',
   'not_at_court',
+  'review_court_unavailable',
 ]);
 
 export type Status = 'verified' | 'pending' | 'rejected';
@@ -185,6 +186,30 @@ export function scoreCheckin(input: ScoreInput): ScoreResult {
     input.travelMSinceLast != null && input.travelMSinceLast > MIN_TRAVEL_M
   ) cap('fast_travel');
   return { status, score, courtId: court.courtId, reasons, parts };
+}
+
+/**
+ * App Review mode (docs/specs/checkin.md section 4.3), for accounts in REVIEW_ACCOUNT_IDS only.
+ * App Review tests from outside New York, so the distance to the court does not count: the
+ * check-in lands on the court the reviewer tapped when that court is public and open today
+ * (`court`, from review_checkin_court; null when it is not). Everything else still applies: a
+ * simulated fix, a used or expired session, a failing App Attest assertion and the hourly cap
+ * still reject. Travel speed is skipped (the fix is far from every court by design). The result
+ * is verified with the single reason review_mode and a score of 0: it was not scored. The
+ * database gives it no points and keeps it out of everything public (checkin_counts).
+ */
+export function scoreReviewCheckin(input: ScoreInput, court: { courtId: string } | null): ScoreResult {
+  const zero = { geo: 0, device: 0, session: 0, behavior: 0 };
+  const fail = hardFail({
+    ...input,
+    candidates: [{ courtId: court?.courtId ?? 'none', distanceM: 0, radiusM: 0 }],
+    speedKmhSinceLast: null,
+  });
+  if (fail) return { status: 'rejected', score: 0, courtId: null, reasons: [fail], parts: zero };
+  if (!court) {
+    return { status: 'rejected', score: 0, courtId: null, reasons: ['review_court_unavailable'], parts: zero };
+  }
+  return { status: 'verified', score: 0, courtId: court.courtId, reasons: ['review_mode'], parts: zero };
 }
 
 /** Great-circle distance in meters. */

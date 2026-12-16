@@ -52,7 +52,7 @@ describe('sign-in', () => {
     await fireEvent.press(screen.getByTestId('sign-in-privacy'));
     expect(open).toHaveBeenLastCalledWith('https://playpaume.com/privacy');
     expect(screen.getByTestId('sign-in-terms').props.accessibilityRole).toBe('link');
-    // Nothing about the agreement is stored (founder decision pending).
+    // Until a sign-in succeeds, nothing about the agreement is stored (terms-acceptance.test.tsx).
     expect(setItem).not.toHaveBeenCalled();
     expect(mockFrom).not.toHaveBeenCalled();
     setItem.mockRestore();

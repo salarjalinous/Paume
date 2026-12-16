@@ -21,15 +21,17 @@ const NEXT: Record<string, Href> = {
 
 /**
  * One gate before the first social action (docs/specs/social-safety.md section 2): the 18+
- * age check and the community terms on one screen, opened by the first follow, invite or
- * hit, never at launch. The server still enforces both (social_eligible): the age band is
- * saved first, and the terms only when the band is 18 and over. On iOS 26+ only Apple's
+ * age check, opened by the first follow, invite or hit, never at launch. The terms are agreed
+ * at sign-in (lib/legal/terms.ts), so the gate shows the community rules as a reminder and asks
+ * for agreement only when the current terms version is not on the profile yet. The server
+ * still enforces both (social_eligible): the age band is saved first, and the terms only when
+ * the band is 18 and over. On iOS 26+ only Apple's
  * Declared Age Range can unlock it; declining offers a retry, never a self-declared "yes"
  * (threat review T2). Elsewhere the app asks a neutral birth year, worked out on the device.
  */
 export default function SocialGateScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
-  const { gate, reload } = useSocialGate();
+  const { gate, termsAccepted, reload } = useSocialGate();
   const theme = useTheme();
   const apple = declaredAgeRangeSupported();
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,8 @@ export default function SocialGateScreen() {
 
   // The age step shows until a band is saved; a player whose terms lapsed sees the terms only.
   const needAge = gate === undefined || gate === 'needs_age';
+  // Agreed at sign-in in the normal case; asked here only when the current version is missing.
+  const askTerms = termsAccepted !== true;
 
   function done() {
     const to = next ? NEXT[next] : undefined;
@@ -79,7 +83,7 @@ export default function SocialGateScreen() {
           return;
         }
       }
-      await acceptTerms();
+      if (askTerms) await acceptTerms();
       done();
     } catch (e) {
       Alert.alert('That did not save', e instanceof Error ? e.message : undefined);
@@ -161,8 +165,12 @@ export default function SocialGateScreen() {
       : apple
         ? declined
           ? 'Try again'
-          : 'Share my age range and agree'
-        : 'Agree and continue';
+          : askTerms
+            ? 'Share my age range and agree'
+            : 'Share my age range'
+        : askTerms
+          ? 'Agree and continue'
+          : 'Continue';
 
   return (
     <Screen underHeader testID="gate-screen">
@@ -171,7 +179,7 @@ export default function SocialGateScreen() {
       </ThemedText>
       <ThemedText type="default" style={styles.body}>
         Friends you approve see where you played two days later, by court and day. So Friends is for people 18 and over,
-        and everyone agrees to the same few rules.
+        and everyone {askTerms ? 'agrees to' : 'follows'} the same few rules.
       </ThemedText>
 
       {needAge ? (
@@ -212,7 +220,7 @@ export default function SocialGateScreen() {
         </Section>
       ) : null}
 
-      <Section title="Community terms" testID="gate-terms">
+      <Section title={askTerms ? 'Community terms' : 'Community rules'} testID={askTerms ? 'gate-terms' : 'gate-rules'}>
         <View style={styles.rules}>
           {COMMUNITY_RULES.map((r) => (
             <ThemedText key={r} type="default">

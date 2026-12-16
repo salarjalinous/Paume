@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { signInWithApple, type SignInResult } from '@/lib/auth/apple';
 import { signInWithGoogle } from '@/lib/auth/google';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/legal/links';
+import { recordTermsAtSignIn } from '@/lib/legal/terms';
 import { accountStepParams, resumeAfterAccountStep } from '@/lib/navigation';
 import { getSupabase } from '@/lib/supabase';
 
@@ -19,8 +20,8 @@ import { getSupabase } from '@/lib/supabase';
  * Sign in with Apple (iPhone) or Google (iPhone and Android). Decided
  * 2026-12-13 (Apple and Google only) and 2026-12-14 (Google on iPhone too).
  * After sign-in, a new user picks a username for the stamp. The line under the buttons links
- * the terms and privacy policy; nothing about the agreement is stored (founder decision
- * pending on storing the terms version).
+ * the terms and privacy policy; after a successful sign-in the app records agreement to the
+ * current terms version on the profile (recordTermsAtSignIn, founder approval 2026-12-16).
  */
 export default function SignInScreen() {
   const { next, courtId, code } = useLocalSearchParams<{ next?: string; courtId?: string; code?: string }>();
@@ -36,6 +37,8 @@ export default function SignInScreen() {
     try {
       if ((await signIn()) === 'canceled') return;
       const user = (await getSupabase()!.auth.getUser()).data.user;
+      // The person just tapped Continue under "By continuing, you agree to...".
+      await recordTermsAtSignIn(user!.id);
       const { data } = await getSupabase()!.from('profiles').select('username').eq('id', user!.id).maybeSingle();
       if (!data?.username)
         router.replace({ pathname: '/choose-username', params: accountStepParams({ next, courtId, code }) });
