@@ -16,6 +16,8 @@ type Props = {
   lastRatedAt: string | null;
   /** The viewer's own rank of this court, if any. */
   yourRank?: number | null;
+  /** A score from 10 to 24 players: shown, flagged new (docs/specs/ranking.md section 3). */
+  isNew?: boolean;
   size?: 'large' | 'small';
   now?: Date;
 };
@@ -25,7 +27,7 @@ type Props = {
  * (Rule 2): the number never appears without "from N players", and below the minimum
  * count it does not appear at all.
  */
-export function ScoreFigure({ score, n, lastRatedAt, yourRank, size = 'large', now }: Props) {
+export function ScoreFigure({ score, n, lastRatedAt, yourRank, isNew, size = 'large', now }: Props) {
   const theme = useTheme();
   const enough = score !== null && n >= MIN_SCORE_PLAYERS;
   const recency = lastRatedAt ? formatRecency(lastRatedAt, now) : '';
@@ -50,7 +52,7 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, size = 'large', n
   }
 
   const detail = [
-    enough ? `from ${n} players` : n > 0 ? `${n} of ${MIN_SCORE_PLAYERS} players needed` : 'No rankings yet',
+    enough ? `from ${n} players${isNew ? ', a new score' : ''}` : n > 0 ? `${n} of ${MIN_SCORE_PLAYERS} players needed` : 'No rankings yet',
     enough && recency ? `latest ${recency}` : null,
   ]
     .filter(Boolean)

@@ -18,6 +18,7 @@ One row per **court site** (a park's bank of courts, a club, an indoor center), 
 | `source_name`, `source_id`, `source_url`, `source_license`, `source_record` | `source_record` hidden from clients |
 | `opted_out` | Venue asked to be removed; hidden everywhere |
 | `venue_id` | The venue this row is part of (section 5); null for a row that is its own place |
+| `hours` | Weekly opening hours, New York time, jsonb, null when unknown; format and rules in `checkin.md` section 5 |
 
 Clients read courts that are not private, removed, rejected, or opted out (RLS), through `nearby_courts(lat, lng, radius_m)` (max 10 km, 300 rows) for the map, `courts_by_id(ids)` (max 200 ids, same columns without distance) for court pages and lists, `find_courts` for filtered lists, and `search_courts(p_query, lat, lng)` for the map's search box (section 1a). All are SECURITY INVOKER, so RLS applies. The map calls `nearby_courts` again for each new area the player pans to (decision log, 2026-12-15).
 

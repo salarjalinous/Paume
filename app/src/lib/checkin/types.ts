@@ -21,6 +21,8 @@ export type VerifyResponse = {
   new_court: boolean;
   /** False at closed, out-of-season, or unreviewed courts: the check-in counts, points do not (Rule 4). */
   scores_points: boolean;
+  /** Why a verified check-in earned no points: court_not_scoring, outside_hours, points_cooldown, daily_court_cap. */
+  points_reason?: string | null;
   repeat: boolean;
   /** The court the player tapped (the hint), echoed back; null when none was tapped. */
   hint_court_id?: string | null;
