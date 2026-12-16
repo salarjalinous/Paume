@@ -152,6 +152,17 @@ begin
     and not has_table_privilege('authenticated', 'public.saved_courts', 'truncate, references, trigger'),
     'clients can rewrite saved courts';
 
+  -- Logged sessions: private to their owner, written only as court, month and note (no
+  -- venue, owner or time from the client). logged_sessions_test checks the own-row policies.
+  assert not has_any_column_privilege('anon', 'public.logged_sessions', 'select, insert, update, references')
+    and not has_table_privilege('anon', 'public.logged_sessions', 'select, insert, update, delete, truncate'),
+    'anon can touch logged sessions';
+  assert not has_column_privilege('authenticated', 'public.logged_sessions', 'court_id', 'update')
+    and not has_column_privilege('authenticated', 'public.logged_sessions', 'venue_id', 'insert')
+    and not has_column_privilege('authenticated', 'public.logged_sessions', 'user_id', 'update')
+    and not has_table_privilege('authenticated', 'public.logged_sessions', 'truncate, references, trigger'),
+    'clients can rewrite logged sessions';
+
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),
     'clients can write points';

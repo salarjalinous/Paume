@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { GoalList } from '@/components/goals/goal-list';
 import { NextUp } from '@/components/goals/next-up';
+import { LoggedSection } from '@/components/logged/logged-section';
 import { SurfacesToPlay } from '@/components/illustrations/drawings';
 import { SavedSections } from '@/components/saved/saved-sections';
 import { ThemedText } from '@/components/themed-text';
@@ -17,6 +18,7 @@ import { Section } from '@/components/ui/section';
 import { TextButton } from '@/components/ui/button';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
+import { useLoggedSessions } from '@/hooks/use-logged-sessions';
 import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '@/lib/auth/profile';
@@ -28,7 +30,8 @@ import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
 import { computeGoals } from '@/lib/goals/goals';
-import { checkinsHref, courtHref, friendInviteHref, pointsHref, shareStampHref } from '@/lib/navigation';
+import { courtsPlayedLine, loggedPlaces } from '@/lib/logged/logged';
+import { checkinsHref, courtHref, friendInviteHref, logSessionHref, pointsHref, shareStampHref } from '@/lib/navigation';
 import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { useMyRanking } from '@/lib/ranking/use-my-ranking';
@@ -46,12 +49,16 @@ const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
  * Stadium (docs/specs/ui-build.md): your figures, the surfaces you have played drawn as
  * courts, your ranked list, your courts by how often you play them, the courts you want to
  * play and your favorites (docs/specs/saved-courts.md), NYC goals, and a link to every check-in.
+ * Courts played without a check-in can be logged (docs/specs/logged-sessions.md): they join
+ * the courts figure ("12 checked in, 5 logged") and their own section with a plain outline
+ * stamp, and never touch the streak, points, goals, surfaces or boroughs, which stay on
+ * verified check-ins.
  * Before the first check-in, "Next up" names a court to play this week and how check-in works. Only you see this page, and only while signed in: every personal section is
  * gated on the session, so nothing from the last account stays after sign-out.
  */
 export default function ProfileScreen() {
   const now = useMemo(() => new Date(), []);
-  useRefreshOnFocus(['checkins', 'profile', 'ranking', 'saved']);
+  useRefreshOnFocus(['checkins', 'profile', 'ranking', 'saved', 'logged']);
   const session = useSession();
   const record = useMyRecord();
   const { profile: loadedProfile } = useProfile();
@@ -75,6 +82,10 @@ export default function ProfileScreen() {
   const topIds = ranking.slice(0, 5);
   const rankedCourts = useCourts(topIds);
   const saved = useSavedCourts();
+  const logged = useLoggedSessions();
+  // Logged courts not since checked in at (a check-in at the court or its venue supersedes them).
+  const logPlaces = loggedPlaces(signedIn ? logged.sessions : [], checkins);
+  const courtsPlayed = stadium.courts + logPlaces.length;
   // The newest confirmed check-in: its stamp is the one Stadium offers to share.
   const lastStamp = verified[0]
     ? stampShareProps({ username: profile?.username ?? null, ...verified[0] })
@@ -135,12 +146,17 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      {signedIn && stadium.courts ? (
+      {signedIn && courtsPlayed ? (
         <View style={styles.figures} testID="profile-figures">
-          <Figure n={stadium.courts} label={stadium.courts === 1 ? 'court' : 'courts'} />
+          <Figure n={courtsPlayed} label={courtsPlayed === 1 ? 'court' : 'courts'} />
           <Figure n={stadium.boroughs.length} label={stadium.boroughs.length === 1 ? 'borough' : 'boroughs'} />
           <Figure n={weeks} label="week streak" color={theme.accent} />
         </View>
+      ) : null}
+      {signedIn && logPlaces.length ? (
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.stats} testID="profile-courts-split">
+          {`Courts played: ${courtsPlayedLine(stadium.courts, logPlaces.length)}`}
+        </ThemedText>
       ) : null}
       {signedIn ? (
         <ThemedText type="caption" themeColor="textSecondary" style={styles.stats} testID="profile-stats">
@@ -159,6 +175,13 @@ export default function ProfileScreen() {
             />
           ) : null}
           <TextButton label="Invite a friend" onPress={() => router.push(friendInviteHref)} testID="profile-invite" />
+          {!firstTime && !logPlaces.length ? (
+            <TextButton
+              label="Add a court you've played"
+              onPress={() => router.push(logSessionHref())}
+              testID="profile-log-session"
+            />
+          ) : null}
         </View>
       ) : null}
       {signedIn && record.mode === 'mine' && record.error ? (
@@ -171,7 +194,12 @@ export default function ProfileScreen() {
           <EmptyState
             testID="profile-empty"
             art={<SurfacesToPlay />}
-            body="No check-ins yet. Your first one starts your Stadium, your streak, and your list of courts."
+            body="No check-ins yet. Your first one starts your Stadium, your streak, and your list of courts. Played somewhere before Paume? Add it to your record."
+            action={{
+              label: "Add a court you've played",
+              testID: 'profile-empty-log',
+              onPress: () => router.push(logSessionHref()),
+            }}
           />
         </View>
       ) : null}
@@ -248,6 +276,8 @@ export default function ProfileScreen() {
           </View>
         </Section>
       ) : null}
+
+      {logPlaces.length ? <LoggedSection places={logPlaces} onRemove={(ids) => void logged.remove(ids)} /> : null}
 
       {signedIn ? <SavedSections saved={saved} /> : null}
     </Screen>
