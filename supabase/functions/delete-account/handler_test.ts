@@ -12,7 +12,7 @@ function deps(files: string[], evidence: string[] = [], opts: { held?: boolean; 
     d: {
       userFromRequest: (r: Request) => Promise.resolve(r.headers.get('authorization') ? { id: 'u1' } : null),
       begin: (_id: string) => Promise.resolve(opts.held ? ('held' as const) : ('ok' as const)),
-      cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret'),
+      cronSecretOk: (s: string) => Promise.resolve(s === 'right-secret-0123456789abcdefghijklmnop'),
       due: (_limit: number) => Promise.resolve([...(opts.queue ?? [])]),
       evidencePaths: (id: string) => {
         log.push(`evidence ${id}`);
@@ -102,9 +102,10 @@ const cron = (secret: string) => new Request('http://x', { method: 'POST', heade
 
 Deno.test('pg_cron deletes the queued accounts with the secret, never without it', async () => {
   const t = deps([], [], { queue: ['u7', 'u8'] });
-  assertEquals((await handleDelete(cron('wrong'), t.d)).status, 401);
+  assertEquals((await handleDelete(cron('wrong-secret-0123456789abcdefghijklmnop'), t.d)).status, 401);
+  assertEquals((await handleDelete(cron('short'), t.d)).status, 401);
   assertEquals(t.log, []);
-  const res = await handleDelete(cron('right-secret'), t.d);
+  const res = await handleDelete(cron('right-secret-0123456789abcdefghijklmnop'), t.d);
   assertEquals(await res.json(), { deleted: 2, failed: 0 });
   assertEquals(t.log, ['evidence u7', 'user u7', 'evidence u7', 'evidence u8', 'user u8', 'evidence u8']);
 });
@@ -113,5 +114,8 @@ Deno.test('one failed account does not stop the queue', async () => {
   const t = deps([], [], { queue: ['u7', 'u8'] });
   const ok = t.d.deleteUser;
   t.d.deleteUser = (id: string) => (id === 'u7' ? Promise.reject(new Error('auth down')) : ok(id));
-  assertEquals(await (await handleDelete(cron('right-secret'), t.d)).json(), { deleted: 1, failed: 1 });
+  assertEquals(await (await handleDelete(cron('right-secret-0123456789abcdefghijklmnop'), t.d)).json(), {
+    deleted: 1,
+    failed: 1,
+  });
 });

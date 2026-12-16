@@ -170,7 +170,10 @@ begin
     select count(distinct r.reporter_id) into reporters
       from public.content_reports r
       where r.target_kind = 'brief' and r.target_id = b.id and r.status = 'open';
-    if p_reason in ('privacy', 'harassment', 'hate', 'inaccurate', 'sexual', 'child_safety') or reporters >= 2 then
+    -- As for tips, one report holds a brief at once only from an account at least 7 days old.
+    if (p_reason in ('privacy', 'harassment', 'hate', 'inaccurate', 'sexual', 'child_safety')
+        and exists (select 1 from public.profiles pr where pr.id = me and pr.created_at < now() - interval '7 days'))
+       or reporters >= 2 then
       update public.court_briefs set report_hold_from = b.state, state = 'held' where id = b.id and state <> 'held';
     end if;
   end if;

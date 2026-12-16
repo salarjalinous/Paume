@@ -53,6 +53,7 @@ begin
   assert public.text_is_allowed('Courts 3 and 5 are wet, bring a towel'), 'ordinary text refused';
   assert public.text_is_allowed('Scunthorpe and Essex courts'), 'place names refused';
   assert public.text_is_allowed(null), 'null refused';
+  assert not public.text_is_allowed(repeat('ok ', 400)), 'oversized text matched instead of refused';
   begin
     insert into public.blocked_terms (term) values ('a.*');
     raise exception 'a regular expression got into blocked_terms';
