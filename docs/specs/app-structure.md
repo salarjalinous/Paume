@@ -6,11 +6,11 @@ Status: v3, 2026-12-15. Tabs renamed and reordered with the founder's OK (Map, R
 
 | Tab | Route | What it does |
 | --- | --- | --- |
-| Home | `(tabs)/home` | The app opens here (`+native-intent.tsx`). At a court, a Check in block naming it leads. Then "Play this week": up to 6 venues near you that are open and in season (indoor and bubbles first in winter, members clubs last), each with distance, facts, access, the cheapest price as plain text, the open line, ratings with counts when there are enough, and a Book link; "See all on the map" opens the list with Open today on. Away from a court, Check in is a small entry under the list. Then briefs (weather by borough, sunset, season, streak), friends' activity and your last stamp. Full spec: `docs/specs/ui-build.md` section 2a |
+| Home | `(tabs)/home` | The app opens here (`+native-intent.tsx`). At a court, a Check in block naming it leads. Signed in with a hit coming up (`my_hits`, not cancelled, not over), one "Upcoming" line for the next one sits above the list and opens it. Then "Play this week": up to 6 venues near you that are open and in season (indoor and bubbles first in winter, members clubs last), each with distance, facts, access, the cheapest price as plain text, the open line, ratings with counts when there are enough, and a Book link; "See all on the map" opens the list with Open today on. Signed in, "Want to play" follows: up to 3 of your saved courts open this week (a saved Parks court counts through its bubble), hidden when none are. Then the small entries: Check in (away from a court) and Plan a hit (`components/hits/plan-hit-entry.tsx`, the planner with a court picker). Then briefs (weather by borough, sunset, season, streak), friends' activity and your last stamp. Full spec: `docs/specs/ui-build.md` section 2a |
 | Map | `(tabs)/index` | Opens with a view and filters from route params (`view=list`, `filter=open`), as Home's "See all on the map" does. Map of courts drawn as small courts in their surface color, search by court, park, neighborhood or borough (typos allowed), filters (open today, indoor, surfaces, lights, public, pay to play, clubs) answered by the server across 10 km with the nearest match named when none is near, list rows with an open line and a source label, selected-court sheet (Check in here, Court page), list mode, data credit |
 | Ranked | `(tabs)/ranked` | Your ranked list, best first, and players' top courts (score with 10 players or more, always beside the count) |
 | Friends | `(tabs)/social` | Friends activity (court and day), find friends, requests; can be hidden by a PostHog flag |
-| Stadium | `(tabs)/profile` | your figures (courts, boroughs, week streak), surfaces played drawn as courts, your top courts from your ranking, your courts by plays, points |
+| Stadium | `(tabs)/profile` | your figures (courts, boroughs, week streak); before the first check-in, "Next up" (a court open this week and how check-in works); surfaces played drawn as courts; NYC goals; your top courts from your ranking, your courts by plays, points |
 
 Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*` (including `friends/invite` and the full-screen `friends/qr`), `moderation`, `share-stamp` (modal), `u/[code]` (friend invite), `c/[id]` (redirects to `court/[id]`).
 
@@ -46,7 +46,25 @@ Without the app, each path opens a static page on playpaume.com that says what P
 
 ## Stadium
 
-Built from verified check-ins only: number of courts, boroughs, surface families played (hard, clay, grass, carpet) and the ones still to play, and your courts by how often you play them.
+Built from verified check-ins only: number of courts, boroughs, surface families played (hard, clay, grass, carpet) and the ones still to play, NYC goals, and your courts by how often you play them.
+
+Next up: signed in with no check-ins yet, under the empty state, one venue to play this week (the first of Home's "Play this week" order near the player: open to anyone before members clubs, indoor and bubbles first in winter, then nearest; near Central Park and labelled so when location is off) and "How check-in works" in two sentences. With nothing open near, it offers the map with Open today on. It reads location only if already allowed, never prompts, and sends the point rounded to 3 decimals (`loadHomeCourts`). Component: `components/goals/next-up.tsx`.
+
+## Goals
+
+NYC goals give a player something to work toward with nobody else on the app (founder ask 2026-12-16). Computed on the phone (`lib/goals/goals.ts`, `computeGoals`) from the player's own verified check-ins; pending check-ins never count, and a venue counts once (a Parks site and its winter bubble are one place).
+
+| Goal | Done when | Progress shown |
+| --- | --- | --- |
+| All five boroughs | Check-ins in Manhattan, Brooklyn, Queens, the Bronx and Staten Island | n of 5, the boroughs left |
+| Every surface | Hard, clay (red or green), grass (natural or artificial), and carpet or any indoor court | n of 4, the families left |
+| Ten venues | 10 different venues | n of 10 |
+| Three bubbles in one winter | 3 different bubble venues (an indoor row with a season) in one winter, October 1 to April 30 in New York dates | this winter's count; bubbles across two winters never add up |
+| A night session | An outdoor court with lights, checked in before sunrise or after sunset (sunset in central New York; indoor courts are always lit, so they do not count) | Done or Not yet |
+| A Parks permit court | A court whose access is `permit` | Done or Not yet |
+| A members club, as a guest | A court whose access is `members` | Done or Not yet |
+
+Display: Stadium's "NYC goals" section, one quiet row per goal (title, one line on what is left, the count), a line-drawn tick when done (`GoalTick`, views at chalk-line weight), no badges or wall. On the check-in result, when a verified check-in completes a goal, one line in the stamp's voice ("All five boroughs. lusi hic, everywhere."), shown once the record reloads with that check-in. Goals earn no points (the server's points rules are unchanged and know nothing of goals), are shown to nobody else, and never reach analytics. The check-in record now reads `indoor`, `lit`, `access` and `season_open_md` from the court with each check-in (public catalog columns, no location).
 
 ## Next screens
 

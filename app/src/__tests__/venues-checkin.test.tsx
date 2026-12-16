@@ -33,6 +33,8 @@ jest.mock('@/lib/supabase', () => {
   };
   return { getSupabase: () => client };
 });
+// The stand-in client has no auth; the check-in reads the record (NYC goals) through the session.
+jest.mock('@/lib/auth/session', () => ({ useSession: () => null }));
 jest.mock('@/lib/auth/profile', () => ({
   useProfile: () => ({
     profile: { id: 'u1', username: 'salar', memberSince: '2026-12-13T20:00:00Z' },

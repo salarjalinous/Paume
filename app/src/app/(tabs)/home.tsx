@@ -1,8 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { PlanHitEntry } from '@/components/hits/plan-hit-entry';
 import { HomeActivity } from '@/components/home/home-activity';
 import { HomeCourtRow } from '@/components/home/home-court-row';
+import { HomeWantToPlay, UpcomingHitLine } from '@/components/home/home-plans';
 import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { ChalkLine } from '@/components/ui/chalk-line';
@@ -12,6 +14,8 @@ import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 import { useAreaWeather, useCourtExtras, useCourtPrices, useHomeCourts } from '@/hooks/use-home';
 import { useMapCenter } from '@/hooks/use-map-center';
+import { useNextHit } from '@/hooks/use-next-hit';
+import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useSession } from '@/lib/auth/session';
 import { useMyRecord } from '@/lib/checkin/mine';
 import { courtListOpenLine, sourceCredit } from '@/lib/courts/describe';
@@ -31,8 +35,10 @@ import { collapseByVenue, EMPTY_VENUES, pickInRange, venueOf, venueSeasonLine } 
  * (docs/decisions.md, Home leads with Play this week): the courts near the player that are
  * open and in season, one per venue, indoor and bubbles first in winter, each with what it
  * costs and a Book link. At a court, a Check in block naming it comes first; elsewhere
- * Check in is a small entry under the list. Then a few briefs for today, then activity.
- * Nothing here needs other players to exist. Location stays on the phone: court lists send
+ * Check in is a small entry under the list. The player's own plans sit around it: an
+ * "Upcoming" line for their next hit above the list, "Want to play" (saved courts open this
+ * week) after it, and Plan a hit beside the Check in entry. Then a few briefs for today,
+ * then activity. Nothing here needs other players to exist. Location stays on the phone: court lists send
  * a point rounded to 3 decimals, weather is asked by borough, prices by court id.
  */
 export default function HomeScreen() {
@@ -57,6 +63,8 @@ export default function HomeScreen() {
   const session = useSession();
   const signedIn = session === undefined ? undefined : !!session;
   const record = useMyRecord();
+  const upcoming = useNextHit(session?.user.id ?? null);
+  const saved = useSavedCourts();
 
   const area = weatherArea(all);
   const weatherRow = useAreaWeather(area?.key ?? null);
@@ -130,15 +138,22 @@ export default function HomeScreen() {
   const closer = outside ? null : closerCourtsLine(list.closer, located ? formatDistance : undefined);
   const credits = [...new Set(list.courts.filter((c) => c.sourceLicense === 'ODbL-1.0').map(sourceCredit))];
 
-  const checkinEntry = (
-    <View style={styles.entry} testID="home-checkin">
+  // The small entries under the lists: Check in (away from a court) and Plan a hit.
+  const entries = (
+    <View style={styles.entry} testID="home-entries">
       <ChalkLine />
-      <View style={styles.entryRow}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.entryText} testID="home-checkin-hint">
-          On court? Check in there. No photo needed.
-        </ThemedText>
-        <TextButton label="Check in" onPress={() => openCheckin()} testID="home-open-checkin" />
-      </View>
+      {here ? null : (
+        <View style={styles.entryRow} testID="home-checkin">
+          <ThemedText type="small" themeColor="textSecondary" style={styles.entryText} testID="home-checkin-hint">
+            On court? Check in there. No photo needed.
+          </ThemedText>
+          <TextButton label="Check in" onPress={() => openCheckin()} testID="home-open-checkin" />
+        </View>
+      )}
+      <PlanHitEntry
+        hint="Pick a court and a time, and send the link to who you want to play with."
+        testID="home-plan-hit"
+      />
     </View>
   );
 
@@ -159,7 +174,10 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <Section title="Play this week" rule={!!here} testID="home-play">
+      {/* The player's next hit: their own plan, so it sits above what is open near them. */}
+      <UpcomingHitLine hit={upcoming} />
+
+      <Section title="Play this week" rule={!!here || !!upcoming} testID="home-play">
         {!located && !location.loading ? (
           <View style={styles.primer} testID="home-location">
             <ThemedText type="small" themeColor="textSecondary">
@@ -237,7 +255,9 @@ export default function HomeScreen() {
         ) : null}
       </Section>
 
-      {here ? null : checkinEntry}
+      {signedIn ? <HomeWantToPlay saved={saved} /> : null}
+
+      {entries}
 
       {briefs ? (
         <Section title="Before you play" testID="home-briefs">

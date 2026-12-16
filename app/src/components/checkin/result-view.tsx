@@ -30,6 +30,8 @@ const FREE_OPTIONS: { id: FreeCourts; label: string }[] = [
 type Props = {
   state: ResultState;
   username: string | null;
+  /** One line in the stamp's voice when this check-in completed an NYC goal (lib/goals/goals.ts). */
+  goalLine?: string | null;
   /** Name of the court the player tapped, if any, for "Recorded at X, not Y". */
   tappedName?: string | null;
   onDone(): void;
@@ -41,7 +43,16 @@ type Props = {
 };
 
 /** Verifying, verified, pending, rejected, and error states after "I played here". */
-export function ResultView({ state, username, tappedName = null, onDone, onRetry, onRate, onReportFree }: Props) {
+export function ResultView({
+  state,
+  username,
+  goalLine = null,
+  tappedName = null,
+  onDone,
+  onRetry,
+  onRate,
+  onReportFree,
+}: Props) {
   const theme = useTheme();
   const [free, setFree] = useState<FreeCourts | null>(null);
 
@@ -112,6 +123,12 @@ export function ResultView({ state, username, tappedName = null, onDone, onRetry
       <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText} testID="checkin-gloss">
         lusi hic is Latin: “{username ? `${username} played here` : 'played here'}”. A name, a court, a date.
       </ThemedText>
+      {/* A goal just completed: one line in the stamp's voice, no badge, no points. */}
+      {goalLine ? (
+        <ThemedText type="smallBold" style={styles.centerText} accessibilityLiveRegion="polite" testID="checkin-goal">
+          {goalLine}
+        </ThemedText>
+      ) : null}
       {shareable ? (
         <View style={styles.explain}>
           <TextButton
