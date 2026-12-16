@@ -8,33 +8,47 @@ import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourtSearch } from '@/hooks/use-court-search';
 import { useTheme } from '@/hooks/use-theme';
 import { markerSurface } from '@/lib/courts/geojson';
-import type { CourtSurface } from '@/lib/courts/types';
+import type { Court, CourtSurface } from '@/lib/courts/types';
 
 export type PickableCourt = { courtId: string; courtName: string; surfaces: CourtSurface[] };
 
 /**
  * Where to play, when the planner opens without a court (Home's entry): the courts you
  * play most, then a search of the whole catalog. Search sends the words only, no location.
+ * Also picks the court for "Add a court you've played" (app/log.tsx), with its own title,
+ * test ids and a filter to the courts that can be logged.
  */
 export function CourtPicker({
   yours,
   onPick,
+  title = 'Plan a hit',
+  prompt = 'Where do you want to play?',
+  idPrefix = 'plan',
+  canPick,
 }: {
   yours: readonly PickableCourt[];
   onPick: (courtId: string, courtName: string) => void;
+  title?: string;
+  prompt?: string;
+  /** Test id prefix: `plan` for the hit planner. */
+  idPrefix?: string;
+  /** Search results to offer; every court when left out. */
+  canPick?: (court: Court) => boolean;
 }) {
   const theme = useTheme();
   const [query, setQuery] = useState('');
-  const { courts, searching, failed } = useCourtSearch(query, null);
+  const search = useCourtSearch(query, null);
+  const { searching, failed } = search;
+  const courts = canPick ? search.courts.filter(canPick) : search.courts;
   const typing = query.trim().length >= 2;
 
   return (
-    <View testID="plan-court-picker">
+    <View testID={`${idPrefix}-court-picker`}>
       <ThemedText type="title" accessibilityRole="header">
-        Plan a hit
+        {title}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Where do you want to play?
+        {prompt}
       </ThemedText>
       <TextInput
         value={query}
@@ -44,7 +58,7 @@ export function CourtPicker({
         autoCorrect={false}
         returnKeyType="search"
         accessibilityLabel="Search courts"
-        testID="plan-court-search"
+        testID={`${idPrefix}-court-search`}
         style={[styles.input, { color: theme.text, borderColor: theme.drawing }]}
       />
       {typing ? (
@@ -56,17 +70,23 @@ export function CourtPicker({
               title={c.name}
               subtitle={c.borough}
               onPress={() => onPick(c.id, c.name)}
-              testID={`plan-court-${c.id}`}
+              testID={`${idPrefix}-court-${c.id}`}
             />
           ))}
           {!courts.length ? (
             <ThemedText type="small" themeColor="textSecondary">
-              {searching ? 'Searching' : failed ? 'Search did not go through. Try again.' : 'No courts by that name.'}
+              {searching
+                ? 'Searching'
+                : failed
+                  ? 'Search did not go through. Try again.'
+                  : search.courts.length
+                    ? 'Only public, permit, pay and play, and members club courts can be added.'
+                    : 'No courts by that name.'}
             </ThemedText>
           ) : null}
         </View>
       ) : yours.length ? (
-        <Section title="Your courts" testID="plan-your-courts">
+        <Section title="Your courts" testID={`${idPrefix}-your-courts`}>
           <View style={styles.rows}>
             {yours.slice(0, 8).map((c) => (
               <LinkRow
@@ -74,7 +94,7 @@ export function CourtPicker({
                 surface={markerSurface(c.surfaces)}
                 title={c.courtName}
                 onPress={() => onPick(c.courtId, c.courtName)}
-                testID={`plan-court-${c.courtId}`}
+                testID={`${idPrefix}-court-${c.courtId}`}
               />
             ))}
           </View>

@@ -35,6 +35,7 @@ Every event below is sent today.
 | `invite_opened` | `signed_in` (bool) | `app/u/[code].tsx`, once per link opened | Invite loop, step 2 |
 | `invite_redeemed` | none | `app/u/[code].tsx` after Add goes through | Invite loop, step 3 |
 | `save_toggled` | `list` (`want_to_play`, `favorite`), `saved` (bool: on or off) | `hooks/use-saved-courts.ts` after the write lands | Saves |
+| `session_logged` | `dated` (bool: a month was given, or "a while ago") | `hooks/use-logged-sessions.ts` after the write lands | Past courts added to records (`docs/specs/logged-sessions.md`) |
 | `stamp_shared` | none | `app/share-stamp.tsx` after the share sheet closes without an error (the OS does not say whether it was sent) | Stamp shares |
 | `search_no_results` | `query_length` | `hooks/use-court-search.ts` when the server finds no court | Searches with zero results |
 | `filter_used` | `filter` (`open`, `indoor`, `clay`, `hard`, `grass`, `lights`, `public`, `paid`, `members`), `on` (bool), `active` (filters on after the tap) | Map tab filter row | Filter use |
