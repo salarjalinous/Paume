@@ -192,6 +192,16 @@ Why: each hole was reproduced by a tester (a 00:10 double at a closed venue, ten
 
 Reversibility: easy. Thresholds are constants in one migration and `score.ts`; `hours` is nullable and unused until the seed fills it; held ratings are kept, so a reverted rule loses nothing.
 
+## 2026-12-16 Home leads with Play this week (Claude's decision, delegated by the founder)
+
+Decision: Home's first section is "Play this week": up to 6 venues near the player that are open and in season, one per venue, courts anyone can use before members clubs, indoor courts and bubbles first while the NYC Parks outdoor season is off (New York date before Apr 7 or after Nov 18), then open before unconfirmed, then nearest. Each shows distance, facts, access, the cheapest price any player can pay as plain text (from `court_prices`, read by court id in one request), the open line and a Book link; "See all on the map" opens the Map tab's list with Open today on through route params (`view=list&filter=open`, plus a per-tap key so the filter turns on again). A Check in block naming the court leads only when the player is in check-in range; elsewhere Check in is a small entry under the list. Closed and out-of-season courts are no longer listed on Home, only counted ("3 courts within 0.4 mi are closed or out of season"). Briefs and activity stay below, friends' check-ins last.
+
+Alternatives: keep Check in as the lead (most opens happen away from a court, where the button can only say "check in from the court itself"); keep "Courts near you" with closed courts filling the list (in January most of the nearest courts are closed, which reads as "nothing to play"); lead with friends' activity or ratings (empty for every early user); a server RPC that returns the playable list with prices (one more function to keep in step with `nearby_courts` and `find_courts`; the client already has the rows and venues, and one `court_prices` read is cheap); showing every price on Home (prices need their source and date, which belong on the court page's framed panel).
+
+Why: the blind testers valued "where can I actually play, and what does it cost" most, and the launch is in January, when NYC Parks outdoor courts are closed until April 7 and indoor and bubble venues are what people can play. Nothing in the section depends on other players existing, so a new app with no ratings or friends still has a complete Home. The price line ignores members, senior and junior rates, so the headline price is one any player can pay; price reads carry court ids only, never a coordinate.
+
+Reversibility: easy. App only, no migration. `playThisWeek` and the price helpers are pure functions in `lib/home/courts.ts` and `lib/home/prices.ts`; restoring the old order is a change to `playOrder` and the screen layout.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |

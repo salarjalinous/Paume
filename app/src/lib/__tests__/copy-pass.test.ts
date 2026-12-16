@@ -14,7 +14,7 @@ import { sourceCredit } from '@/lib/courts/describe';
 import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
 import type { NearbyCourt } from '@/lib/courts/nearby';
 import { sunsetBrief } from '@/lib/home/briefs';
-import { homeCourtList, homeTier } from '@/lib/home/courts';
+import { playThisWeek } from '@/lib/home/courts';
 import { questionLine } from '@/lib/ranking/progress';
 
 const court = (id: string, distanceM: number, extra: Partial<NearbyCourt> = {}): NearbyCourt => ({
@@ -106,7 +106,7 @@ describe('who can play', () => {
 });
 
 describe('Home order', () => {
-  it('puts members clubs after every open court anyone can use, and closed courts last', () => {
+  it('puts members clubs after every open court anyone can use, and never lists closed courts', () => {
     const courts = [
       court('club-near', 100, { access: 'members', indoor: true }),
       court('club-far', 900, { access: 'members', indoor: true }),
@@ -114,10 +114,10 @@ describe('Home order', () => {
       court('osm', 3000, { status: 'unknown' }),
       court('parks', 50, { access: 'permit', inSeason: false }),
     ];
-    expect(homeCourtList(courts, 5).courts.map((c) => c.id)).toEqual(['pay', 'osm', 'club-near', 'club-far', 'parks']);
-    // With four slots, the nearer members club no longer pushes a public court off Home.
-    expect(homeCourtList(courts, 2).courts.map((c) => c.id)).toEqual(['pay', 'osm']);
-    expect(homeTier(court('x', 0, { access: 'members', status: 'closed' }))).toBe(4);
+    const july = new Date('2027-07-01T16:00:00Z');
+    expect(playThisWeek(courts, july, 5).courts.map((c) => c.id)).toEqual(['pay', 'osm', 'club-near', 'club-far']);
+    // With two slots, the nearer members club no longer pushes a public court off Home.
+    expect(playThisWeek(courts, july, 2).courts.map((c) => c.id)).toEqual(['pay', 'osm']);
   });
 });
 

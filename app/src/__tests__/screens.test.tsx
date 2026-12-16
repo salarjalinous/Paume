@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { renderRouter } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 
 import HomeScreen from '@/app/(tabs)/home';
 import MapScreen from '@/app/(tabs)/index';
@@ -326,6 +327,18 @@ it('Explore filters and searches the list', async () => {
   expect(await screen.findByText(/No courts by that name/)).toBeTruthy();
   // Never while typing, so it does not flicker on each keystroke.
   expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
+});
+
+it('Home "See all on the map" opens the courts list with Open today on, again after it is switched off', async () => {
+  await open('/home');
+  await fireEvent.press(await screen.findByTestId('home-see-all'));
+  expect(await screen.findByTestId('explore-filter-open')).toHaveProp('accessibilityState', { selected: true });
+  expect(screen.getByTestId('explore-filter-indoor')).toHaveProp('accessibilityState', { selected: false });
+  await fireEvent.press(screen.getByTestId('explore-filter-open'));
+  expect(screen.getByTestId('explore-filter-open')).toHaveProp('accessibilityState', { selected: false });
+  await act(async () => router.navigate('/home'));
+  await fireEvent.press(await screen.findByTestId('home-see-all'));
+  expect(await screen.findByTestId('explore-filter-open')).toHaveProp('accessibilityState', { selected: true });
 });
 
 it('Explore filters cover 10 km and name the nearest match when nothing is near', async () => {

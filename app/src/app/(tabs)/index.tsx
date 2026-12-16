@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,7 @@ import { useMapCourts } from '@/hooks/use-map-courts';
 import { useVenues } from '@/hooks/use-venues';
 import { useTheme } from '@/hooks/use-theme';
 import { CATALOG_CREDIT, courtListOpenLine, courtSourceLabel, courtSubtitle } from '@/lib/courts/describe';
-import { applyCourtFilters, FILTERS, toggleFilter, type CourtFilter } from '@/lib/courts/filters';
+import { applyCourtFilters, FILTERS, filtersFromParam, toggleFilter, type CourtFilter } from '@/lib/courts/filters';
 import { nothingNearbyLine } from '@/lib/courts/find';
 import { markerSurface } from '@/lib/courts/geojson';
 import { mergeSuggestions, searchPlace } from '@/lib/courts/search';
@@ -73,6 +73,17 @@ export default function MapScreen() {
   const [viewCenter, setViewCenter] = useState<LatLng | null>(null);
   const [camera, setCamera] = useState<CameraTarget>({ center, zoom: NEAR_ZOOM, key: 0 });
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+
+  // Opened from another screen with a view and filters (Home's "See all on the map": the
+  // list with Open today on). `k` changes on every tap, so a second tap applies them again.
+  const params = useLocalSearchParams<{ view?: string; filter?: string; k?: string }>();
+  const paramKey = params.view || params.filter ? `${params.view}|${params.filter}|${params.k}` : null;
+  const [seenParams, setSeenParams] = useState<string | null>(null);
+  if (paramKey && paramKey !== seenParams) {
+    setSeenParams(paramKey);
+    if (params.view === 'list') setMode('list');
+    if (params.filter !== undefined) setFilters(filtersFromParam(params.filter));
+  }
 
   // Move the camera once the first search knows where the courts are (near the player,
   // or New York when there are none nearby), and again if the player's position arrives.

@@ -34,3 +34,14 @@ export const checkinsHref: Href = '/checkins' as Href;
 
 /** How points work, a sheet opened wherever points appear. */
 export const pointsHref: Href = '/points' as Href;
+
+/**
+ * The courts list with Open today on (Home's "See all on the map"). `k` makes each tap a
+ * new navigation, so the filter turns on again even if the player switched it off.
+ */
+export const openTodayListHref = (k: string): Href =>
+  ({ pathname: '/', params: { view: 'list', filter: 'open', k } }) as unknown as Href;
+
+export function openOpenTodayList(): void {
+  router.navigate(openTodayListHref(Date.now().toString(36)));
+}

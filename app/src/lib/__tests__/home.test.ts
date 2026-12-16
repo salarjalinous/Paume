@@ -17,10 +17,10 @@ import {
   closerCourtsLine,
   courtConditionLine,
   courtFactsLine,
-  homeCourtList,
   homeRatingLine,
   newYorkDowHour,
   openness,
+  playThisWeek,
   wantsBusyness,
 } from '@/lib/home/courts';
 import { HOME_PATH, isAppRootUrl, launchPath } from '@/lib/home/launch';
@@ -79,8 +79,12 @@ describe('launch path', () => {
   });
 });
 
-describe('courts near you', () => {
-  it('lists the nearest open courts before closer closed ones, and counts what it left out', () => {
+// A winter day (Parks outdoor courts closed until Apr 7) and a summer one, both New York noon.
+const JAN = new Date('2027-01-12T17:00:00Z');
+const JULY = new Date('2027-07-12T16:00:00Z');
+
+describe('play this week', () => {
+  it('lists the open courts, indoor first in winter, and counts the closed ones it left out', () => {
     const courts = [
       court('parks-a', 300, { inSeason: false }),
       court('parks-b', 600, { inSeason: false }),
@@ -92,14 +96,15 @@ describe('courts near you', () => {
       court('rejected', 60, { reviewStatus: 'rejected' }),
       court('far-parks', 3000, { inSeason: false }),
     ];
-    const list = homeCourtList(courts, 4);
-    expect(list.courts.map((c) => c.id)).toEqual(['indoor', 'bubble', 'osm', 'parks-a']);
-    // parks-b and the closed court are nearer than the bubble; the far Parks court is not.
-    expect(list.closer).toEqual({ closed: 1, outOfSeason: 1, withinM: 600 });
+    const list = playThisWeek(courts, JAN, 4);
+    expect(list.indoorSeason).toBe(true);
+    expect(list.courts.map((c) => c.id)).toEqual(['indoor', 'bubble', 'osm']);
+    // parks-a, parks-b and the closed court are nearer than the bubble; the far Parks court is not.
+    expect(list.closer).toEqual({ closed: 1, outOfSeason: 2, withinM: 600 });
     // A real distance, never a vague "closer" (blind testers read it as closer than them).
     const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
     expect(closerCourtsLine(list.closer, km)).toBe(
-      '2 courts within 0.6 km are closed or out of season, so they are not listed',
+      '3 courts within 0.6 km are closed or out of season, so they are not listed',
     );
     expect(closerCourtsLine({ closed: 0, outOfSeason: 6, withinM: 1200 }, km)).toBe(
       '6 courts within 1.2 km are closed for the season, so they are not listed',
@@ -114,10 +119,23 @@ describe('courts near you', () => {
     expect(closerCourtsLine({ closed: 0, outOfSeason: 0, withinM: 0 })).toBeNull();
   });
 
-  it('with nothing open, lists the nearest courts and says nothing about closer ones', () => {
-    const list = homeCourtList([court('a', 100, { inSeason: false }), court('b', 200, { inSeason: false })]);
-    expect(list.courts.map((c) => c.id)).toEqual(['a', 'b']);
+  it('with nothing open, lists nothing and says nothing about closer ones', () => {
+    const list = playThisWeek([court('a', 100, { inSeason: false }), court('b', 200, { inSeason: false })], JAN);
+    expect(list.courts).toEqual([]);
     expect(closerCourtsLine(list.closer)).toBeNull();
+  });
+
+  it('in summer, orders by open then distance, indoor or not', () => {
+    const courts = [
+      court('indoor', 900, { indoor: true, access: 'pay_and_play' }),
+      court('park', 300, { access: 'permit' }),
+      court('osm', 100, { status: 'unknown' }),
+    ];
+    const list = playThisWeek(courts, JULY);
+    expect(list.indoorSeason).toBe(false);
+    expect(list.courts.map((c) => c.id)).toEqual(['park', 'indoor', 'osm']);
+    // The same courts in January: indoor leads.
+    expect(playThisWeek(courts, JAN).courts.map((c) => c.id)).toEqual(['indoor', 'park', 'osm']);
   });
 
   it('says how many courts, which surface and indoor or outdoor first', () => {

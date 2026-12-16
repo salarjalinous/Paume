@@ -3,17 +3,18 @@ import { courtStatusLine } from '@/lib/courts/describe';
 import type { NearbyCourt } from '@/lib/courts/nearby';
 import { MIN_METER_RATINGS, type CourtSummaryData } from '@/lib/courts/summary';
 import { ACCESS_LABELS, isVisibleCourt, SURFACE_LABELS, type Court, type CourtAccess } from '@/lib/courts/types';
+import { NYC_PARKS_SEASON } from '@/lib/courts/season';
 import { formatRecency } from '@/lib/time/recency';
 
 /**
- * Courts near you on Home: the nearest open courts first, each with what a player needs
- * before going (how many courts, which surface, indoor or outdoor, who can play, today's
- * condition), players' opinions with their counts (Rule 2), and how busy it usually is
- * at this hour. Pure functions; the screen only renders them.
+ * "Play this week" on Home: the courts near the player that are open and in season, one
+ * per venue, each with what a player needs before going (how many courts, which surface,
+ * indoor or outdoor, who can play, the open line, what it costs) and players' opinions
+ * with their counts (Rule 2). Pure functions; the screen only renders them.
  */
 
-/** How many courts Home lists. */
-export const HOME_COURT_LIMIT = 4;
+/** How many venues "Play this week" lists (the brief asks for 5 to 8). */
+export const PLAY_LIMIT = 6;
 
 /**
  * open: in season and listed as open. unconfirmed: in season, opening not confirmed (most
@@ -26,41 +27,79 @@ export function openness(c: Pick<Court, 'status' | 'inSeason'>): Openness {
   return c.status === 'open' ? 'open' : 'unconfirmed';
 }
 
+/** Today as month * 100 + day in New York (April 7 is 407), whatever the phone's zone. */
+export function newYorkMonthDay(now: Date): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).formatToParts(now);
+    const m = Number(parts.find((p) => p.type === 'month')?.value);
+    const d = Number(parts.find((p) => p.type === 'day')?.value);
+    if (m && d) return m * 100 + d;
+  } catch {
+    // Fall through to the phone's own clock.
+  }
+  return (now.getMonth() + 1) * 100 + now.getDate();
+}
+
 /**
- * Home's order: open courts anyone can use, then unconfirmed ones, then members clubs
- * (open, then unconfirmed), then closed courts. Members clubs come last among the courts you
- * can play: most players cannot get in, so they never push a public or pay-and-play court
- * off the list (blind testers, 2026-12-16).
+ * Indoor season: the NYC Parks outdoor courts are closed (they reopen April 7), so the
+ * courts people can actually play this week are indoor venues and winter bubbles.
  */
-export function homeTier(c: Pick<Court, 'status' | 'inSeason' | 'access'>): number {
-  const o = openness(c);
-  if (o === 'closed') return 4;
-  const members = c.access === 'members';
-  return (members ? 2 : 0) + (o === 'open' ? 0 : 1);
+export function isIndoorSeason(now: Date): boolean {
+  const md = newYorkMonthDay(now);
+  return md < NYC_PARKS_SEASON.open || md > NYC_PARKS_SEASON.close;
+}
+
+/**
+ * The order of "Play this week", as sort keys compared in turn: courts anyone can use
+ * before members clubs (most players cannot get in, blind testers 2026-12-16); in the
+ * indoor season, indoor courts and bubbles before outdoor ones; open before hours not
+ * confirmed; then nearest.
+ */
+export function playOrder(
+  c: Pick<NearbyCourt, 'access' | 'indoor' | 'status' | 'inSeason' | 'distanceM'>,
+  indoorSeason: boolean,
+): number[] {
+  return [
+    c.access === 'members' ? 1 : 0,
+    indoorSeason && c.indoor !== true ? 1 : 0,
+    openness(c) === 'open' ? 0 : 1,
+    c.distanceM,
+  ];
 }
 
 export type HomeCourtList = {
   courts: NearbyCourt[];
+  /** True in the indoor season, when indoor courts and bubbles lead. */
+  indoorSeason: boolean;
   /**
-   * Closed courts left out though they are nearer than the farthest open court listed, and
-   * the distance within which they all sit.
+   * Closed courts left out though they are nearer than the farthest court listed, and the
+   * distance within which they all sit.
    */
   closer: { closed: number; outOfSeason: number; withinM: number };
 };
 
-/** Open public and pay-and-play courts first, members clubs after, closed last; private, removed and rejected never. */
-export function homeCourtList(courts: readonly NearbyCourt[], limit = HOME_COURT_LIMIT): HomeCourtList {
+/**
+ * "Play this week": the courts near the player that are open and in season, ordered by
+ * `playOrder`. Pass one row per venue (`collapseByVenue`). Closed and out-of-season courts
+ * are never listed, only counted when nearer than the farthest one listed; private,
+ * removed and rejected courts are never listed or counted.
+ */
+export function playThisWeek(courts: readonly NearbyCourt[], now: Date, limit = PLAY_LIMIT): HomeCourtList {
+  const indoorSeason = isIndoorSeason(now);
   const visible = courts.filter(isVisibleCourt);
-  const sorted = [...visible].sort(
-    (a, b) => homeTier(a) - homeTier(b) || a.distanceM - b.distanceM || a.id.localeCompare(b.id),
-  );
-  const shown = sorted.slice(0, limit);
-  const open = shown.filter((c) => openness(c) !== 'closed');
-  const reach = open.length ? Math.max(...open.map((c) => c.distanceM)) : -1;
-  const ids = new Set(shown.map((c) => c.id));
-  const skipped = visible.filter((c) => !ids.has(c.id) && openness(c) === 'closed' && c.distanceM < reach);
+  const key = new Map(visible.map((c) => [c.id, playOrder(c, indoorSeason)]));
+  const compare = (a: NearbyCourt, b: NearbyCourt) => {
+    const ka = key.get(a.id)!;
+    const kb = key.get(b.id)!;
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return a.id.localeCompare(b.id);
+  };
+  const shown = visible.filter((c) => openness(c) !== 'closed').sort(compare).slice(0, limit);
+  const reach = shown.length ? Math.max(...shown.map((c) => c.distanceM)) : -1;
+  const skipped = visible.filter((c) => openness(c) === 'closed' && c.distanceM < reach);
   return {
     courts: shown,
+    indoorSeason,
     closer: {
       closed: skipped.filter((c) => c.status === 'closed').length,
       outOfSeason: skipped.filter((c) => c.status !== 'closed').length,

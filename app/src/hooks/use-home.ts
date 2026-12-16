@@ -12,6 +12,8 @@ import {
   type HomeCourts,
 } from '@/lib/home/api';
 import type { AreaWeather } from '@/lib/home/briefs';
+import type { CourtPrice } from '@/lib/courts/access';
+import { loadCourtPrices } from '@/lib/home/prices';
 import { wantsBusyness, type CourtBusyness } from '@/lib/home/courts';
 import type { ActivityItem } from '@/lib/social/activity';
 import { loadVenueSummary } from '@/lib/venues/api';
@@ -77,6 +79,23 @@ export function useCourtExtras(
     };
   }, [list]);
   return extras;
+}
+
+const NO_PRICES: ReadonlyMap<string, CourtPrice[]> = new Map();
+
+/** Published prices of the listed courts (one request), for the price line on Home. */
+export function useCourtPrices(courtIds: readonly string[]): ReadonlyMap<string, CourtPrice[]> {
+  const key = [...courtIds].sort().join(',');
+  const [state, setState] = useState<{ key: string; prices: ReadonlyMap<string, CourtPrice[]> } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    loadCourtPrices(key.split(',')).then((prices) => live && setState({ key, prices }));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return state?.key === key ? state.prices : NO_PRICES;
 }
 
 /** The borough's weather row, or null. `area` is a borough name, never a coordinate. */

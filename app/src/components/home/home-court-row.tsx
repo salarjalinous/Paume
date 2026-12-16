@@ -1,24 +1,30 @@
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
 import { ThemedText } from '@/components/themed-text';
+import { TextButton } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { markerSurface } from '@/lib/courts/geojson';
+import type { AccessLink } from '@/lib/courts/access';
 import type { Court } from '@/lib/courts/types';
 import { courtConditionLine, courtFactsLine, openness } from '@/lib/home/courts';
 import { courtHref } from '@/lib/navigation';
 
 /**
- * One court on Home: the court drawn from above in its surface color (dashed when it is
- * closed today), the name and distance, then the facts players ask first in a heavier
- * line, who can play and today's condition, and players' opinions with their counts.
- * The whole row opens the court page.
+ * One venue in "Play this week" on Home: the court drawn from above in its surface color
+ * (dashed when it is closed today), the name and distance, then the facts players ask
+ * first in a heavier line, who can play, what it costs (plain text; the court page frames
+ * the prices with their source), the open line, and players' opinions with their counts.
+ * The row opens the court page; the Book link under it opens the venue's booking page.
  */
 export function HomeCourtRow({
   court,
   name,
   seasons,
+  open,
+  price,
+  book,
   distance,
   rating,
   busy,
@@ -29,6 +35,12 @@ export function HomeCourtRow({
   name?: string;
   /** The venue's rows in one line: "Outdoor closed until Apr 7, bubble open now". */
   seasons?: string | null;
+  /** "Open today, year round"; the venue's `seasons` line replaces it when there is one. */
+  open?: string | null;
+  /** The cheapest way in: "From $36 an hour", "$15 a visit". */
+  price?: string | null;
+  /** The venue's booking page. */
+  book?: AccessLink | null;
   distance: string | null;
   rating: string | null;
   busy: string | null;
@@ -38,8 +50,10 @@ export function HomeCourtRow({
   const condition = courtConditionLine(court);
   const closed = openness(court) === 'closed';
   const title = name ?? court.name;
-  const label = [title, distance, facts, condition, seasons, rating, busy].filter(Boolean).join('. ');
-  return (
+  const when = seasons ?? open ?? null;
+  const label = [title, distance, facts, condition, price, when, rating, busy].filter(Boolean).join('. ');
+  const id = (part: string) => (testID ? `${testID}-${part}` : undefined);
+  const link = (
     <Link href={courtHref(court.id)} asChild>
       <Pressable
         style={styles.row}
@@ -70,9 +84,14 @@ export function HomeCourtRow({
             testID={testID ? `${testID}-condition` : undefined}>
             {condition}
           </ThemedText>
-          {seasons ? (
-            <ThemedText type="small" themeColor="textSecondary" testID={testID ? `${testID}-seasons` : undefined}>
-              {seasons}
+          {price ? (
+            <ThemedText type="small" testID={id('price')}>
+              {price}
+            </ThemedText>
+          ) : null}
+          {when ? (
+            <ThemedText type="small" themeColor="textSecondary" testID={id(seasons ? 'seasons' : 'open')}>
+              {when}
             </ThemedText>
           ) : null}
           {rating ? (
@@ -89,6 +108,23 @@ export function HomeCourtRow({
       </Pressable>
     </Link>
   );
+  if (!book) return link;
+  // The Book link sits under the row, not inside it, so the two never nest.
+  return (
+    <View>
+      {link}
+      <View style={styles.book}>
+        <TextButton
+          label={book.label}
+          onPress={() => {
+            Linking.openURL(book.url).catch(() => {});
+          }}
+          accessibilityLabel={`${book.label} at ${title}`}
+          testID={id('book')}
+        />
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -99,4 +135,6 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontSize: 21, lineHeight: 26 },
   distance: { flexShrink: 0 },
   facts: { fontSize: 16, lineHeight: 22 },
+  // Lines up with the text column: glyph width plus the row gap.
+  book: { marginLeft: 32 + Spacing.three, alignItems: 'flex-start', marginTop: -Spacing.one },
 });
