@@ -253,3 +253,38 @@ export function describeRating(meters: Record<string, unknown> | null | undefine
   }
   return lines;
 }
+
+/**
+ * Meters that describe today rather than the court: the wait, how far ahead you booked,
+ * whether you paid, which surface you played, the wind, and a bubble's air and temperature.
+ * A new rating never starts from last time's answers to these.
+ */
+const SESSION_SCALES = new Set<ScaleMeter['id']>(['wind', 'air', 'temperature']);
+
+/**
+ * The rate sheet's starting answers from the player's own previous rating of the same court
+ * (blind tester review 2026-12-16: re-rating showed a blank form). Only what describes the
+ * court carries over (surface, nets, cleanliness, lighting, shade, booking, value, amenities);
+ * session answers start blank. Unknown keys and values are dropped. Empty without a rating.
+ */
+export function draftFromRating(meters: Record<string, unknown> | null | undefined): RatingDraft {
+  if (!meters) return {};
+  const scales: Partial<Record<ScaleMeter['id'], number>> = {};
+  for (const m of SCALE_METERS) {
+    const v = meters[m.id];
+    if (SESSION_SCALES.has(m.id)) continue;
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5) scales[m.id] = v;
+  }
+  const amenities: Partial<Record<Amenity, boolean>> = {};
+  const amen = meters.amenities;
+  if (amen && typeof amen === 'object') {
+    for (const a of AMENITIES) {
+      const v = (amen as Record<string, unknown>)[a];
+      if (typeof v === 'boolean') amenities[a] = v;
+    }
+  }
+  const draft: RatingDraft = {};
+  if (Object.keys(scales).length) draft.scales = scales;
+  if (Object.keys(amenities).length) draft.amenities = amenities;
+  return draft;
+}

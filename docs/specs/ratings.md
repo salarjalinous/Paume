@@ -93,6 +93,10 @@ At a venue with more than one surface (a hard outdoor Parks site and a clay bubb
 - Your rating (court page, signed in): the player's own last answers in words ("Surface 4 of 5", "Booked 1 to 2 days"), with "Only you see this. You rated it 2 days ago." Never shown to anyone else.
 - Rate your session: shown while a check-in at the court or its venue is open for rating (48 hours, not yet rated, not rated there in 7 days). Opens the rating sheet for that check-in.
 - Rank it against your courts: shown once the player has a verified check-in there. Opens the pairwise flow (`/rank/[courtId]`).
+- Meters read "4.2 of 5 from 18 players". The court page leads with them; the overall preference score follows (ranking.md section 3).
+- Prefill: the rate sheet starts from the player's own last rating of the same court row, only what describes the court (surface, nets and lines, cleanliness, lighting, shade, booking, value, amenities). Wait, lead time, paid, surface played, wind, air and temperature start blank. "Filled in from your rating 5 days ago."
+- How players answered (`court_rating_trust`, `20261228000000_rate_rank_polish.sql`): per scale meter the spread of answers 1 to 5 as five plain bars (3 answers or more), and regulars (3 or more verified visit days at the court or its venue when they rated) beside first visits, each group from 3 players, each mean from 3 answers. Folded away under the meters until tapped.
+- Report these ratings: `report_content('ratings', court, reason)` with reasons inaccurate, spam, other. Two different reporters in 30 days open one `ratings_reported` review item for the court; nothing is hidden until a reviewer decides.
 
 ## 6. Tasks
 

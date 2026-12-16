@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { BrandFonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { SCORE_LABEL, scoreLine } from '@/lib/ratings/score-copy';
 import { formatRecency } from '@/lib/time/recency';
 
 /** Aggregate scores show only with at least this many players (docs/specs/ranking.md section 3). */
@@ -23,9 +24,9 @@ type Props = {
 };
 
 /**
- * Players' score for a court. An opinion with a count and recency, never a fact
- * (Rule 2): the number never appears without "from N players", and below the minimum
- * count it does not appear at all.
+ * Players' preference for a court: the head-to-head score. An opinion with a count and
+ * recency, never a fact (Rule 2): the number never appears without "of 10 from head-to-head
+ * picks by N players", and below the minimum count it does not appear at all.
  */
 export function ScoreFigure({ score, n, lastRatedAt, yourRank, isNew, size = 'large', now }: Props) {
   const theme = useTheme();
@@ -34,12 +35,16 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, isNew, size = 'la
 
   if (size === 'small') {
     return (
-      <View style={styles.small} testID="score-figure">
+      <View
+        style={styles.small}
+        testID="score-figure"
+        accessible={enough}
+        accessibilityLabel={enough ? `${SCORE_LABEL} ${scoreLine(score!, n)}` : undefined}>
         {enough ? (
           <>
             <ThemedText style={[styles.smallNumber, { color: theme.accent }]}>{score!.toFixed(1)}</ThemedText>
             <ThemedText type="caption" themeColor="textSecondary">
-              {n} players
+              of 10, {n} players
             </ThemedText>
           </>
         ) : (
@@ -52,7 +57,11 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, isNew, size = 'la
   }
 
   const detail = [
-    enough ? `from ${n} players${isNew ? ', a new score' : ''}` : n > 0 ? `${n} of ${MIN_SCORE_PLAYERS} players needed` : 'No rankings yet',
+    enough
+      ? `${scoreLine(score!, n)}${isNew ? ', a new score' : ''}`
+      : n > 0
+        ? `${n} of ${MIN_SCORE_PLAYERS} players needed`
+        : 'No rankings yet',
     enough && recency ? `latest ${recency}` : null,
   ]
     .filter(Boolean)
@@ -65,14 +74,14 @@ export function ScoreFigure({ score, n, lastRatedAt, yourRank, isNew, size = 'la
       testID="score-figure"
       accessible
       accessibilityLabel={
-        enough ? `Players' score ${score!.toFixed(1)} out of 10, ${detail}${rank}` : `Not enough ratings yet, ${detail}`
+        enough ? `${SCORE_LABEL}, ${detail}${rank}` : `Not enough ratings yet, ${detail}`
       }>
       {enough ? (
         <ThemedText style={[styles.largeNumber, { color: theme.accent }]}>{score!.toFixed(1)}</ThemedText>
       ) : null}
       <View style={styles.flex}>
         <ThemedText type="smallBold" style={styles.label}>
-          {enough ? "Players' score" : 'Not enough ratings yet'}
+          {enough ? SCORE_LABEL : 'Not enough ratings yet'}
         </ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
           {detail}

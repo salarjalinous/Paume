@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import HomeScreen from '@/app/(tabs)/home';
 import MapScreen from '@/app/(tabs)/index';
 import GuideScreen from '@/app/guides/[id]';
+import ScoresScreen from '@/app/scores';
 import GuidesScreen from '@/app/guides/index';
 import RankedScreen from '@/app/(tabs)/ranked';
 import ProfileScreen from '@/app/(tabs)/profile';
@@ -93,6 +94,7 @@ jest.mock('@/lib/ranking/store', () => ({
   loadRanking: async () => mockRanking.value,
   saveRanking: async () => {},
 }));
+jest.mock('@/lib/ranking/set-aside', () => ({ loadSetAside: async () => [], setAsideForLater: async () => {} }));
 const mockTop: { value: unknown[] } = { value: [] };
 jest.mock('@/lib/ranking/top', () => ({ loadTopCourts: async () => mockTop.value }));
 const mockSummary: { value: unknown } = { value: null };
@@ -230,6 +232,7 @@ const routes = {
   'friends/terms': TermsScreen,
   'guides/index': GuidesScreen,
   'guides/[id]': GuideScreen,
+  scores: ScoresScreen,
 };
 
 async function open(path: string) {
@@ -300,7 +303,7 @@ it("Ranked shows your list and the players' top courts with counts (Rule 2)", as
   ];
   await open('/ranked');
   expect(await screen.findByTestId('ranked-mine')).toHaveTextContent(/1\. McCarren Park tennis courts/);
-  expect(await screen.findByText(/8\.6 from 14 players/)).toBeTruthy();
+  expect(await screen.findByText(/8\.6 of 10 from head-to-head picks by 14 players/)).toBeTruthy();
   mockRanking.value = [];
   mockTop.value = [];
 });
@@ -542,6 +545,13 @@ it("a court page shows players' meters with counts, and hides thin ones (Rule 2)
     '204 ratings in the last year, latest 2 days ago',
   );
   expect(screen.getByTestId('court-busy')).toHaveTextContent(/About 4 of 26 courts free/);
+  // Condition meters lead; the overall number follows, labelled as players' preference, with the explainer.
+  expect(screen.getByTestId('court-ratings')).toHaveTextContent(
+    /Surface.*204 ratings in the last year.*Players' preference.*8\.4 of 10 from head-to-head picks by 312 players.*How scores work/,
+  );
+  expect(screen.getByTestId('ratings-report')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('court-scores-help'));
+  expect(await screen.findByTestId('scores-screen')).toHaveTextContent(/preference, not an inspection/);
   mockSummary.value = null;
 });
 
@@ -797,6 +807,10 @@ it('Stadium draws surfaces played and not yet, and shows your ranked list', asyn
   expect(screen.getByLabelText('Hard: 2 courts')).toBeTruthy();
   expect(screen.getByLabelText('Carpet: not yet')).toBeTruthy();
   expect(await screen.findByTestId('profile-ranking')).toHaveTextContent(/1Riverside/);
+  // Rank later: verified and not on the list (McCarren is ranked; Fort Greene is still pending).
+  expect(await screen.findByTestId('profile-rank-later')).toHaveTextContent(/Central Park Tennis Center/);
+  expect(screen.queryByTestId('rank-later-sample-mccarren')).toBeNull();
+  expect(screen.queryByTestId('rank-later-sample-fort-greene')).toBeNull();
   mockRanking.value = [];
 });
 
@@ -880,7 +894,7 @@ describe('tennis kit drawings sit in empty, waiting and finished moments, one pe
       { courtId: 'sample-riverside-96', name: 'Riverside Clay', surfaces: ['clay'], borough: null, score: 8, players: 11 },
     ];
     await open('/ranked');
-    expect(await screen.findByText(/8\.0 from 11 players/)).toBeTruthy();
+    expect(await screen.findByText(/8\.0 of 10 from head-to-head picks by 11 players/)).toBeTruthy();
     expect(screen.queryByTestId('ranked-top-hopper', HIDDEN)).toBeNull();
     mockRanking.value = [];
     mockTop.value = [];

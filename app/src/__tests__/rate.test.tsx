@@ -30,9 +30,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 const mockRate = jest.fn();
 const mockForm = jest.fn();
+const mockMine = jest.fn(async (): Promise<unknown> => ({ rating: null, rate: null, rankCourtId: null }));
 jest.mock('@/lib/ratings/api', () => ({
   rateCourt: (...a: unknown[]) => mockRate(...a),
   loadRatingForm: (...a: unknown[]) => mockForm(...a),
+  loadMyCourtRating: (...a: unknown[]) => (mockMine as (...x: unknown[]) => unknown)(...a),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -114,6 +116,62 @@ describe('rating screen', () => {
     mockReplace.mockReset();
     mockForm.mockReset();
     mockForm.mockResolvedValue(null);
+    mockMine.mockReset();
+    mockMine.mockResolvedValue({ rating: null, rate: null, rankCourtId: null });
+  });
+
+  it('starts from your last rating of the same court, never last time\'s wait or wind', async () => {
+    mockParams.value = { checkinId: 'ck7', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
+    mockMine.mockResolvedValue({
+      rating: {
+        courtId: 'sample-mccarren',
+        meters: { surface: 2, nets_lines: 4, wind: 1, wait: 'over_45', amenities: { water: true, restrooms: false } },
+        ratedOn: '2026-06-01',
+      },
+      rate: null,
+      rankCourtId: null,
+    });
+    mockRate.mockResolvedValue({ ok: true });
+    await render(<RateScreen />);
+    expect(await screen.findByTestId('rate-prefilled')).toHaveTextContent(/Filled in from your rating .*Change what was different today\./);
+    expect(mockMine).toHaveBeenCalledWith('sample-mccarren');
+    expect(screen.getByTestId('meter-Surface-2')).toHaveProp('accessibilityState', { checked: true });
+    expect(screen.getByTestId('meter-Wind-1')).toHaveProp('accessibilityState', { checked: false });
+    expect(screen.getByTestId('rate-amenity-water')).toHaveProp('accessibilityState', { checked: true });
+    // The prefilled answers can be saved as they are, or changed.
+    await fireEvent.press(screen.getByTestId('meter-Surface-3'));
+    await fireEvent.press(screen.getByTestId('rate-save'));
+    await waitFor(() => expect(mockRate).toHaveBeenCalled());
+    expect(mockRate).toHaveBeenCalledWith('ck7', {
+      surface: 3,
+      nets_lines: 4,
+      amenities: { water: true, restrooms: false },
+    });
+  });
+
+  it('never overwrites answers the player already gave', async () => {
+    mockParams.value = { checkinId: 'ck8', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
+    let resolve: (v: unknown) => void = () => {};
+    mockMine.mockReturnValue(new Promise((r) => (resolve = r)) as never);
+    await render(<RateScreen />);
+    await fireEvent.press(screen.getByTestId('meter-Surface-5'));
+    resolve({ rating: { courtId: 'sample-mccarren', meters: { surface: 1 }, ratedOn: '2026-06-01' }, rate: null, rankCourtId: null });
+    await waitFor(() => expect(mockMine).toHaveBeenCalled());
+    expect(screen.getByTestId('meter-Surface-5')).toHaveProp('accessibilityState', { checked: true });
+    expect(screen.queryByTestId('rate-prefilled')).toBeNull();
+  });
+
+  it('does not prefill from a rating of another row of the venue', async () => {
+    mockParams.value = { checkinId: 'ck9', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
+    mockMine.mockResolvedValue({
+      rating: { courtId: 'the-bubble-over-it', meters: { surface: 1 }, ratedOn: '2026-06-01' },
+      rate: null,
+      rankCourtId: null,
+    });
+    await render(<RateScreen />);
+    await waitFor(() => expect(mockMine).toHaveBeenCalled());
+    expect(screen.queryByTestId('rate-prefilled')).toBeNull();
+    expect(screen.getByTestId('meter-Surface-1')).toHaveProp('accessibilityState', { checked: false });
   });
 
   it('asks only the meters that fit the court and saves the answers', async () => {

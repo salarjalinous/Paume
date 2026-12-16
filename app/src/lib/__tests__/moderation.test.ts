@@ -32,6 +32,8 @@ it('puts stalking, then other harm, ahead of spam, oldest first within each', ()
 it('offers only actions that fit the report', () => {
   expect(actionsFor(r({}))).toEqual(['dismiss', 'remove_content', 'suspend']);
   expect(actionsFor(r({ target_kind: 'user' }))).toEqual(['dismiss', 'suspend']);
+  // A court's ratings go to the rating hold review; there is nothing to take down or suspend here.
+  expect(actionsFor(r({ target_kind: 'ratings', target_user: null }))).toEqual(['dismiss']);
   expect(actionsFor(r({ status: 'actioned', removed: true, target_suspended: true }))).toEqual(['unsuspend']);
   expect(actionsFor(r({ status: 'actioned', target_user: null, removed: true }))).toEqual([]);
 });
@@ -39,4 +41,6 @@ it('offers only actions that fit the report', () => {
 it('labels the target without exposing anything beyond username and court', () => {
   expect(targetLabel(r({ preview: 'McCarren Park tennis courts' }))).toBe('Check-in by bob at McCarren Park tennis courts');
   expect(targetLabel(r({ target_kind: 'user', target_user: null }))).toBe('Account a deleted account');
+  expect(targetLabel(r({ target_kind: 'ratings', details: 'Ratings at Sutton East' }))).toBe('Ratings at Sutton East');
+  expect(targetLabel(r({ target_kind: 'ratings', details: 'free text' }))).toBe("A court's ratings");
 });

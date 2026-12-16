@@ -394,7 +394,7 @@ it('shows ratings only above the thresholds, always with a count (Rule 2), and t
   await openHome();
   expect(await screen.findByTestId(`home-court-${courts.indoor.id}-rating`)).toHaveTextContent(
     // A rating day reads as noon that day, so "3 days ago" before noon reads "2 days ago": take it from the formatter.
-    `Players' score 8.4 from 14 players, surface 4.2 of 5 from 12 players. Latest rating ${formatRecency(`${daysAgo(3)}T12:00:00`)}`,
+    `Players' preference 8.4 of 10 from head-to-head picks by 14 players, surface 4.2 of 5 from 12 players. Latest rating ${formatRecency(`${daysAgo(3)}T12:00:00`)}`,
   );
   expect(screen.queryByTestId(`home-court-${courts.bubble.id}-rating`)).toBeNull();
   expect(screen.queryByText(/9\.9/)).toBeNull();
