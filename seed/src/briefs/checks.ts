@@ -6,7 +6,8 @@
  * - Every link must be one this answer's own web search or fetch returned: no invented links.
  * - Links are https and never Google, Yelp or Tripadvisor (their terms; the same rule is
  *   a check constraint in the database).
- * - The summary is short and carries no usernames, emails, phone numbers or handles.
+ * - The summary is short plain text (citation tags like `<cite index="20-10">` are dropped,
+ *   their words kept) and carries no usernames, emails, phone numbers or handles.
  * - Nothing that rewards breaking venue rules, like getting in after hours (Rule 4).
  */
 import type { BriefSource, CatalogLead, CheckedBrief, ModelBrief, SourceKind } from './types.ts';
@@ -84,6 +85,18 @@ export function seenUrls(content: readonly Block[]): Set<string> {
   return seen;
 }
 
+// Any HTML-like tag: `<cite index="20-10">`, `</cite>`, `<br/>`. A lone "<" in prose is left alone.
+const TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi;
+
+/**
+ * The summary as plain text. Answers that lean on web search results can wrap quoted words
+ * in citation tags (`<cite index="20-10">registered members can book</cite>`); the app shows
+ * text as typed, so the tags go and the words stay. Whitespace collapses to single spaces.
+ */
+export function plainText(s: string): string {
+  return s.replace(TAG, '').replace(/\s+/g, ' ').trim();
+}
+
 function clip(s: string, n: number): string {
   const t = s.replace(/\s+/g, ' ').trim();
   return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + '.';
@@ -126,7 +139,7 @@ export function checkBrief(model: ModelBrief, seen: ReadonlySet<string>, paumeRa
     if (sources.length === MAX_SOURCES) break;
   }
 
-  let summary = String(model.summary ?? '').replace(/\s+/g, ' ').trim();
+  let summary = plainText(String(model.summary ?? ''));
   if (!summary) summary = THIN_TEXT;
   if (summary.length > MAX_SUMMARY) {
     // Keep whole sentences: cut at the last sentence end that fits, else hold.

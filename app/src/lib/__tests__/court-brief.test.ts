@@ -4,6 +4,7 @@ import {
   loadCourtBrief,
   MAX_BRIEF_SOURCES,
   parseBrief,
+  plainSummary,
   reportBrief,
   sourceLabel,
   thinSaysMore,
@@ -128,6 +129,17 @@ describe('parseBrief', () => {
     const b = parseBrief(row({ paume_ratings: -3, paume_checkins_90d: '7' }));
     expect(b?.paumeRatings).toBe(0);
     expect(b?.paumeCheckins90d).toBe(0);
+  });
+
+  it('drops citation tags and keeps their words (founder report 2026-12-16)', () => {
+    const summary =
+      'SPORTIME is a members club, but <cite index="20-10">registered non-member Associates can rent court time</cite>, ' +
+      'and a <cite index="21-4">$5.00 guest fee applies</cite>.';
+    expect(parseBrief(row({ summary }))?.summary).toBe(
+      'SPORTIME is a members club, but registered non-member Associates can rent court time, and a $5.00 guest fee applies.',
+    );
+    expect(plainSummary('Waits < 1 hour<br/> on weekdays')).toBe('Waits < 1 hour on weekdays');
+    expect(parseBrief(row({ summary: '<cite index="1-1"></cite>' }))).toBeNull();
   });
 
   it('keeps a thin brief', () => {

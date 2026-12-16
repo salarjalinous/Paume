@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { blockedUrl, checkBrief, MAX_SOURCES, normalizeUrl, seenUrls, THIN_TEXT } from '../src/briefs/checks.ts';
+import { blockedUrl, checkBrief, MAX_SOURCES, normalizeUrl, plainText, seenUrls, THIN_TEXT } from '../src/briefs/checks.ts';
 import { centsUp, MODEL, requestCostUsd } from '../src/briefs/cost.ts';
 import { isActive, planRun, quietGroup, weekIndex } from '../src/briefs/plan.ts';
 import { courtMessage, SUBMIT_TOOL, SYSTEM, WEB_TOOLS } from '../src/briefs/prompt.ts';
@@ -100,6 +100,23 @@ test('Google, Yelp or Tripadvisor sources hold the brief even when the search re
   const c = checkBrief(brief({ sources: [src(g)] }), new Set([...seen, g]), 0);
   assert.equal(c.state, 'held');
   assert.match(c.problems[0], /blocked/);
+});
+
+test('citation tags are dropped and their words kept (founder report 2026-12-16)', () => {
+  const raw =
+    'SPORTIME is a members club, but <cite index="20-10">registered non-member Associates can rent court time</cite>, and a ' +
+    '<cite index="21-4">$5.00 guest fee applies</cite>.';
+  const c = checkBrief(brief({ summary: raw }), seen, 0);
+  assert.equal(c.state, 'published');
+  assert.equal(
+    c.summary,
+    'SPORTIME is a members club, but registered non-member Associates can rent court time, and a $5.00 guest fee applies.',
+  );
+  assert.equal(plainText('Lights on<br/> until 10. Waits <b>long</b>'), 'Lights on until 10. Waits long');
+  // A lone "<" in prose is not a tag.
+  assert.equal(plainText('Waits under 30 min, < 1 hour on weekends'), 'Waits under 30 min, < 1 hour on weekends');
+  // Tags around nothing leave the thin line, not an empty summary.
+  assert.equal(checkBrief(brief({ summary: '<cite index="1-1"></cite>' }), seen, 0).summary, THIN_TEXT);
 });
 
 test('personal details and rule-breaking tips hold the brief, and the held text drops them', () => {
@@ -233,6 +250,7 @@ test('prompt: no em dashes, strict submit tool, Google and Yelp blocked, direct 
   assert.match(msg, /4 ratings/);
   assert.match(msg, /Location: 40\.7212, -73\.9512/);
   assert.match(SYSTEM, /first person/);
+  assert.match(SYSTEM, /no citation tags/);
   assert.doesNotMatch(msg, /user|username|@/i);
 });
 

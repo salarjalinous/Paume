@@ -63,6 +63,17 @@ const text = (t: unknown, max: number): string | null => {
   return s && s.length <= max ? s : null;
 };
 
+// Any HTML-like tag, such as a web search citation (<cite index="20-10">). A lone "<" stays.
+const TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi;
+
+/**
+ * A summary as plain text: tags go, their words stay. The server strips them and refuses
+ * them now; this keeps a brief stored before that, or cached on the phone, readable.
+ */
+export function plainSummary(t: string): string {
+  return t.replace(TAG, '').replace(/\s+/g, ' ').trim();
+}
+
 const count = (n: unknown): number => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
 
 function parseSource(raw: unknown): BriefSource | null {
@@ -86,7 +97,8 @@ export function parseBrief(raw: unknown): CourtBrief | null {
   const r = raw as Record<string, unknown>;
   const id = text(r.id, 100);
   const courtId = text(r.court_id, 100);
-  const summary = text(r.summary, MAX_SUMMARY);
+  const typed = text(r.summary, MAX_SUMMARY);
+  const summary = typed ? plainSummary(typed) : null;
   const researchedOn = typeof r.researched_on === 'string' ? r.researched_on : '';
   if (!id || !courtId || !summary || !ISO_DAY.test(researchedOn) || !shortDay(researchedOn)) return null;
   if (r.state !== 'published' && r.state !== 'thin') return null;
