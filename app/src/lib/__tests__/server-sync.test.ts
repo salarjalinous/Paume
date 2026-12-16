@@ -49,11 +49,13 @@ describe('court summary from the server', () => {
       wait: { walked_on: 4, '15_to_45': 9, n: 13 },
       score: 8.1,
       score_players: 22,
+      score_new: true,
       your_rank: 3,
     });
     expect(s).toMatchObject({
       score: 8.1,
       scorePlayers: 22,
+      scoreNew: true,
       yourRank: 3,
       ratings: 37,
       lastRatedAt: '2026-12-12T12:00:00',
@@ -72,7 +74,7 @@ describe('court summary from the server', () => {
       score: null,
       score_players: 0,
     });
-    expect(s).toMatchObject({ score: null, ratings: 0, lastRatedAt: null, meters: [], wait: null });
+    expect(s).toMatchObject({ score: null, scoreNew: false, ratings: 0, lastRatedAt: null, meters: [], wait: null });
     expect(toCourtSummary(null)).toBeNull();
   });
 
@@ -148,24 +150,21 @@ describe('ranking store', () => {
 });
 
 describe('top courts', () => {
-  it('reads scored public courts with their counts, and drops thin or hidden rows', async () => {
-    const limit = jest.fn().mockResolvedValue({
+  it('reads the citywide list from top_courts, with counts, and drops courts under 25 players', async () => {
+    const rpc = jest.fn().mockResolvedValue({
       data: [
-        {
-          court_id: 'c1',
-          score: '8.6',
-          players: 14,
-          courts: { name: 'Riverside', surfaces: ['clay'], borough: 'Manhattan' },
-        },
-        { court_id: 'c2', score: 9.9, players: 4, courts: { name: 'Thin', surfaces: null, borough: null } },
-        { court_id: 'c3', score: 7, players: 20, courts: null },
+        { court_id: 'c1', name: 'Riverside', surfaces: ['clay'], borough: 'Manhattan', score: '8.6', players: 31 },
+        { court_id: 'c2', name: 'Thin', surfaces: null, borough: null, score: 9.9, players: 14 },
       ],
       error: null,
     });
-    mockClient.value = { from: () => ({ select: () => ({ order: () => ({ limit }) }) }) };
-    expect(await loadTopCourts()).toEqual([
-      { courtId: 'c1', name: 'Riverside', surfaces: ['clay'], borough: 'Manhattan', score: 8.6, players: 14 },
+    mockClient.value = { rpc };
+    expect(await loadTopCourts(5)).toEqual([
+      { courtId: 'c1', name: 'Riverside', surfaces: ['clay'], borough: 'Manhattan', score: 8.6, players: 31 },
     ]);
+    expect(rpc).toHaveBeenCalledWith('top_courts', { p_limit: 5 });
+    mockClient.value = { rpc: jest.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }) };
+    expect(await loadTopCourts()).toEqual([]);
     mockClient.value = null;
     expect(await loadTopCourts()).toEqual([]);
   });

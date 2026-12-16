@@ -165,9 +165,10 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
   >('checkin_behavior', { p_user_id: user.id });
 
   let speed: number | null = null;
+  let travelM: number | null = null;
   if (behavior?.last_checked_in_at && behavior.last_lat != null && behavior.last_lng != null) {
-    const d = haversineM(behavior.last_lat, behavior.last_lng, signals.fix.lat, signals.fix.lng);
-    speed = speedKmh(d, (checkedInAt.getTime() - Date.parse(behavior.last_checked_in_at)) / 1000);
+    travelM = haversineM(behavior.last_lat, behavior.last_lng, signals.fix.lat, signals.fix.lng);
+    speed = speedKmh(travelM, (checkedInAt.getTime() - Date.parse(behavior.last_checked_in_at)) / 1000);
   }
 
   const rows = await deps.rpc<CandidateRow[]>('checkin_candidates', {
@@ -196,6 +197,7 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     checkinsLast10Min: behavior?.checkins_last_10_min ?? 0,
     accountAgeH,
     speedKmhSinceLast: speed,
+    travelMSinceLast: travelM,
     trustedTester: deps.isTrustedTester(user.id),
     fixAgeS: fixAgeSeconds(signals.fix.at, checkedInAt),
   });
@@ -207,6 +209,10 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     repeat: boolean;
     status: string;
     new_court: boolean;
+    /** Final reasons: the database may add fast_travel (lowering verified to pending) or a points reason. */
+    reasons?: string[] | null;
+    /** Why a verified check-in earned no points: court_not_scoring, outside_hours, points_cooldown, daily_court_cap. */
+    points_reason?: string | null;
   };
   let rec: Recorded;
   try {
@@ -235,9 +241,16 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     console.error('record_checkin failed', e instanceof Error ? e.message : e);
     return json(500, { error: 'internal' });
   }
-  // The database has the last word (it re-checks the hourly cap under a lock).
+  // The database has the last word: it re-checks the hourly cap and travel under a lock.
   if (rec.status === 'rejected' && result.status !== 'rejected') {
     result = { ...result, status: 'rejected', courtId: null, reasons: ['rate_limited'] };
+  } else if (!rec.repeat && result.status !== 'rejected') {
+    // It only ever lowers: verified to pending (fast_travel against a queued check-in).
+    result = {
+      ...result,
+      status: rec.status === 'pending' ? 'pending' : result.status,
+      reasons: rec.reasons ?? result.reasons,
+    };
   }
 
   const court = rows.find((r) => r.court_id === result.courtId) ?? null;
@@ -250,6 +263,7 @@ export async function handleVerify(req: Request, deps: Deps): Promise<Response> 
     played_on: rec.played_on,
     points: rec.points,
     new_court: rec.new_court,
+    points_reason: rec.repeat ? null : rec.points_reason ?? null,
     scores_points: court?.scores_points ?? false,
     repeat: rec.repeat,
   });

@@ -11,6 +11,8 @@ export type WaitSummary = { top: WaitChoice; count: number; n: number };
 export type CourtSummaryData = {
   score: number | null;
   scorePlayers: number;
+  /** The score rests on 10 to 24 players: shown flagged new, kept off the citywide list. */
+  scoreNew: boolean;
   lastRatedAt: string | null;
   yourRank: number | null;
   /** Counted ratings in the last 12 months. */
@@ -26,6 +28,7 @@ export type CourtSummaryData = {
 export const EMPTY_SUMMARY: CourtSummaryData = {
   score: null,
   scorePlayers: 0,
+  scoreNew: false,
   lastRatedAt: null,
   yourRank: null,
   ratings: 0,

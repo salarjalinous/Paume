@@ -86,7 +86,7 @@ export function ResultView({ state, username, onDone, onRetry, onRate, onReportF
     );
   }
 
-  const status = statusLine(r.status, r.repeat);
+  const status = statusLine(r.status, r.repeat, r.reasons);
   const points = pointsLine(r);
   const canRate = r.status === 'verified' && r.checkin_id !== null && onRate !== undefined;
   const court = r.court;

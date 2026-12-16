@@ -1,7 +1,7 @@
 import type { CourtSurface } from '@/lib/courts/types';
 import { getSupabase } from '@/lib/supabase';
 
-/** A court's players' score, as clients may read it: only with 10 players or more (RLS). */
+/** A court on the citywide list: a players' score from 25 players or more. */
 export type TopCourt = {
   courtId: string;
   name: string;
@@ -13,33 +13,35 @@ export type TopCourt = {
 
 type Row = {
   court_id: string;
+  name: string;
+  surfaces: CourtSurface[] | null;
+  borough: string | null;
   score: number | string;
   players: number;
-  courts: { name: string; surfaces: CourtSurface[] | null; borough: string | null } | null;
 };
+
+/** Players needed for the citywide list (docs/specs/ranking.md section 3). The server enforces it. */
+export const MIN_TOP_PLAYERS = 25;
 
 /**
  * Highest scored public courts, best first (docs/specs/ranking.md section 3). Scores are
- * computed nightly from everyone's rankings; the server hides courts under 10 players and
- * private courts. Returns [] without a backend or when the call fails.
+ * computed nightly from everyone's rankings; `top_courts` lists only courts with 25
+ * players or more, and never private courts. Returns [] without a backend or when the
+ * call fails.
  */
 export async function loadTopCourts(limit = 20): Promise<TopCourt[]> {
   const supabase = getSupabase();
   if (!supabase) return [];
   try {
-    const { data, error } = await supabase
-      .from('court_scores')
-      .select('court_id, score, players, courts(name, surfaces, borough)')
-      .order('score', { ascending: false })
-      .limit(limit);
+    const { data, error } = await supabase.rpc('top_courts', { p_limit: limit });
     if (error || !data) return [];
-    return (data as unknown as Row[])
-      .filter((r) => r.courts && r.players >= 10)
+    return (data as Row[])
+      .filter((r) => r.players >= MIN_TOP_PLAYERS)
       .map((r) => ({
         courtId: r.court_id,
-        name: r.courts!.name,
-        surfaces: r.courts!.surfaces ?? ['unknown'],
-        borough: r.courts!.borough,
+        name: r.name,
+        surfaces: r.surfaces ?? ['unknown'],
+        borough: r.borough,
         score: Number(r.score),
         players: r.players,
       }));

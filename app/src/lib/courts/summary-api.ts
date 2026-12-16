@@ -2,7 +2,7 @@ import { EMPTY_SUMMARY, type CourtSummaryData, type MeterSummary, type WaitSumma
 import { SCALE_METERS, WAIT_CHOICES, type WaitChoice } from '@/lib/ratings/meters';
 import { getSupabase } from '@/lib/supabase';
 
-/** Shape returned by the `court_summary` Postgres function (supabase/migrations/20261215010000_ranking.sql). */
+/** Shape returned by the `court_summary` Postgres function (supabase/migrations/20261224200000_score_integrity.sql). */
 export type CourtSummaryRow = {
   ratings?: number;
   last_rated_on?: string | null;
@@ -10,6 +10,7 @@ export type CourtSummaryRow = {
   wait?: Partial<Record<WaitChoice | 'n', number>> | null;
   score?: number | null;
   score_players?: number;
+  score_new?: boolean;
   your_rank?: number | null;
 };
 
@@ -34,6 +35,7 @@ export function toCourtSummary(row: CourtSummaryRow | null | undefined): CourtSu
     ...EMPTY_SUMMARY,
     score: row.score == null ? null : Number(row.score),
     scorePlayers: row.score_players ?? 0,
+    scoreNew: row.score_new === true,
     // A New York day; noon local time keeps "today" and "yesterday" right.
     lastRatedAt: row.last_rated_on ? `${row.last_rated_on}T12:00:00` : null,
     yourRank: row.your_rank ?? null,

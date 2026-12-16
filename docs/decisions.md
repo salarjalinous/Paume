@@ -166,6 +166,16 @@ Decision: pages are sectioned with chalk court lines instead of spacing alone (f
 
 Decision (same day): brief summaries are plain text. The first weekly run stored some with web search citation tags (`<cite index="20-10">`) around quoted words. The run strips any HTML-like tag before its checks and the prompt asks for plain text; migration `20261223000000_court_briefs_plain_text.sql` cleans stored rows the same way and adds a check constraint refusing tags; the app strips them as well. Alternatives: render citations as links (the sources list already links every page, and the tags carry quoted source text the prompt says to paraphrase). Reversibility: high (drop the constraint).
 
+## 2026-12-16 Score integrity: reason codes, opening hours, cooldown, travel check, rating holds, citywide threshold (founder approved 2026-12-16)
+
+Decision: close the gaming holes from the 2026-12-16 blind test, server side, in `20261224200000_score_integrity.sql`. (1) `courts.hours` jsonb weekly hours, nullable; a check-in outside them (30 minutes of grace after close) stays verified, earns 0 points and cannot rate. (2) No second scoring check-in at a court within 12 hours. (3) A check-in implying over 80 km/h from another verified or pending check-in more than 1 km away goes to pending, checked in `record_checkin` against every such check-in within 6 hours. (4) One rating per player per court per 7 days in any status. (5) Burst quarantine with three triggers (rater burst against a 28 day baseline, 3 or more ratings from accounts under 48 hours, more than 5 low ratings from accounts under 14 days), holding ratings out of the summary and score until `resolve_rating_hold`. (6) Citywide list (`top_courts`) needs 25 players; 10 to 24 shows the score flagged new. Every zero-point verified check-in carries a reason code (`points_reason`, also in `checkins.reasons`).
+
+Alternatives: hours as text or a separate table per day (harder to validate and query; jsonb with a check function is one column and readable by clients); rejecting fast travel (the founder asked for review, and a GPS glitch should not cost a player); comparing only the last check-in (misses queued check-ins that arrive out of order); holding every rating from an account under 48 hours (at launch every account is that young, so every rating in the first two days would wait for one reviewer); enforcing 25 players in the app only (clients could still list thin courts).
+
+Why: each hole was reproduced by a tester (a 00:10 double at a closed venue, ten friends lifting a court into the top 20, members clubs that look bombed). Reason codes let the app say why instead of a cryptic zero. The travel check reads the precise fix only inside the check-in flow and within the existing 30 day retention, and returns a speed, never a place.
+
+Reversibility: easy. Thresholds are constants in one migration and `score.ts`; `hours` is nullable and unused until the seed fills it; held ratings are kept, so a reverted rule loses nothing.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |

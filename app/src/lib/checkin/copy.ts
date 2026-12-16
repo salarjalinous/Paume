@@ -29,8 +29,16 @@ export function rejectCopy(reasons: string[]): { title: string; tip: string } {
   return FALLBACK;
 }
 
-export function statusLine(status: CheckinStatus, repeat: boolean): string {
-  if (status === 'pending') return "We'll confirm this one soon.";
+/** Why a check-in is waiting for a person, when the server says so. */
+const PENDING_COPY: Record<string, string> = {
+  fast_travel: "We'll confirm this one soon. Your last check-in was far away for the time between them.",
+};
+
+export function statusLine(status: CheckinStatus, repeat: boolean, reasons: string[] = []): string {
+  if (status === 'pending') {
+    for (const r of reasons) if (PENDING_COPY[r]) return PENDING_COPY[r];
+    return "We'll confirm this one soon.";
+  }
   if (status === 'verified' && repeat) return 'Already on your record for today.';
   return '';
 }
@@ -40,9 +48,19 @@ export function statusLine(status: CheckinStatus, repeat: boolean): string {
  * at a court each day earns them, a court new to you adds a bonus, and courts
  * that are closed, out of season, or private earn none (Rule 4).
  */
-export function pointsLine(r: Pick<VerifyResponse, 'status' | 'points' | 'new_court' | 'scores_points' | 'repeat'>): string {
+/** Why a verified check-in earned no points (the server's points_reason). */
+const NO_POINTS_COPY: Record<string, string> = {
+  outside_hours: 'On your record. No points outside the venue\'s opening hours.',
+  points_cooldown: 'On your record. A court earns points once every 12 hours.',
+  daily_court_cap: 'On your record. Points come from 2 courts a day.',
+};
+
+export function pointsLine(
+  r: Pick<VerifyResponse, 'status' | 'points' | 'new_court' | 'scores_points' | 'repeat' | 'points_reason'>,
+): string {
   if (r.status !== 'verified' || r.repeat) return '';
   if (!r.scores_points) return 'On your record. No points at this court right now.';
+  if (r.points === 0 && r.points_reason && NO_POINTS_COPY[r.points_reason]) return NO_POINTS_COPY[r.points_reason];
   if (r.points > 0 && r.new_court) return `+${r.points} points, a new court for you`;
   if (r.points > 0) return `+${r.points} points`;
   return "On your record. You've earned today's points.";
