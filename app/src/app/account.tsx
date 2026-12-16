@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
@@ -128,7 +128,17 @@ export default function AccountScreen() {
         style={styles.row}>
         <ThemedText>Notifications</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Friend requests, hits, and a Friday note on open courts.
+          Friend requests, hits, saved court changes and reminders.
+        </ThemedText>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        testID="account-seasons"
+        onPress={() => router.push('/seasons' as Href)}
+        style={styles.row}>
+        <ThemedText>Season calendar and permit</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          When courts open and close, and a reminder before your permit runs out.
         </ThemedText>
       </Pressable>
       <ThemePicker />

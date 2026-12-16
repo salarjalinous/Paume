@@ -148,11 +148,22 @@
 
 <h3 id="notifications">Notifications</h3>
 <p>Paume asks before it sends notifications, and only after you plan or join a hit or send a friend invite. If you allow them, we store a push token for the app on your phone, the platform (iPhone or Android), and when it was last seen, plus your notification settings. Messages are about friend requests, a hit you planned or joined (who joined or dropped out, a cancellation, a reminder two hours before), and, only if you turn it on, a Friday note listing up to three courts open that weekend, picked from your Want to play list and the boroughs where you have played. A message names a username, a court, and a time you already share with that hit. Paume never sends a notification about a check-in or about where a friend is. The text of a message is deleted from our database once it is sent; the record that it was sent is deleted after 30 days. Signing out removes the token for that phone. Messages travel through the Expo push service to Apple or Google, who deliver them to your phone (see <a href="#providers">Service providers</a>).</p>
+<p id="planning-notifications">Four more notifications are about your own play, each with its own switch in Settings, Notifications, and all on unless you turn them off:</p>
+<ul>
+<li><strong>Saved court changes:</strong> a court you saved, or another court at the same place, reopens, or its listed hours or prices change. At most once a week per place. We compare public court details each hour; your saved list stays private and nobody else learns which courts you saved.</li>
+<li><strong>Rate yesterday's court:</strong> the morning after a verified check-in you have not rated, while ratings are still open. It names that court, and only you receive it. Never for a check-in that is still being confirmed.</li>
+<li><strong>Saturday streak reminder:</strong> Saturday at 9 AM, only when your weekly streak of two weeks or more would end without a match that weekend.</li>
+<li><strong>Permit reminder:</strong> one note a week before the season permit in your permit wallet runs out.</li>
+</ul>
+<p>These four never arrive between 9 PM and 8 AM New York time, whatever your quiet hours setting, and at most three of them arrive in a day.</p>
+
+<h3 id="permit-wallet">Permit wallet</h3>
+<p>If you add your NYC Parks tennis season permit to the permit wallet, we store only the date it runs out and whether we already sent its reminder. We never ask for or store the permit number, a photo of the permit, or the name on it. Only you can see it. It is deleted 60 days after the permit runs out, when you remove it, or when you delete your account.</p>
 
 <h3 id="analytics">Analytics</h3>
 <p>We use PostHog to learn how the app is used, within these limits:</p>
 <ul>
-<li><strong>Only these events:</strong> choosing your username, your answer to a location prompt (allowed or not, precise or approximate, and whether the map or the check-in asked), opening a court page (the kind of court, such as clay, public, or indoor, never which court), starting a check-in, the check-in result (status, reason, points, and whether the court was new to you, never which court), extending your weekly streak (how many weeks), deleting your account, planning, sharing, and answering a hit (spots, length, in or out), sharing or opening an invite link and adding the friend, saving a court (which list, on or off), sharing a stamp, a search that finds nothing (how many letters, never the words), turning a map filter on or off, saving a rating (the kind of venue and how many questions you answered), a ranking answer, opening a winter guide, leaving a tip or a court condition or price report (which kind only, never the court, the words, or the price), the screens you open (the kind of screen, never the court or code in it), and the app opening or closing.</li>
+<li><strong>Only these events:</strong> choosing your username, your answer to a location prompt (allowed or not, precise or approximate, and whether the map or the check-in asked), opening a court page (the kind of court, such as clay, public, or indoor, never which court), starting a check-in, the check-in result (status, reason, points, and whether the court was new to you, never which court), extending your weekly streak (how many weeks), deleting your account, planning, sharing, and answering a hit (spots, length, in or out), sharing or opening an invite link and adding the friend, saving a court (which list, on or off), sharing a stamp, a search that finds nothing (how many letters, never the words), turning a map filter on or off, saving a rating (the kind of venue and how many questions you answered), a ranking answer, opening a guide (which guide, such as the winter bubbles or the permit guide), leaving a tip or a court condition or price report (which kind only, never the court, the words, or the price), the screens you open (the kind of screen, never the court or code in it), and the app opening or closing.</li>
 <li><strong>No location, no court.</strong> No event carries a location, a borough, a court or venue, or any check-in, hit, or invite code or identifier. A filter in the app removes location fields before anything is sent, location lookup from IP address is turned off, and PostHog is set to discard IP addresses.</li>
 <li><strong>Not tied to your account.</strong> We never send your account identifier, username, name, or email to PostHog. Events carry a random identifier for the app on your device, plus basic device details such as model, operating system, app version, and language.</li>
 <li><strong>No recordings.</strong> Session replay and tap tracking are off.</li>
@@ -191,6 +202,7 @@
 <tr><td>Hits you host</td><td>Anyone with the link sees the court, time, length, level, spots left, and your username. You and players who are in also see the note and who is in</td></tr>
 <tr><td>Your answer to a hit</td><td>The host and players who are in see your username once you are in</td></tr>
 <tr><td>Push tokens and notification settings</td><td>Nobody in the app but you; our notification service uses the token to send to your phone</td></tr>
+<tr><td>Your permit wallet (the date your permit runs out)</td><td>Only you</td></tr>
 <tr><td>A stamp image you share</td><td>Whoever you send it to. Paume never uploads it</td></tr>
 <tr><td>Courts you add without checking in, and their notes</td><td>Only you</td></tr>
 <tr><td>Your tips</td><td>Anyone who opens the court page sees the words and the month, from the release time above, for 60 days. Signed-in Friends users also see your username</td></tr>
@@ -244,6 +256,7 @@
 <tr><td>Reports about you and moderator actions</td><td>Kept as a safety record after you delete your account, no longer linked to an account</td></tr>
 <tr><td>Push tokens and notification settings</td><td>Until you sign out on that phone, Apple or Google report the token is no longer valid, or you delete your account</td></tr>
 <tr><td>Notifications sent to you</td><td>The text until it is sent; a record of the kind and time for 30 days</td></tr>
+<tr><td>Permit wallet</td><td>60 days after the permit runs out, or until you remove it or delete your account</td></tr>
 <tr><td>Analytics events</td><td>1 year in PostHog</td></tr>
 <tr><td>Email you send us</td><td>As long as we need to help you and keep a record of safety issues</td></tr>
 <tr><td>Backups</td><td>Deleted information leaves our database backups within 7 days</td></tr>
@@ -251,7 +264,7 @@
 </table>
 
 <h2 id="delete">Delete your account</h2>
-<p>In the app: Stadium, then the settings button, then Delete account. Deletion happens right away and removes your profile, sign-in record, check-ins, precise locations, points, ratings, rankings and answers, saved courts and notes, courts you added, your hit log, your tips and nets, clay and price reports, your invite code, hits you host and your answers to others' hits, follows, blocks, mutes, device keys, push tokens, notification settings and queued notifications, and the reports you filed. Court totals that included your ratings update at once, and court scores update at the next nightly run. Analytics events are not linked to your account and expire after one year. If you cannot open the app, email us from the address on your Google account, or tell us your username, and we will help.</p>
+<p>In the app: Stadium, then the settings button, then Delete account. Deletion happens right away and removes your profile, sign-in record, check-ins, precise locations, points, ratings, rankings and answers, saved courts and notes, courts you added, your hit log, your tips and nets, clay and price reports, your invite code, hits you host and your answers to others' hits, follows, blocks, mutes, device keys, push tokens, notification settings and queued notifications, your permit wallet, and the reports you filed. Court totals that included your ratings update at once, and court scores update at the next nightly run. Analytics events are not linked to your account and expire after one year. If you cannot open the app, email us from the address on your Google account, or tell us your username, and we will help.</p>
 
 <h2 id="choices">Your choices</h2>
 <ul>

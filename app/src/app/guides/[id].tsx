@@ -1,17 +1,19 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { ChalkLine } from '@/components/ui/chalk-line';
 import { LinkRow } from '@/components/ui/link-row';
+import { Panel, PanelRow } from '@/components/ui/panel';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useGuideCourts } from '@/hooks/use-guides';
 import { track } from '@/lib/analytics';
-import { buildGuide, guideTitle, isGuideId, type GuideSection } from '@/lib/guides/guides';
-import { courtHref } from '@/lib/navigation';
+import { buildGuide, guideTitle, isGuideId, type GuideId, type GuideSection } from '@/lib/guides/guides';
+import { checkedLine, editorialGuide, isEditorialGuideId, type EditorialGuide } from '@/lib/guides/permits';
+import { courtHref, permitHref } from '@/lib/navigation';
 
 /**
  * One winter guide (docs/specs/guides.md): a short intro, then venues from the live
@@ -20,7 +22,67 @@ import { courtHref } from '@/lib/navigation';
  */
 export default function GuideScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
-  const id = isGuideId(params.id) ? params.id : null;
+  if (isEditorialGuideId(params.id)) return <EditorialGuideScreen guide={editorialGuide(params.id)} />;
+  return <CatalogGuideScreen id={isGuideId(params.id) ? params.id : null} />;
+}
+
+/**
+ * An editorial guide ("How NYC permits work"): written text with the NYC Parks pages it was
+ * checked against and the date, not a list built from the catalog.
+ */
+function EditorialGuideScreen({ guide }: { guide: EditorialGuide }) {
+  useEffect(() => {
+    track('guide_opened', { guide: guide.id });
+  }, [guide.id]);
+  return (
+    <Screen underHeader title={guide.title} testID="guide-screen">
+      <ThemedText type="default" style={styles.intro} testID="guide-intro">
+        {guide.intro}
+      </ThemedText>
+      {guide.sections.map((s, i) => (
+        <View key={s.title} style={styles.section} testID={`guide-section-${i}`}>
+          <ChalkLine />
+          <ThemedText type="heading" accessibilityRole="header" style={styles.heading}>
+            {s.title}
+          </ThemedText>
+          {s.paragraphs.map((p) => (
+            <ThemedText key={p} type="default" style={styles.paragraph}>
+              {p}
+            </ThemedText>
+          ))}
+          {s.rows ? (
+            <Panel style={styles.paragraph} testID={`guide-prices-${i}`}>
+              {s.rows.map((r, j) => (
+                <PanelRow key={r.label} first={j === 0} style={styles.priceRow} accessible accessibilityLabel={`${r.label}: ${r.value}`}>
+                  <ThemedText type="small" style={styles.priceLabel}>
+                    {r.label}
+                  </ThemedText>
+                  <ThemedText type="smallBold">{r.value}</ThemedText>
+                </PanelRow>
+              ))}
+            </Panel>
+          ) : null}
+        </View>
+      ))}
+      {guide.id === 'permits' ? (
+        <View style={styles.after}>
+          <LinkRow href={permitHref} title="Your permit" subtitle="Add yours and get one reminder" testID="guide-permit-wallet" />
+        </View>
+      ) : null}
+      <View style={styles.section} testID="guide-sources">
+        <ChalkLine />
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.heading} testID="guide-checked">
+          {checkedLine(guide)}
+        </ThemedText>
+        {guide.sources.map((src) => (
+          <TextButton key={src.url} label={src.label} onPress={() => Linking.openURL(src.url)} testID={`guide-source-${src.url}`} />
+        ))}
+      </View>
+    </Screen>
+  );
+}
+
+function CatalogGuideScreen({ id }: { id: GuideId | null }) {
   const { data, error, reload } = useGuideCourts();
   const guide = useMemo(() => (id && data ? buildGuide(id, data.courts, new Date()) : null), [id, data]);
 
@@ -122,5 +184,8 @@ const styles = StyleSheet.create({
   heading: { marginTop: Spacing.four },
   rows: { marginTop: Spacing.three, gap: Spacing.three },
   empty: { marginTop: Spacing.three },
+  paragraph: { marginTop: Spacing.three },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
+  priceLabel: { flex: 1 },
   after: { marginTop: Spacing.four },
 });

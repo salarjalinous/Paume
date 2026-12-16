@@ -42,6 +42,10 @@ Deno.serve((req) =>
       const { error } = await admin.rpc('push_receipts_done', { p_ticket_ids: ids, p_dead: dead });
       if (error) throw new Error(`push_receipts_done: ${error.message}`);
     },
+    async defer(ids) {
+      const { error } = await admin.rpc('push_defer', { p_ids: ids });
+      if (error) throw new Error(`push_defer: ${error.message}`);
+    },
     fetch: (input, init) => fetch(input, init),
     accessToken: Deno.env.get('EXPO_ACCESS_TOKEN') ?? null,
   })

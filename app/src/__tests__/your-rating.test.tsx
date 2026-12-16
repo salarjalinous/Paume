@@ -71,6 +71,8 @@ describe('server rows', () => {
     expect(toRatingProfile({ kind: 'cave', access: 'public' })).toBeNull();
     expect(toRatingProfile({ kind: 'outdoor', access: 'private' })).toBeNull();
     expect(toRatingProfile(null)).toBeNull();
+    // The court comes along for a rate sheet opened from a nudge by check-in id alone.
+    expect(toRatingProfile({ court_id: 'c1', kind: 'outdoor', access: 'public' })?.courtId).toBe('c1');
   });
 
   it('reads typical lead time from 3 answers and the surface per surface played', () => {
