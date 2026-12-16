@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleShee
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CourtsMap, hasMapboxToken, type CameraTarget } from '@/components/courts-map';
+import { guidesHref } from '@/components/guides/guide-links';
 import { Sketch } from '@/components/illustrations/sketch';
 import { CourtSheet } from '@/components/map/court-sheet';
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +20,7 @@ import { useMapCenter } from '@/hooks/use-map-center';
 import { useMapCourts } from '@/hooks/use-map-courts';
 import { useVenues } from '@/hooks/use-venues';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
 import { CATALOG_CREDIT, courtListOpenLine, courtSourceLabel, courtSubtitle } from '@/lib/courts/describe';
 import { applyCourtFilters, FILTERS, filtersFromParam, toggleFilter, type CourtFilter } from '@/lib/courts/filters';
 import { nothingNearbyLine } from '@/lib/courts/find';
@@ -244,15 +246,22 @@ export default function MapScreen() {
           keyboardShouldPersistTaps="handled"
           ItemSeparatorComponent={() => <View style={{ height: Spacing.three }} />}
           ListHeaderComponent={
-            place || (!searching && nothingNear && listData.length) ? (
-              <ThemedText
-                type="caption"
-                themeColor="textSecondary"
-                style={styles.listHeader}
-                testID={place ? 'map-list-place' : 'map-list-nothing-near'}>
-                {place ? `Courts near ${place}` : nothingNear}
-              </ThemedText>
-            ) : undefined
+            <>
+              {searching ? null : (
+                <View style={styles.listGuides}>
+                  <TextButton label="Winter guides" onPress={() => router.push(guidesHref)} testID="map-list-guides" />
+                </View>
+              )}
+              {place || (!searching && nothingNear && listData.length) ? (
+                <ThemedText
+                  type="caption"
+                  themeColor="textSecondary"
+                  style={styles.listHeader}
+                  testID={place ? 'map-list-place' : 'map-list-nothing-near'}>
+                  {place ? `Courts near ${place}` : nothingNear}
+                </ThemedText>
+              ) : null}
+            </>
           }
           ListEmptyComponent={
             <View style={styles.listEmpty}>
@@ -376,7 +385,11 @@ export default function MapScreen() {
               return (
                 <Pressable
                   key={f.id}
-                  onPress={() => setFilters((s) => toggleFilter(s, f.id))}
+                  onPress={() => {
+                    const next = toggleFilter(filters, f.id);
+                    setFilters(next);
+                    track('filter_used', { filter: f.id, on: next.has(f.id), active: next.size });
+                  }}
                   accessibilityRole="button"
                   accessibilityHint={f.hint}
                   accessibilityState={{ selected: on }}
@@ -474,6 +487,7 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   listEmpty: { gap: Spacing.three, paddingTop: Spacing.two },
   listHeader: { marginBottom: Spacing.three },
+  listGuides: { alignItems: 'flex-start', marginBottom: Spacing.three },
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: Spacing.gutter },

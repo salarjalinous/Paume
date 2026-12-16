@@ -1,10 +1,12 @@
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { renderRouter } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 
 import HomeScreen from '@/app/(tabs)/home';
 import MapScreen from '@/app/(tabs)/index';
+import GuideScreen from '@/app/guides/[id]';
+import GuidesScreen from '@/app/guides/index';
 import RankedScreen from '@/app/(tabs)/ranked';
 import ProfileScreen from '@/app/(tabs)/profile';
 import SocialScreen from '@/app/(tabs)/social';
@@ -226,6 +228,8 @@ const routes = {
   'friends/find': FindFriendsScreen,
   'friends/age': AgeScreen,
   'friends/terms': TermsScreen,
+  'guides/index': GuidesScreen,
+  'guides/[id]': GuideScreen,
 };
 
 async function open(path: string) {
@@ -327,6 +331,8 @@ it('the map lists courts with the data credit', async () => {
 });
 
 it('Explore filters and searches the list', async () => {
+  const capture = jest.fn();
+  setAnalyticsClientForTests({ capture, screen: jest.fn() } as never);
   await open('/');
   const all = (await screen.findAllByTestId(/^explore-court-/)).length;
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
@@ -342,6 +348,57 @@ it('Explore filters and searches the list', async () => {
   expect(await screen.findByText(/No courts by that name/)).toBeTruthy();
   // Never while typing, so it does not flicker on each keystroke.
   expect(screen.queryByTestId('map-list-empty-corner', HIDDEN)).toBeNull();
+  // Analytics: which filter and which way, and a search that found nothing by its length only.
+  const sent = (name: string) => capture.mock.calls.filter((c) => c[0] === name).map((c) => c[1]);
+  expect(sent('filter_used')).toEqual([
+    { filter: 'grass', on: true, active: 1 },
+    { filter: 'grass', on: false, active: 0 },
+  ]);
+  await waitFor(() => expect(sent('search_no_results')).toEqual([{ query_length: 18 }]));
+  expect(JSON.stringify(capture.mock.calls)).not.toMatch(/zzzz|no such court|sample-|40\.\d+/);
+  setAnalyticsClientForTests(undefined);
+});
+
+describe('winter guides', () => {
+  it('Home lists the guides under Play this week, and a guide opens with its intro and courts', async () => {
+    const capture = jest.fn();
+    setAnalyticsClientForTests({ capture, screen: jest.fn(), getFeatureFlag: () => undefined, onFeatureFlags: () => () => {} } as never);
+    try {
+      await open('/home');
+      const section = await screen.findByTestId('home-guides');
+      expect(within(section).getByText('Bubbles open this winter, by borough')).toBeTruthy();
+      expect(within(section).getByText('The cheapest indoor hour')).toBeTruthy();
+      expect(within(section).getByText('Courts with lights')).toBeTruthy();
+      expect(within(section).getByText('Clay in New York')).toBeTruthy();
+      // Below Play this week.
+      // Queries return nodes in tree order.
+      expect(screen.getAllByTestId(/^home-(play|guides)$/).map((n) => n.props.testID)).toEqual(['home-play', 'home-guides']);
+
+      await fireEvent.press(within(section).getByTestId('guide-link-clay'));
+      expect(await screen.findByTestId('guide-intro')).toHaveTextContent(/Red and green clay/);
+      // The sample catalog's clay court, with its open line, linking to its court page.
+      const row = await screen.findByTestId('guide-court-sample-central-park-tennis-center');
+      expect(within(row).getByText(/Open today|Closed for the season/)).toBeTruthy();
+      expect(capture).toHaveBeenCalledWith('guide_opened', { guide: 'clay' });
+      await fireEvent.press(row);
+      expect(await screen.findByTestId('court-screen')).toBeTruthy();
+    } finally {
+      setAnalyticsClientForTests(undefined);
+    }
+  });
+
+  it('the map list links to the guides, and each says what the catalog holds', async () => {
+    await open('/');
+    await fireEvent.press(await screen.findByTestId('map-list-guides'));
+    expect(await screen.findByTestId('guides-screen')).toBeTruthy();
+    expect(await screen.findByText(/Every red and green clay court|places? open now|closed until the season opens/)).toBeTruthy();
+    for (const id of ['bubbles', 'cheapest-indoor', 'lights', 'clay']) expect(screen.getByTestId(`guide-link-${id}`)).toBeTruthy();
+  });
+
+  it('an unknown guide says so', async () => {
+    await open('/guides/nope');
+    expect(await screen.findByTestId('guide-unknown')).toBeTruthy();
+  });
 });
 
 it('Home "See all on the map" opens the courts list with Open today on, again after it is switched off', async () => {

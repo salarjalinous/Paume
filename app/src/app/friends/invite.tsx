@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { useProfile } from '@/lib/auth/profile';
 import { inviteShareMessage, loadMyInviteLink, rotateInviteLink } from '@/lib/share/invites';
 import { useSocialGate } from '@/lib/social/api';
@@ -46,7 +47,10 @@ export default function FriendInviteScreen() {
 
   function share() {
     if (!link) return;
-    Share.share({ message: inviteShareMessage(profile?.username ?? null, link) }).catch(() => undefined);
+    Share.share({ message: inviteShareMessage(profile?.username ?? null, link) }).then(
+      (r) => track('invite_shared', { method: 'link', completed: r.action === Share.sharedAction }),
+      () => undefined,
+    );
   }
 
   function rotate() {

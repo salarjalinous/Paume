@@ -123,6 +123,8 @@ export default function RootLayout() {
           <Stack.Screen name="camera-primer" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="hit/plan" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="h/[code]" options={{ title: '', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="guides/index" options={{ title: 'Winter guides', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="guides/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         </Stack>
       </ThemeProvider>
     </Analytics>

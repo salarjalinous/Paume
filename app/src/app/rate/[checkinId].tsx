@@ -11,6 +11,8 @@ import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useCourt } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useVenues } from '@/hooks/use-venues';
+import { track } from '@/lib/analytics';
+import { answeredCount } from '@/lib/analytics/props';
 import { SURFACE_LABELS, type CourtSurface } from '@/lib/courts/types';
 import { loadRatingForm, rateCourt } from '@/lib/ratings/api';
 import {
@@ -100,7 +102,11 @@ export default function RateScreen() {
     setMessage(null);
     const r = await rateCourt(checkinId, payload);
     setSaving(false);
-    if (r.ok) next();
+    if (r.ok) {
+      // Which questions were asked (the venue kind) and how many were answered; never the court or the answers.
+      track('rating_submitted', { kind: profile.kind, answered: answeredCount(payload) });
+      next();
+    }
     else setMessage(r.message);
   }
 

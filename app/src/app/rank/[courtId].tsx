@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
 import { ensureCourts, findCourt } from '@/lib/courts/cache';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtSummary, type Court } from '@/lib/courts/types';
@@ -90,7 +91,11 @@ export default function RankScreen() {
   const opponentId = nextOpponent(state);
   const done = isDone(state);
   const { asked, about } = progress(state);
-  const choose = (v: Verdict) => setState((s) => (s ? answer(s, v) : s));
+  const choose = (v: Verdict) => {
+    // The verdict and how far into this ranking, never the two courts compared.
+    track('rank_compared', { verdict: v, asked: asked + 1 });
+    setState((s) => (s ? answer(s, v) : s));
+  };
   const list = resultList(state);
 
   return (

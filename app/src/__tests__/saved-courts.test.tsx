@@ -11,6 +11,8 @@ import type { Court } from '@/lib/courts/types';
 import { invalidate, resetRefreshForTests } from '@/lib/data/refresh';
 import { clearVenuesForTests, type CourtVenueRow } from '@/lib/venues/api';
 
+import { expectNoPlace } from './support/analytics';
+
 // Saved courts (docs/specs/saved-courts.md): the court page's Save control, Stadium's
 // "Want to play" and "Favorites", and a court moving off "Want to play" after a check-in.
 
@@ -228,8 +230,15 @@ describe('court page Save control', () => {
       expect(checked('save-want_to_play')).toBe(false);
       expect(checked('save-favorite')).toBe(true);
 
-      // Never in analytics with the court (docs/specs/saved-courts.md, privacy).
+      // Never in analytics with the court (docs/specs/saved-courts.md, privacy): the list and which way only.
       expect(JSON.stringify(capture.mock.calls)).not.toContain(LONE);
+      const saves = capture.mock.calls.filter((c) => c[0] === 'save_toggled').map((c) => c[1]);
+      expect(saves).toEqual([
+        { list: 'want_to_play', saved: true },
+        { list: 'favorite', saved: true },
+        { list: 'want_to_play', saved: false },
+      ]);
+      for (const p of saves) expectNoPlace(p, [LONE]);
     } finally {
       setAnalyticsClientForTests(undefined);
     }

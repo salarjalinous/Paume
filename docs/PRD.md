@@ -69,7 +69,7 @@ The five court rules and the location defaults in `AGENTS.md` are product requir
 
 ## 7. Analytics
 
-Events: `onboarding_completed`, `permission_location_result`, `court_opened` (court id), `checkin_started`, `checkin_result` (status, first reason, points, new court; no court), `streak_extended`, `account_deleted`. The scrubber drops any location-like key. Opt-out in Account.
+Every event and property, and the launch dashboard (installs, activation, week 1 and 4 retention, invite loop, hits, saves, stamp shares, zero-result searches, filters, ratings, rank comparisons, guides), are in `docs/analytics.md`. No coordinates ever; no court, venue, check-in, hit or invite id on any event; check-in, save, hit and rating events carry no court. The scrubber drops any location-like key. Opt-out in Account.
 
 ## 8. Build plan (dated)
 

@@ -3,6 +3,8 @@ import { Share } from 'react-native';
 
 import type { HitView } from '@/lib/hits/api';
 
+import { captureAnalytics, expectNoPlace } from './support/analytics';
+
 const mockParams: { value: Record<string, string> } = { value: {} };
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -110,6 +112,19 @@ describe('/h/[code]', () => {
     expect(mockAnswer).toHaveBeenCalledWith('Xq7k2mWp9rTa', 'in');
   });
 
+  it('sharing the link from the hit page sends hit_shared with no court, time or code', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValue({ ...hit, role: 'host', players: [] });
+    jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction', activityType: undefined });
+    const analytics = captureAnalytics();
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-share')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('hit-share'));
+    await waitFor(() => expect(analytics.events('hit_shared')).toEqual([{ from: 'hit_page', completed: false }]));
+    expectNoPlace(analytics.events('hit_shared')[0], ['sample-mccarren', 'Xq7k2mWp9rTa', 'Brooklyn']);
+    analytics.restore();
+  });
+
   it('sends a player without confirmed age to the age gate before joining', async () => {
     mockSession.value = { user: { id: 'u1' } };
     mockGate.value = 'needs_age';
@@ -134,6 +149,7 @@ describe('/hit/plan', () => {
     mockParams.value = { courtId: 'sample-mccarren' };
     mockCreate.mockResolvedValue('Xq7k2mWp9rTa');
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const analytics = captureAnalytics();
     await render(<PlanScreen />);
     await waitFor(() => expect(screen.getByTestId('plan-form')).toBeTruthy());
     // Tomorrow is always offered in full when hours are unknown: pick its 9:00 am.
@@ -144,6 +160,10 @@ describe('/hit/plan', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/h/[code]', params: { code: 'Xq7k2mWp9rTa' } }));
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ courtId: 'sample-mccarren', durationMin: 90, spots: 1 }));
     expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('https://playpaume.com/h/Xq7k2mWp9rTa') });
+    // Where it was shared from and whether the sheet says it went out: never the court, time or code.
+    await waitFor(() => expect(analytics.events('hit_shared')).toEqual([{ from: 'planner', completed: true }]));
+    expectNoPlace(analytics.events('hit_shared')[0], ['sample-mccarren', 'Xq7k2mWp9rTa']);
+    analytics.restore();
   });
 
   it('starts with a court picker from Home', async () => {
