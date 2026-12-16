@@ -13,7 +13,7 @@ import { LinkRow } from '@/components/ui/link-row';
 import { Spacing } from '@/constants/theme';
 import { markerSurface } from '@/lib/courts/geojson';
 import { useSession } from '@/lib/auth/session';
-import { courtHref } from '@/lib/navigation';
+import { courtHref, friendInviteHref } from '@/lib/navigation';
 import { groupConnections, openSafetySheet, useSocialData, useSocialGate, type SocialGate } from '@/lib/social/api';
 import { activityDay, activityLine, visibleActivity, type ActivityItem } from '@/lib/social/activity';
 
@@ -68,6 +68,7 @@ export default function SocialScreen() {
       </ThemedText>
 
       <View style={styles.actions}>
+        <ActionRow label="Invite a friend" testID="social-invite" onPress={() => router.push(friendInviteHref)} />
         <ActionRow label="Find friends by username" testID="social-find" onPress={() => router.push('/friends/find')} />
         <ActionRow
           label="Follow requests and friends"
@@ -89,7 +90,7 @@ export default function SocialScreen() {
             body={
               groups.following.length
                 ? 'Nothing from your friends yet. Check-ins show up here two days after they happen.'
-                : 'Find friends by username to see where they play.'
+                : 'Invite a friend, or find one by username, to see where they play.'
             }
           />
         ) : (

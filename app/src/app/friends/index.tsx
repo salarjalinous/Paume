@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,8 @@ import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
+import { friendInviteHref } from '@/lib/navigation';
+import { approveAndFollowBack } from '@/lib/share/invites';
 import {
   endFollow,
   groupConnections,
@@ -55,18 +57,35 @@ export default function ConnectionsScreen() {
     <Screen underHeader testID="connections-screen">
       <Section rule={false} title="Requests" testID="connections-requests">
         {g.requests.length ? (
-          g.requests.map((u) => (
-            <Row key={u} username={u} onMore={() => openSafetySheet({ username: u }, reload)}>
-              <TextButton label="Approve" testID={`approve-${u}`} onPress={() => run(() => respondFollow(u, true))} />
-              <TextButton label="Decline" onPress={() => run(() => respondFollow(u, false))} />
-            </Row>
-          ))
+          g.requests.map((u) =>
+            g.invited.includes(u) ? (
+              // They opened your invite link and agreed you can follow back: one tap does both.
+              <Row
+                key={u}
+                username={u}
+                detail="Opened your invite link"
+                onMore={() => openSafetySheet({ username: u }, reload)}>
+                <TextButton
+                  label="Approve and follow back"
+                  testID={`approve-back-${u}`}
+                  onPress={() => run(() => approveAndFollowBack(u))}
+                />
+                <TextButton label="Decline" onPress={() => run(() => respondFollow(u, false))} />
+              </Row>
+            ) : (
+              <Row key={u} username={u} onMore={() => openSafetySheet({ username: u }, reload)}>
+                <TextButton label="Approve" testID={`approve-${u}`} onPress={() => run(() => respondFollow(u, true))} />
+                <TextButton label="Decline" onPress={() => run(() => respondFollow(u, false))} />
+              </Row>
+            ),
+          )
         ) : (
           <ThemedText type="default">No one is waiting.</ThemedText>
         )}
         <ThemedText type="caption" themeColor="textSecondary" style={styles.note}>
           Approving lets them see your check-ins two days later, by court and day. You can remove anyone at any time.
         </ThemedText>
+        <TextButton label="Invite a friend" testID="connections-invite" onPress={() => router.push(friendInviteHref)} />
       </Section>
 
       <Section title="Following" testID="connections-following">

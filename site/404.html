@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found | Paume</title>
+<script>
+// Share links (/u/<code>, /c/<id>) have no page of their own: iPhones with Paume open
+// them in the app. Without it, send the visitor to the page that explains the link.
+// Only the first path segment is read; the code or id is dropped, never shown or sent.
+(function () {
+  var pages = { u: "/u/", c: "/c/" };
+  var first = window.location.pathname.split("/")[1];
+  if (Object.prototype.hasOwnProperty.call(pages, first) && window.location.pathname !== pages[first]) {
+    window.location.replace(pages[first]);
+  }
+})();
+</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">

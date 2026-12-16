@@ -74,6 +74,8 @@ export type Connection = {
   username: string;
   kind: 'request' | 'follower' | 'following' | 'requested' | 'blocked';
   since: string;
+  /** Where a follow came from: 'invite_link' when they opened your invite link (docs/specs/social-safety.md). */
+  via?: string | null;
 };
 
 export function groupConnections(rows: readonly Connection[]) {
@@ -84,6 +86,11 @@ export function groupConnections(rows: readonly Connection[]) {
       .sort();
   return {
     requests: by('request'),
+    /** Requests from people who opened your invite link: they agreed you can follow back in one tap. */
+    invited: rows
+      .filter((r) => r.kind === 'request' && r.via === 'invite_link')
+      .map((r) => r.username)
+      .sort(),
     following: by('following'),
     requested: by('requested'),
     followers: by('follower'),
@@ -99,7 +106,7 @@ function db() {
   return supabase;
 }
 
-async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await db().rpc(fn, args);
   if (error) throw new Error(friendlyError(error.message));
   return data as T;
@@ -107,7 +114,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 
 export function friendlyError(message: string): string {
   if (/no such user/.test(message)) return 'No one by that username.';
-  if (/too many (find_user|request_follow|friends_activity|username_check) attempts/.test(message))
+  if (/too many (find_user|request_follow|friends_activity|username_check|invite_link|invite_rotate) attempts/.test(message))
     return 'That is a lot for now. Try again later.';
   if (/too many report attempts/.test(message))
     return 'You have sent a lot of reports today. Email hello@playpaume.com if it is urgent.';

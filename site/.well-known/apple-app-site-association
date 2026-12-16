@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["ZKUZMVC2NY.app.paume.mobile"],
+        "components": [
+          { "/": "/u/*", "comment": "Friend invite: opens the invite screen" },
+          { "/": "/c/*", "comment": "Court: opens the court page" },
+          { "/": "/h/*", "comment": "Planned hit: opens the hit screen" }
+        ],
+        "appID": "ZKUZMVC2NY.app.paume.mobile",
+        "paths": ["/u/*", "/c/*", "/h/*"]
+      }
+    ]
+  }
+}
