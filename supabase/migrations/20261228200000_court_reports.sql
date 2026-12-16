@@ -108,7 +108,8 @@ revoke all on public.court_tips, public.court_conditions, public.court_price_rep
 
 alter table public.content_reports drop constraint content_reports_target_kind_check;
 alter table public.content_reports add constraint content_reports_target_kind_check
-  check (target_kind in ('user', 'checkin', 'photo', 'brief', 'tip'));
+  check (target_kind in ('user', 'checkin', 'photo', 'brief', 'ratings', 'tip'));
+-- 'ratings' comes from 20261228000000_rate_rank_polish (a court's ratings as a whole); keep it.
 alter table public.moderation_removals drop constraint moderation_removals_target_kind_check;
 alter table public.moderation_removals add constraint moderation_removals_target_kind_check
   check (target_kind in ('checkin', 'photo', 'tip'));
@@ -589,6 +590,7 @@ begin
         when 'checkin' then (select c.name from public.checkins k join public.courts c on c.id = k.court_id where k.id = r.target_id)
         when 'photo' then (select c.name from public.checkin_photos ph join public.courts c on c.id = ph.court_id where ph.id = r.target_id)
         when 'tip' then (select format('"%s" at %s', t.body, c.name) from public.court_tips t join public.courts c on c.id = t.court_id where t.id = r.target_id)
+        when 'ratings' then (select 'Ratings at ' || c.name from public.courts c where c.id = r.target_id)
         else tp.bio
       end,
       exists (select 1 from public.moderation_removals m where m.target_kind = r.target_kind and m.target_id = r.target_id),
@@ -621,6 +623,10 @@ begin
   if p_action = 'remove_content' then
     if rep.target_kind = 'user' then
       raise exception 'remove a check-in, or suspend the person' using errcode = 'invalid_parameter_value';
+    end if;
+    if rep.target_kind = 'ratings' then
+      -- A court's ratings are never removed from a report; the ratings_reported review item handles them.
+      raise exception 'ratings are reviewed in the review queue' using errcode = 'invalid_parameter_value';
     end if;
     insert into public.moderation_removals (target_kind, target_id, report_id)
       values (rep.target_kind, rep.target_id, rep.id) on conflict do nothing;
