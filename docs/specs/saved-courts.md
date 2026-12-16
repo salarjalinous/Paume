@@ -29,7 +29,7 @@ A saved row always names a court row, never a venue: court ids are stable while 
 A list of courts a player cares about can reveal their home courts (court rule 1), so:
 
 - Private by default and, at launch, never shown to anyone else, friends included. No security definer function a client can call reads it, and `friends_activity` never touches it.
-- Never in analytics with the court id. No analytics event is added for saves; if one is added later it carries the list kind only.
+- Never in analytics with the court id. `save_toggled` (added 2026-12-16 for the launch dashboard) carries the list kind and whether the court went on or off, nothing else (`docs/analytics.md`).
 - No location: the court id, the list, the note and the time saved. Deleted with the account.
 - The note is private text, so it is not moderated; it is never shown to anyone but its author.
 

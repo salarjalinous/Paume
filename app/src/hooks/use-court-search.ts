@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { rememberCourts } from '@/lib/courts/cache';
 import { MIN_QUERY_LENGTH, searchCourts } from '@/lib/courts/search';
 import type { Court, LatLng } from '@/lib/courts/types';
@@ -27,6 +28,8 @@ export function useCourtSearch(query: string, near: LatLng | null, search = sear
           if (!live) return;
           rememberCourts(courts);
           setResults({ query: q, courts });
+          // Only the length of what was typed: a park or neighborhood name is a place.
+          if (!courts.length) track('search_no_results', { query_length: q.length });
           setFailed(false);
         },
         () => live && setFailed(true),

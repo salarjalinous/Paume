@@ -11,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useCourt } from '@/hooks/use-courts';
 import { useVenues } from '@/hooks/use-venues';
+import { track } from '@/lib/analytics';
 import { useSession } from '@/lib/auth/session';
 import { buildStadium, useMyRecord } from '@/lib/checkin/mine';
 import { createHit, HitError, loadPlanFacts } from '@/lib/hits/api';
@@ -64,7 +65,10 @@ export default function PlanHitScreen() {
       const courtName = court.name;
       const venueName = venue?.name ?? null;
       router.replace(hitHref(code));
-      Share.share({ message: shareMessage({ code, courtName, venueName, ...values }) }).catch(() => undefined);
+      Share.share({ message: shareMessage({ code, courtName, venueName, ...values }) }).then(
+        (r) => track('hit_shared', { from: 'planner', completed: r.action === Share.sharedAction }),
+        () => undefined,
+      );
     } catch (e) {
       Alert.alert('The hit was not planned', e instanceof HitError || e instanceof Error ? e.message : undefined);
       setBusy(false);

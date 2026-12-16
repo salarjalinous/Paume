@@ -22,7 +22,7 @@ A hit is the host's own choice to share one future time at one public court with
 | --- | --- |
 | 1 | **Never in friends activity.** `friends_activity` and every social read are unchanged; a test checks that no social or public court read touches the hits tables. |
 | 2 | **Never on the court page publicly.** No court-level read lists hits. Nobody can browse hits at a court; a hit is reachable only through its code. |
-| 3 | **Never in analytics with the court.** `hit_planned` carries the spots and duration, `hit_answered` the answer. No court id, no venue, no time, no code. Screen views are route patterns (`h/[code]`), never the code. |
+| 3 | **Never in analytics with the court.** `hit_planned` carries the spots and duration, `hit_shared` where it was shared from and whether the sheet sent it, `hit_answered` the answer. No court id, no venue, no time, no code. Screen views are route patterns (`h/[code]`), never the code. |
 | 4 | **The preview shows only what the host chose to share.** `hit_preview(code)`: court name, venue name, borough, start, duration, spots, spots left, level, status and the host's username. No player list, no note, no location beyond the public court. |
 | 5 | **The host and players see more, nobody else.** The note and the list of who is in are visible only to the host and players who said I'm in (`hit_view`, RLS on the tables). |
 | 6 | **Links expire.** A link stops working 24 hours after the start. Rows are deleted 30 days after the start (`purge_hits`, daily pg_cron), and at once with the account (cascade). |

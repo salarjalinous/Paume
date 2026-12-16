@@ -9,6 +9,7 @@ import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useCourt } from '@/hooks/use-courts';
+import { track } from '@/lib/analytics';
 import { useSession } from '@/lib/auth/session';
 import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
 import { answerHit, cancelHit, HitError, loadHit, type HitView } from '@/lib/hits/api';
@@ -87,7 +88,10 @@ export default function HitScreen() {
 
   function share() {
     if (!hit) return;
-    Share.share({ message: shareMessage(hit) }).catch(() => undefined);
+    Share.share({ message: shareMessage(hit) }).then(
+      (r) => track('hit_shared', { from: 'hit_page', completed: r.action === Share.sharedAction }),
+      () => undefined,
+    );
   }
 
   function calendar() {

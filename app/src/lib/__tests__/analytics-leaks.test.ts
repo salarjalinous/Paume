@@ -39,7 +39,26 @@ const SAMPLES: { [E in keyof AnalyticsEvents]: AnalyticsEvents[E] } = {
   account_deleted: {},
   hit_planned: { spots: 1, duration_min: 90 },
   hit_answered: { answer: 'in' },
+  hit_shared: { from: 'planner', completed: true },
+  invite_shared: { method: 'link', completed: false },
+  invite_opened: { signed_in: true },
+  invite_redeemed: {},
+  save_toggled: { list: 'want_to_play', saved: true },
+  stamp_shared: {},
+  search_no_results: { query_length: 11 },
+  filter_used: { filter: 'indoor', on: true, active: 2 },
+  rating_submitted: { kind: 'bubble', answered: 4 },
+  rank_compared: { verdict: 'better', asked: 2 },
+  guide_opened: { guide: 'bubbles' },
 };
+
+/**
+ * Property names no event may carry: coordinates, places, and court, venue, check-in,
+ * hit or invite identifiers. Saves, hits and ratings carry no court either (docs/analytics.md).
+ */
+/** Reviewed exceptions: a yes/no and a character count, never the court or the words. */
+const REVIEWED_KEYS = new Set(['new_court', 'query_length']);
+const FORBIDDEN_KEY = /(^|_)(lat|lng|lon|latitude|longitude|location|coords?|geo|address|borough|neighborhood|court|venue|checkin|hit_id|code|query|text|name|id)(_|$)/;
 
 const fake = { capture: jest.fn(), screen: jest.fn() };
 
@@ -71,6 +90,22 @@ describe('events', () => {
     track(name, SAMPLES[name] as never);
     const [event, props] = fake.capture.mock.calls[0];
     expect(leaks(sent(event, props))).toEqual([]);
+  });
+
+  it.each(Object.keys(SAMPLES) as (keyof AnalyticsEvents)[])('%s property names name no place or id', (name) => {
+    for (const key of Object.keys(SAMPLES[name])) if (!REVIEWED_KEYS.has(key)) expect(key).not.toMatch(FORBIDDEN_KEY);
+    expect(typeof (SAMPLES.checkin_result.new_court as unknown)).toBe('boolean');
+    expect(typeof (SAMPLES.search_no_results.query_length as unknown)).toBe('number');
+  });
+
+  it('every property value is a number, a boolean, null or a short word from a fixed list', () => {
+    for (const props of Object.values(SAMPLES)) {
+      for (const v of Object.values(props as Record<string, unknown>)) {
+        if (typeof v === 'string') expect(v).toMatch(/^[a-z_]{1,24}$/);
+        else expect(['number', 'boolean', 'object']).toContain(typeof v);
+        if (typeof v === 'object') expect(v).toBeNull();
+      }
+    }
   });
 
   it('court_opened is the court type: surface family, access, indoor', () => {

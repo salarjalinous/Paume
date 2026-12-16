@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
 import { useProfile } from '@/lib/auth/profile';
 import { shareStampImage, stampFromParams } from '@/lib/share/stamp';
 
@@ -31,6 +32,8 @@ export default function ShareStampScreen() {
     try {
       if ((await shareStampImage(card)) === 'unavailable') {
         Alert.alert('Sharing is not available on this phone');
+      } else {
+        track('stamp_shared', {});
       }
     } catch (e) {
       Alert.alert('That did not share', e instanceof Error ? e.message : undefined);

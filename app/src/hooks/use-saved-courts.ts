@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { track } from '@/lib/analytics';
 import { useSession } from '@/lib/auth/session';
 import { invalidate, useTopicVersion } from '@/lib/data/refresh';
 import { addSaved, loadSaved, removeSaved, setSavedNote } from '@/lib/saved/api';
@@ -74,6 +75,8 @@ export function useSavedCourts(): SavedCourts {
       try {
         if (match.length) await removeSaved([...new Set(match.map((s) => s.courtId))], kind);
         else await addSaved(courtId, kind, noteForIn(before, courtId, venueId));
+        // Which list and which way, never the court (a saved list can reveal home courts).
+        track('save_toggled', { list: kind, saved: match.length === 0 });
       } catch (e) {
         setLoaded({ userId, rows: before, error: e instanceof Error ? e.message : String(e) });
       } finally {
