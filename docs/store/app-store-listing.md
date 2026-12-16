@@ -51,7 +51,7 @@ Updated 2026-12-15 from the data map. Answers for App Store Connect, "Data Used 
 | Email address | Yes | Yes | App functionality (account) | Google sign-in only; Apple sign-in requests no email |
 | Name | Yes | Yes | App functionality (account) | Google sign-in stores it in Supabase Auth; never shown or used |
 | User ID | Yes | Yes | App functionality | Account id and username |
-| Device ID | Yes | Yes | App functionality (fraud prevention) | App Attest key id |
+| Device ID | Yes | Yes | App functionality (fraud prevention, notifications) | App Attest key id; Expo push token when notifications are allowed (declared conservatively; confirm) |
 | Other user content | Yes | Yes | App functionality | Ratings, rankings, check-ins, follows, blocks, mutes, reports |
 | Product interaction | Yes, unless opted out | Yes | Analytics (PostHog, no location) | Declared linked until screen paths stop carrying check-in ids (data map) |
 | Other data types | Yes | Yes | App functionality | Age band for the 18+ Friends gate (never a birth date) |

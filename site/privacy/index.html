@@ -108,6 +108,9 @@
 <h3 id="device">Device checks (App Attest)</h3>
 <p>On iPhone, Paume uses Apple's App Attest to show that a check-in comes from the real Paume app on a real device. We store a key identifier and a public key for the app on your device, tied to your account. App Attest does not give us your device's serial number or other hardware identifiers.</p>
 
+<h3 id="notifications">Notifications</h3>
+<p>Paume asks before it sends notifications, and only after you plan or join a hit or send a friend invite. If you allow them, we store a push token for the app on your phone, the platform (iPhone or Android), and when it was last seen, plus your notification settings. Messages are about friend requests, a hit you planned or joined (who joined or dropped out, a cancellation, a reminder two hours before), and, only if you turn it on, a Friday note listing up to three courts open that weekend, picked from your Want to play list and the boroughs where you have played. A message names a username, a court, and a time you already share with that hit. Paume never sends a notification about a check-in or about where a friend is. The text of a message is deleted from our database once it is sent; the record that it was sent is deleted after 30 days. Signing out removes the token for that phone.</p>
+
 <h3 id="analytics">Analytics</h3>
 <p>We use PostHog to learn how the app is used, within these limits:</p>
 <ul>
@@ -164,7 +167,7 @@
 <tr><td>Mapbox</td><td>Map images</td><td>Requests for the part of the map on your screen, with your IP address and basic device and app details. Mapbox telemetry is turned off in Paume</td></tr>
 <tr><td>Google Maps</td><td>Ratings and photos on some court pages</td><td>Our server asks Google about the court (its name and location), never about you. Photos then load from Google's servers, which see your IP address and basic device details. Paume does not store what Google returns</td></tr>
 <tr><td>PostHog</td><td>Analytics, hosted in the United States</td><td>The events listed above, with no location. IP addresses are discarded</td></tr>
-<tr><td>Expo</td><td>App updates</td><td>When the app checks for an update: your IP address, platform, app version, and a random identifier for the app on your device</td></tr>
+<tr><td>Expo</td><td>App updates, and delivering notifications</td><td>When the app checks for an update: your IP address, platform, app version, and a random identifier for the app on your device. For notifications: the push token and the message (title, text, and the screen it opens), which Expo passes to Apple or Google to deliver</td></tr>
 <tr><td>Resend</td><td>Email alerts to moderators</td><td>New reports: the usernames involved, the reason, and any written details</td></tr>
 <tr><td>GitHub</td><td>Hosting playpaume.com</td><td>Visitors' IP addresses and browser details</td></tr>
 </tbody>
@@ -185,6 +188,8 @@
 <tr><td>Court review items</td><td>Linked to your check-in for 30 days, then the link is removed</td></tr>
 <tr><td>Reports you filed</td><td>Until you delete your account</td></tr>
 <tr><td>Reports about you and moderator actions</td><td>Kept as a safety record after you delete your account, no longer linked to an account</td></tr>
+<tr><td>Push tokens and notification settings</td><td>Until you sign out on that phone, Apple or Google report the token is no longer valid, or you delete your account</td></tr>
+<tr><td>Notifications sent to you</td><td>The text until it is sent; a record of the kind and time for 30 days</td></tr>
 <tr><td>Analytics events</td><td>1 year in PostHog</td></tr>
 <tr><td>Email you send us</td><td>As long as we need to help you and keep a record of safety issues</td></tr>
 <tr><td>Backups</td><td>Deleted information leaves our database backups within 7 days</td></tr>
@@ -198,6 +203,7 @@
 <ul>
 <li><strong>Location.</strong> Allow, deny, or change location access in iOS Settings. Without it you can still browse.</li>
 <li><strong>Friends.</strong> Use it or not. Hide any check-in, mute a court so it never shows, remove a follower, or block anyone.</li>
+<li><strong>Notifications.</strong> Allow or deny them when asked, switch each kind on or off in Settings, Notifications, and keep quiet hours (10 PM to 8 AM New York time, on by default).</li>
 <li><strong>Analytics.</strong> Switch off "Share usage analytics" in settings.</li>
 <li><strong>Deletion.</strong> Delete your account in the app at any time.</li>
 </ul>
