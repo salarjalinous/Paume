@@ -105,6 +105,7 @@ export default function RootLayout() {
           <Stack.Screen name="friends/age" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="friends/terms" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="checkins" options={{ title: 'Check-ins', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="points" options={{ title: 'How points work', presentation: 'modal' }} />
           <Stack.Screen name="moderation" options={{ title: 'Moderation', headerBackTitle: 'Back' }} />
           <Stack.Screen name="camera-primer" options={{ presentation: 'modal', headerShown: false }} />
         </Stack>

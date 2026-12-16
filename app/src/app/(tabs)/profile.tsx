@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
+import { TextButton } from '@/components/ui/button';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,7 +20,7 @@ import { buildStadium, useMyRecord } from '@/lib/checkin/mine';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
-import { checkinsHref, courtHref } from '@/lib/navigation';
+import { checkinsHref, courtHref, pointsHref } from '@/lib/navigation';
 import { loadRanking } from '@/lib/ranking/store';
 import { streakWeeks } from '@/lib/streak/weekly';
 
@@ -82,7 +83,7 @@ export default function ProfileScreen() {
             {profile.username ? `${profile.username}'s Stadium` : 'Choose a username'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            lusi hic since {memberSinceLabel(profile.memberSince)}
+            lusi hic since {memberSinceLabel(profile.memberSince)}. Latin for “I played here”
           </ThemedText>
         </View>
       ) : (
@@ -117,6 +118,9 @@ export default function ProfileScreen() {
           {weeks}-week streak, {verified.length} {verified.length === 1 ? 'check-in' : 'check-ins'},{' '}
           {points.toLocaleString('en-US')} points
         </ThemedText>
+      ) : null}
+      {signedIn ? (
+        <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="profile-points-help" />
       ) : null}
       {record.mode === 'mine' && record.error ? (
         <ThemedText type="caption" themeColor="textSecondary">

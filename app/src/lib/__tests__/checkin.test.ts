@@ -46,8 +46,8 @@ describe('result copy', () => {
   it('shows points, a new-court bonus, and no points at courts that do not score (Rule 4)', () => {
     expect(pointsLine(base)).toBe('+10 points');
     expect(pointsLine({ ...base, points: 35, new_court: true })).toBe('+35 points, a new court for you');
-    expect(pointsLine({ ...base, points: 0, scores_points: false })).toMatch(/No points at this court/);
-    expect(pointsLine({ ...base, points: 0 })).toMatch(/today's points/);
+    expect(pointsLine({ ...base, points: 0, scores_points: false })).toBe('On your record. This court earns no points right now.');
+    expect(pointsLine({ ...base, points: 0 })).toBe('On your record. No points this time; your stamp and streak still count.');
     expect(pointsLine({ ...base, status: 'pending' })).toBe('');
     expect(pointsLine({ ...base, repeat: true })).toBe('');
   });

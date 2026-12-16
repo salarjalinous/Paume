@@ -3,7 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { mapParks, mapParksSurface, NYC_PARKS_SEASON, polygonCenter } from '../src/nycparks/map.ts';
-import { NYC_PARKS_ACCESS_NOTE, NYC_PARKS_PRICES } from '../src/prices.ts';
+import {
+  NYC_PARKS_ACCESS_NOTE,
+  NYC_PARKS_PERMIT_PRICES,
+  NYC_PARKS_PRICES,
+  NYC_PARKS_RESERVATION_ACCESS_NOTE,
+} from '../src/prices.ts';
 
 const read = async (f: string) => JSON.parse(await readFile(new URL(`./fixtures/${f}`, import.meta.url), 'utf8'));
 const courts = mapParks(await read('nycparks-facilities.json'), await read('nycparks-properties.json'));
@@ -34,10 +39,21 @@ test('a park\'s adjacent courts form one approved permit site with the conservat
 test('every Parks site says who runs it, the permit rules and the citywide fees', () => {
   for (const c of courts) {
     assert.equal(c.operator, 'NYC Parks');
-    assert.equal(c.accessNote, NYC_PARKS_ACCESS_NOTE);
-    assert.deepEqual(c.prices, NYC_PARKS_PRICES);
+    assert.match(c.accessNote ?? '', /^Each player needs a Parks permit/);
     assert.match(c.accessCheckedOn ?? '', /^\d{4}-\d{2}-\d{2}$/);
   }
+});
+
+test('only parks on the Parks reservation list offer "Reserve a court online"', () => {
+  // Central Park and Riverside Park take reservations; Crocheron Park does not.
+  for (const c of courts.filter((x) => /^(Central|Riverside) Park/.test(x.name))) {
+    assert.deepEqual(c.prices, NYC_PARKS_PRICES, c.name);
+    assert.equal(c.accessNote, NYC_PARKS_RESERVATION_ACCESS_NOTE);
+  }
+  const crocheron = byName('Crocheron Park');
+  assert.deepEqual(crocheron?.prices, NYC_PARKS_PERMIT_PRICES);
+  assert.equal(crocheron?.accessNote, NYC_PARKS_ACCESS_NOTE);
+  assert.ok(!crocheron?.prices?.some((p) => p.kind === 'court_time'));
 });
 
 test('Parks clay is green clay (Har-Tru) and mixed sites list both surfaces', () => {

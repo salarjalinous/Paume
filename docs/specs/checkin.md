@@ -14,7 +14,7 @@ User story: "After my match at McCarren I open Paume, tap I played here, and see
 2. **Location primer**, then the OS prompt. Approximate location is refused with a Settings link: the geofence means nothing at 1 km.
 3. **Session.** `checkin-session` returns a one-time nonce valid 5 minutes. On iOS the app registers its App Attest key in the background.
 4. **Tap.** The app needs a fix under 30 s old (`freshFix`), builds the signals, signs them with App Attest where available, and posts to `verify-checkin`.
-5. **Result.** Verified: stamp in clay ink, points line. Pending: stamp in pencil, "We'll confirm this one soon." Rejected: reason and one tip. No network: "Try again when you have signal" (an offline queue is a follow-up task, below).
+5. **Result.** Verified: stamp in clay ink, points line ("+35 points, a new court for you"; "On your record. This court earns no points right now."; past the daily limit "On your record. No points this time; your stamp and streak still count."). Pending: stamp in pencil, "We couldn't confirm this one right away, so we'll check it. You can rate the court once it is confirmed." Under the points line, "How points work" opens `app/points.tsx`, the plain rules from `lib/checkin/points.ts` (also linked from Stadium; a test checks its numbers against the migrations). Rejected: reason and one tip. No network: "Try again when you have signal" (an offline queue is a follow-up task, below).
 
 ## 3. Scoring (server only, `supabase/functions/_shared/score.ts`)
 

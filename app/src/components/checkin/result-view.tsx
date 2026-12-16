@@ -1,13 +1,16 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LusiHicStamp } from '@/components/checkin/stamp';
 import { ThemedText } from '@/components/themed-text';
+import { TextButton } from '@/components/ui/button';
 import { ChoiceRow } from '@/components/ui/choice-row';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
+import { pointsHref } from '@/lib/navigation';
 
 export type ResultState =
   | { kind: 'verifying' }
@@ -111,6 +114,11 @@ export function ResultView({ state, username, onDone, onRetry, onRate, onReportF
           {points}
         </ThemedText>
       ) : null}
+      {points || r.status === 'pending' ? (
+        <View style={styles.explain}>
+          <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="checkin-points-help" />
+        </View>
+      ) : null}
       {onReportFree ? (
         <View style={[styles.report, { borderTopColor: theme.rule }]} testID="checkin-free-report">
           <ThemedText type="smallBold">How many courts were free when you arrived?</ThemedText>
@@ -173,6 +181,7 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.four, paddingTop: Spacing.six, gap: Spacing.three, alignItems: 'stretch' },
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   stamp: { paddingVertical: Spacing.five },
+  explain: { alignItems: 'center' },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'center', marginTop: Spacing.two },
   stack: { gap: Spacing.two, marginTop: Spacing.three },
   report: {

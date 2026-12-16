@@ -1,12 +1,18 @@
 import { ACCESS_LABELS, courtSummary, type Court } from '@/lib/courts/types';
 
+/** Seed source ids in words, so a page never shows "nyc_parks". */
+const SOURCE_LABELS: Record<string, string> = {
+  nyc_parks: 'Court data from NYC Parks',
+  paume_curated: 'Court details checked by Paume',
+};
+
 /**
  * Attribution line for a court's data source. OSM rows are ODbL and must say so
  * wherever they are shown (docs/decisions.md, OSM and Parks combine).
  */
 export function sourceCredit(c: Pick<Court, 'sourceName' | 'sourceLicense'>): string {
   if (c.sourceLicense === 'ODbL-1.0') return '© OpenStreetMap contributors, ODbL';
-  return c.sourceName;
+  return SOURCE_LABELS[c.sourceName] ?? c.sourceName;
 }
 
 /** One-line status a player cares about before they go: open, season, access. */

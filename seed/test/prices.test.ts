@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  MAX_PRICES, NYC_PARKS_ACCESS_NOTE, NYC_PARKS_FEES_URL, NYC_PARKS_PRICES, priceErrors, priceListErrors, pricePlan, priceRows,
+  MAX_PRICES, NYC_PARKS_ACCESS_NOTE, NYC_PARKS_FEES_URL, NYC_PARKS_PRICES, NYC_PARKS_RESERVATION_ACCESS_NOTE,
+  nycParksPrices, takesParksReservations, NYC_PARKS_PERMIT_PRICES, priceErrors, priceListErrors, pricePlan, priceRows,
 } from '../src/prices.ts';
 import type { SeedPrice } from '../src/types.ts';
 
@@ -78,5 +79,18 @@ test('NYC Parks fees match the section 2-09 schedule and are valid', () => {
   assert.deepEqual(cents['Single play permit'], [1500, 'visit']);
   assert.deepEqual(cents['Reserve a court online'], [1500, 'hour']);
   assert.ok(NYC_PARKS_PRICES.every((x) => x.source_url === NYC_PARKS_FEES_URL && x.source_url.startsWith('https://www.nycgovparks.org/')));
-  assert.ok(NYC_PARKS_ACCESS_NOTE.length <= 280 && !NYC_PARKS_ACCESS_NOTE.includes('\u2014'));
+  for (const note of [NYC_PARKS_ACCESS_NOTE, NYC_PARKS_RESERVATION_ACCESS_NOTE]) {
+    assert.ok(note.length <= 280 && !note.includes('\u2014'));
+  }
+});
+
+test('the reservation fee shows only at the parks NYC Parks lists for reservations', () => {
+  for (const park of ['Central Park', 'Riverside Park', 'McCarren Park', 'Randalls Island Park', "Randall's Island Park", 'Queensboro Oval', 'Alley Pond Park', 'Cunningham Park', 'Mill Pond Park', 'East River Park']) {
+    assert.equal(takesParksReservations(park), true, park);
+    assert.ok(nycParksPrices(park).some((p) => p.kind === 'court_time'), park);
+  }
+  for (const park of ['Fort Greene Park', 'Prospect Park', 'Flushing Meadows Corona Park', 'Grand Central Parkway Extension', 'Central Park South', null]) {
+    assert.equal(takesParksReservations(park), false, String(park));
+    assert.deepEqual(nycParksPrices(park), NYC_PARKS_PERMIT_PRICES);
+  }
 });

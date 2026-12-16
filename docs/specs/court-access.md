@@ -21,7 +21,7 @@ Migration: `supabase/migrations/20261221000000_court_access.sql`. Tests: `supaba
 
 ## Sources
 
-1. NYC Parks outdoor sites: the section 2-09 fee schedule (season permit $100 adults, $20 seniors, $10 under 18, $90 with IDNYC; single play $15; reservations $15 per court per hour), operator "NYC Parks", one shared access note. Set in `seed/src/prices.ts` and applied to every Parks site by `seed/src/nycparks/map.ts`.
+1. NYC Parks outdoor sites: the section 2-09 fee schedule (season permit $100 adults, $20 seniors, $10 under 18, $90 with IDNYC; single play $15), operator "NYC Parks". The online reservation fee ($15 per court per hour, up to 7 days ahead, never the same day, one a day) is listed only at the parks NYC Parks names on nycgovparks.org/tennisreservation (Alley Pond, Central, Cunningham, East River, McCarren, Mill Pond, Queensboro Oval, Randall's Island, Riverside at 96th and 119th; checked 2026-12-16), and the access note says whether the park takes reservations. Set in `seed/src/prices.ts` (`NYC_PARKS_RESERVATION_PARKS`, `nycParksPrices`, `nycParksAccessNote`) and applied per site by `seed/src/nycparks/map.ts`.
 2. Curated indoor and club venues: `seed/data/nyc-indoor.json`, each venue with `website_url`, `access_note` and `prices`, researched on 2026-12-15 by the court-data-researcher agents from first-party pages only. Venues that publish no prices keep an empty list and the page says "No published prices yet. Ask the venue."
 3. OSM sites: no access details; the page shows only the access rule from `access`.
 
@@ -30,8 +30,13 @@ Never Google, Yelp, Bounce, ClassPass or news for prices or rules.
 ## App
 
 - `lib/courts/facts.ts` and `components/court/court-facts.tsx`: the large count and surface row on the court page, a bold count and surface line on the map card.
-- `lib/courts/access.ts`: `loadCourtAccess` (one request, prices embedded), formatting ("$79 to $263 an hour"), headline per access type, links (book, buy a permit, reserve, website; https only, one per address), the source line.
+- `lib/courts/access.ts`: `loadCourtAccess` (one request, prices embedded), formatting ("$79 to $263 an hour"), headline per access type, links (book, buy a permit, reserve, website; https only, one per address), the source line. At a members club the venue link reads "Membership"; a members club that sells non-members court time (a court-time price not labelled for members) reads "Members first. Non-members can book some court time" and keeps "Book a court".
+- `lib/courts/entrances.ts` and `app/assets/data/parks-entrances.json`: getting in at the big multi-entrance parks (below).
 - `components/court/who-can-play.tsx`: the section, after the players' score.
+
+## Getting in
+
+Park addresses in the catalog are park bounds ("5 Av To Central Park W, 59 St To 110 St"). For Central Park, Riverside (96th and 119th Street sites), McCarren, the Parade Ground and Prospect Park Tennis Center, Randall's Island and the National Tennis Center, `parks-entrances.json` holds where the courts are and how to walk in, from NYC Parks, the Central Park Conservancy, randallsisland.org and USTA pages (source and date per entry, never Google). The court page shows both under the name, and Directions opens Apple Maps to the entrance corner when the entry gives one, otherwise to the court's pin. Entries match by court name and, for Riverside, latitude.
 
 ## Refresh
 
@@ -42,5 +47,5 @@ Re-run the seed workflow with load checked after editing the venue file or the P
 1. Every price on screen shows its unit and the line "Prices from <site>, checked <date>. Confirm with the venue before you go."
 2. Prices of private, removed, rejected or opted-out courts are never returned to a client (DB test).
 3. Clients cannot write prices or the new columns (DB test).
-4. Every Parks site carries the five Parks fees; every curated price has an https first-party source and a past check date (seed tests).
+4. Every Parks site carries the four permit fees, and only the reservation parks carry the reservation fee; every curated price has an https first-party source and a past check date (seed tests).
 5. Court count and surface show at 52 and 28 point on the court page and bold on the map card.

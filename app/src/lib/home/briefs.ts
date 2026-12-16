@@ -98,8 +98,12 @@ export function sunsetBrief(at: LatLng | null, listed: readonly NearbyCourt[], n
   if (!at) return null;
   const sun = sunTimes(now, at);
   if (!sun) return null;
-  const dark = now.getTime() > sun.sunset.getTime();
-  const head = `${dark ? 'Dark since' : 'Sunset'} ${formatClock(sun.sunset)}`;
+  // Before sunrise, "Sunset 4:29 pm" is today's but tells a player at midnight nothing.
+  const beforeDawn = now.getTime() < sun.sunrise.getTime();
+  const dark = beforeDawn || now.getTime() > sun.sunset.getTime();
+  const head = beforeDawn
+    ? `Dark until ${formatClock(sun.sunrise)}`
+    : `${dark ? 'Dark since' : 'Sunset'} ${formatClock(sun.sunset)}`;
   const open = listed.filter((c) => openness(c) !== 'closed');
   const indoor = open.filter((c) => c.indoor === true).length;
   const lit = open.filter((c) => c.indoor !== true && c.lit === true).length;

@@ -27,4 +27,4 @@ Built from verified check-ins only: number of courts, boroughs, surface families
 
 ## Next screens
 
-Rating sheet after a check-in, comparison sheet for ranking, busyness on the court page, mute a court from friends activity (the function exists in `lib/social/api.ts`).
+Rating sheet after a check-in, comparison sheet for ranking, busyness on the court page, mute a court from friends activity (built: the check-ins list, `app/checkins.tsx`).

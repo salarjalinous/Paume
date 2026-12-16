@@ -273,7 +273,9 @@ it('lists the nearest open courts before closer closed ones, with the facts play
   expect(screen.getByTestId(`home-court-${courts.parksNear.id}-condition`)).toHaveTextContent(
     'Permit needed. Out of season, nets may be down',
   );
-  expect(screen.getByTestId('home-closer')).toHaveTextContent('2 closer courts are closed or out of season');
+  expect(screen.getByTestId('home-closer')).toHaveTextContent(
+    /^2 courts within [\d.]+ mi are closed or out of season, so they are not listed$/,
+  );
   expect(
     screen.getByLabelText(/^Manhattan Plaza Racquet Club\. 0\.6 mi\. 5 hard courts, indoor\. Pay and play\. /),
   ).toBeTruthy();
@@ -304,7 +306,7 @@ it('shows fresh weather for the nearest borough with the wind line, plus sunset 
   expect(await screen.findByTestId('home-weather')).toHaveTextContent(/Manhattan: 41°F, mostly cloudy/);
   expect(screen.getByTestId('home-wind')).toHaveTextContent('Wind 14 mph, gusts 25: expect a tough toss outdoors');
   expect(screen.getByTestId('home-sunset')).toHaveTextContent(
-    /^(Sunset|Dark since) \d{1,2}:\d{2} [ap]m\. 3 open courts above are indoor$/,
+    /^(Sunset|Dark since|Dark until) \d{1,2}:\d{2} [ap]m\. 3 open courts above are indoor$/,
   );
   expect(screen.getByTestId('home-season')).toHaveTextContent(
     /^NYC Parks outdoor courts reopen in April\. 3 indoor and bubble venues within [\d.]+ mi are open$/,
