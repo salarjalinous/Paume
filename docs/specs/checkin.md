@@ -18,7 +18,7 @@ User story: "After my match at McCarren I open Paume, tap I played here, and see
 
 ## 3. Scoring (server only, `supabase/functions/_shared/score.ts`)
 
-Candidates: visible public courts whose geofence (`courts.geofence_m`, default 100 m) plus `least(2 x accuracy, 100 m)` holds the fix (`checkin_candidates`). The player's court is a hint, used only if it is a candidate; otherwise the nearest wins.
+Candidates: visible public courts whose geofence (`courts.geofence_m`, default 100 m) plus `least(2 x accuracy, 100 m)` holds the fix (`checkin_candidates`, with each row's `scores_points` and `venue_id`). `pickCourt` chooses the place first: the venue of the player's tapped court when it is a candidate, else the venue of the nearest candidate (a row without a venue is its own). Within that venue it prefers the row open and in season today, then the nearest; the tapped row wins a tie. So at a Parks site with its winter bubble the check-in lands on the bubble in January and on the outdoor courts in July (docs/specs/courts-catalog.md section 5). An open court at another venue never wins over the one the player is at. No silent swap: before the tap the check-in screen says which row it will record when the tapped one is closed and a sibling is open, and verify-checkin returns `hint_court_id`, `hint_court_name` and `hint_used` so the result reads "Recorded at X, not Y".
 
 | Signal | Weight | Scored as |
 | --- | --- | --- |
@@ -68,7 +68,8 @@ Response:
 
 | Case | Behavior |
 | --- | --- |
-| Two courts within reach (adjacent sites) | Hint wins if in range, else nearest; reason `several_courts_nearby` |
+| Two courts within reach (adjacent sites) | Hint's venue if in range, else the nearest venue; within it the row open today, then the nearest; reason `several_courts_nearby` |
+| Twin rows of one venue (Parks site and bubble) | The row open today wins; the screen and the result name it |
 | Huge site (Flushing Meadows) | Per-court `geofence_m` raised by data review |
 | Indoor GPS drift | Low accuracy caps at pending; pending goes to review |
 | Clock skew | `checked_in_at` more than 120 s in the future is refused; fix time checked against it |

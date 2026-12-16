@@ -17,12 +17,18 @@ import { courtHref } from '@/lib/navigation';
  */
 export function HomeCourtRow({
   court,
+  name,
+  seasons,
   distance,
   rating,
   busy,
   testID,
 }: {
   court: Court;
+  /** The venue's name when the court is one row of a venue (docs/specs/courts-catalog.md section 5). */
+  name?: string;
+  /** The venue's rows in one line: "Outdoor closed until Apr 7, bubble open now". */
+  seasons?: string | null;
   distance: string | null;
   rating: string | null;
   busy: string | null;
@@ -31,7 +37,8 @@ export function HomeCourtRow({
   const facts = courtFactsLine(court);
   const condition = courtConditionLine(court);
   const closed = openness(court) === 'closed';
-  const label = [court.name, distance, facts, condition, rating, busy].filter(Boolean).join('. ');
+  const title = name ?? court.name;
+  const label = [title, distance, facts, condition, seasons, rating, busy].filter(Boolean).join('. ');
   return (
     <Link href={courtHref(court.id)} asChild>
       <Pressable
@@ -46,7 +53,7 @@ export function HomeCourtRow({
         <View style={styles.text}>
           <View style={styles.nameRow}>
             <ThemedText type="courtNameSmall" style={styles.name}>
-              {court.name}
+              {title}
             </ThemedText>
             {distance ? (
               <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
@@ -63,6 +70,11 @@ export function HomeCourtRow({
             testID={testID ? `${testID}-condition` : undefined}>
             {condition}
           </ThemedText>
+          {seasons ? (
+            <ThemedText type="small" themeColor="textSecondary" testID={testID ? `${testID}-seasons` : undefined}>
+              {seasons}
+            </ThemedText>
+          ) : null}
           {rating ? (
             <ThemedText type="caption" themeColor="textSecondary" testID={testID ? `${testID}-rating` : undefined}>
               {rating}

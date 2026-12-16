@@ -114,6 +114,36 @@ Deno.test('the tapped court wins over a nearer one when both are in range', asyn
   assertEquals(body.court.id, B);
 });
 
+Deno.test('winter at a twin venue: tapping the closed outdoor row records the open bubble, and says so', async () => {
+  const { deps, world } = fakeDeps({
+    candidates: [
+      { court_id: A, court_name: 'McCarren Park', distance_m: 3, radius_m: 100, scores_points: false, venue_id: 'v1' },
+      {
+        court_id: B,
+        court_name: 'McCarren Tennis Center',
+        distance_m: 6,
+        radius_m: 100,
+        scores_points: true,
+        venue_id: 'v1',
+      },
+    ],
+  });
+  const body = await (await handleVerify(request(signals({ court_id: A })), deps)).json();
+  assertEquals(body.court, { id: B, name: 'McCarren Tennis Center' });
+  assertEquals(body.scores_points, true);
+  assertEquals([body.hint_court_id, body.hint_court_name, body.hint_used], [A, 'McCarren Park', false]);
+  assertEquals(world.calls.find(([fn]) => fn === 'record_checkin')![1].p_court_id, B);
+});
+
+Deno.test('the tapped court is reported as used when it is the one recorded', async () => {
+  const { deps } = fakeDeps();
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals([body.hint_court_id, body.hint_used], [A, true]);
+  const far = await (await handleVerify(request(signals({ court_id: S })), fakeDeps().deps)).json();
+  // Tapped a court out of range: the nearest is recorded and the app is told.
+  assertEquals([far.court.id, far.hint_court_id, far.hint_court_name, far.hint_used], [A, S, null, false]);
+});
+
 Deno.test('mocked location and reused sessions are rejected with no court', async () => {
   for (
     const [world, s, reason] of [
