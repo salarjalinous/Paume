@@ -18,9 +18,10 @@ import { combine } from './merge.ts';
 import { FACILITIES_URL, type FacilityRecord, mapParks, PROPERTIES_URL, type PropertyRecord, TENNIS_WHERE } from './nycparks/map.ts';
 import { firstOk, mapOsmSites, OVERPASS_URLS, type OsmElement, overpassQuery } from './osm/map.ts';
 import type { SeedCourt } from './types.ts';
+import { USER_AGENT } from './user-agent.ts';
 
-// Overpass asks clients to identify themselves; keep it generic.
-const UA = 'paume-seed/1.0 (court catalog import)';
+// Overpass and Nominatim ask clients to identify themselves: app name and site, no person.
+const UA = USER_AGENT;
 
 const args = new Set(process.argv.slice(2));
 

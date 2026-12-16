@@ -12,7 +12,7 @@ import { useSession } from '@/lib/auth/session';
 import { accountStepParams } from '@/lib/navigation';
 import { acceptInvite, previewInvite, type InvitePreview } from '@/lib/share/invites';
 import { normalizeInviteCode } from '@/lib/share/links';
-import { useSocialGate } from '@/lib/social/api';
+import { openSafetySheet, useSocialGate } from '@/lib/social/api';
 
 type Load = { state: 'loading' } | { state: 'dead' } | { state: 'error' } | { state: 'ok'; invite: InvitePreview };
 
@@ -21,7 +21,8 @@ type Load = { state: 'loading' } | { state: 'dead' } | { state: 'error' } | { st
  * (docs/specs/social-safety.md, "Invite links"). Signed out, sign-in carries the code
  * through (next=invite) and comes back here. Social's gate (username, 18+, terms) comes
  * first. Then one tap asks to follow the inviter, marked "invite link", and agrees that
- * they may follow back: the copy says so before the tap.
+ * they may follow back: the copy says so before the tap. Once the inviter's name shows, the
+ * person can report or block them from here (App Store 1.2), as on a hit link.
  */
 export default function InviteScreen() {
   const params = useLocalSearchParams<{ code?: string }>();
@@ -32,6 +33,7 @@ export default function InviteScreen() {
   const [sent, setSent] = useState<InvitePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const ready = !!session && gate === 'ready' && !!code;
   // Once per link opened, as soon as we know whether the person is signed in. Never the code.
@@ -51,7 +53,15 @@ export default function InviteScreen() {
     return () => {
       alive = false;
     };
-  }, [ready, code]);
+  }, [ready, code, attempt]);
+
+  /** Report or block the inviter. A block reloads the preview, which then shows the link as dead. */
+  function report(username: string) {
+    openSafetySheet({ username, details: 'From an invite link.' }, () => {
+      setLoad({ state: 'loading' });
+      setAttempt((a) => a + 1);
+    });
+  }
 
   async function accept() {
     if (!code || busy) return;
@@ -140,6 +150,14 @@ export default function InviteScreen() {
     );
   } else {
     const { username, relation } = load.invite;
+    const reportButton = (
+      <TextButton
+        label="Report or block"
+        accessibilityLabel={`Report or block ${username}`}
+        onPress={() => report(username)}
+        testID="invite-report"
+      />
+    );
     if (relation === 'self') {
       body = (
         <Notice testID="invite-self" text="This is your own invite link. Send it to a friend, or show them the QR code.">
@@ -147,9 +165,17 @@ export default function InviteScreen() {
         </Notice>
       );
     } else if (relation === 'accepted') {
-      body = <Notice testID="invite-already" text={`You already follow ${username}.`} />;
+      body = (
+        <Notice testID="invite-already" text={`You already follow ${username}.`}>
+          {reportButton}
+        </Notice>
+      );
     } else if (relation === 'pending') {
-      body = <Notice testID="invite-pending" text={`You asked ${username} already. They see it in their requests.`} />;
+      body = (
+        <Notice testID="invite-pending" text={`You asked ${username} already. They see it in their requests.`}>
+          {reportButton}
+        </Notice>
+      );
     } else {
       body = (
         <Notice
@@ -162,6 +188,7 @@ export default function InviteScreen() {
               {error}
             </ThemedText>
           ) : null}
+          {reportButton}
         </Notice>
       );
     }

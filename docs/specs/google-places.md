@@ -23,9 +23,9 @@ As a player looking at a court nobody on Paume has rated yet, I see its Google M
 | Rule | How |
 | --- | --- |
 | No caching or storing Places content, place IDs excepted | Nothing stored but `google_place_id`; the app keeps results in memory for the page view only |
-| Places content on a map must be on a Google map | Court page only; never on the Mapbox map or the map's court sheet |
-| Attribution | "Google Maps" in Roboto 400, #5E5E5E (white in dark mode), at the top of the block, in its own background |
-| Photo authors | First author's name under each photo, linked to their profile |
+| Places content on a map must be on a Google map | Court page only; never on the Mapbox map or the map's court sheet (`google-place-section.test.tsx` checks the sheet and the map files) |
+| Attribution | The official Google Maps logo, unmodified, light or dark, 16 to 19 dp tall (18), 10 dp clear on the top and sides and 5 dp below, accessibility label "Google Maps", at the top of the block, in its own background (`google-maps-logo.tsx`). Until the logo files from Google's attribution assets are added (the build sandbox could not download them), Google's allowed text fallback: "Google Maps" in Roboto 400, 14 sp (Dynamic Type capped at 16), #5E5E5E (white in dark mode), one line, never translated |
+| Photo authors | Every author of every photo named under it, each linked to their profile |
 | Link to Google Maps | Each photo and the block open the place's `googleMapsUri` |
 | Separate from our content | Own background block, no Paume figures inside it, Paume ratings above it |
 

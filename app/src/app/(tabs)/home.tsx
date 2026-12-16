@@ -12,6 +12,7 @@ import { ChalkLine } from '@/components/ui/chalk-line';
 import { Screen } from '@/components/ui/screen';
 import { Panel, PanelRow } from '@/components/ui/panel';
 import { Section } from '@/components/ui/section';
+import { DataCredit } from '@/components/court/data-credit';
 import { Spacing } from '@/constants/theme';
 import { useAreaWeather, useCourtExtras, useCourtPrices, useHomeCourts } from '@/hooks/use-home';
 import { useMapCenter } from '@/hooks/use-map-center';
@@ -250,9 +251,7 @@ export default function HomeScreen() {
           </View>
         ) : null}
         {credits.length ? (
-          <ThemedText type="caption" themeColor="textSecondary" style={styles.after}>
-            {credits.join('. ')}
-          </ThemedText>
+          <DataCredit text={credits.join('. ')} style={styles.after} testID="home-credit" />
         ) : null}
       </Section>
 

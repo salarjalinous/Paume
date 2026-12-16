@@ -111,6 +111,7 @@ export default function RootLayout() {
           <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
           <Stack.Screen name="account" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="open-source" options={{ title: 'Open source notices', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/index" options={{ title: 'Friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/find" options={{ title: 'Find friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/gate" options={{ title: '', presentation: 'modal' }} />

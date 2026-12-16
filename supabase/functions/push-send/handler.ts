@@ -13,8 +13,11 @@
 //   4. reads receipts for tickets at least 15 minutes old (push_receipts_due) from
 //      https://exp.host/--/api/v2/push/getReceipts in batches of 1000, and deletes tokens
 //      whose receipt says DeviceNotRegistered (push_receipts_done).
-// A message carries a title, a body and data.url (an app route). Never a coordinate, never a
-// check-in. Only exp.host is ever contacted.
+// A message carries a title, a body and data.url (an app route the app opens, ALLOWED_URL:
+// /rate/<check-in id>, /h/<hit code>, /court/<court id>, or a screen name). Never a
+// coordinate, and the rate nudge's lock-screen text never names the court; its URL holds
+// only the player's own check-in id, which nothing but their signed-in app can open.
+// Only exp.host is ever contacted.
 //
 // Two guards run before sending (20261228400000_alerts_permits.sql): a row whose route is not
 // one the app opens fails without being sent, and a planning message (court_alert,

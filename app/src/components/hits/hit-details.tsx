@@ -5,7 +5,7 @@ import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 import type { HitView } from '@/lib/hits/api';
-import { hitPlace, levelLabel, spotsLine, timeRangeLabel } from '@/lib/hits/planner';
+import { HIT_SAFETY_LINE, hitPlace, levelLabel, spotsLine, timeRangeLabel } from '@/lib/hits/planner';
 
 export type HitPhase = 'open' | 'full' | 'cancelled' | 'over';
 
@@ -187,6 +187,9 @@ export function HitDetails({
       <ThemedText type="caption" themeColor="textSecondary" style={styles.privacy} testID="hit-privacy">
         Only people with this link can see this hit. It never appears on the court page or in friends&apos; activity.
       </ThemedText>
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.safety} testID="hit-safety">
+        {HIT_SAFETY_LINE}
+      </ThemedText>
     </View>
   );
 }
@@ -198,4 +201,5 @@ const styles = StyleSheet.create({
   actions: { marginTop: Spacing.five, gap: Spacing.two },
   more: { marginTop: Spacing.five },
   privacy: { marginTop: Spacing.five },
+  safety: { marginTop: Spacing.two },
 });

@@ -131,7 +131,7 @@ Note on analytics linkage: no account id ever goes to PostHog. `identifyUser` wa
 ## Gaps to close (from this map)
 
 1. Resolved 2026-12-16: screen names are route patterns (`useSegments`), and no account id goes to PostHog.
-2. `checkins.checked_in_at` keeps the exact time forever; docs say only court and day remain after 30 days. Either truncate the time after 30 days or update `AGENTS.md`. The policy states the truth (date and time kept).
+2. Resolved 2026-12-16: `checkins.checked_in_at` keeps the exact time; `AGENTS.md`, the check-in spec and the in-app location primer now say court, day and time remain after 30 days.
 3. `rate_events` has no purge. Suggest deleting rows older than 2 days in `purge_checkin_locations`.
 4. `profiles.age_band = 'under_13'` is stored and nothing acts on it. That is actual knowledge under COPPA. Add an action (block and delete, or a moderator task).
 5. Supabase `auth.audit_log_entries` keep IP addresses after deletion; confirm retention or clear them.

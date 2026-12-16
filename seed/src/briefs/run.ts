@@ -53,12 +53,14 @@ type CourtRow = {
   id: string; name: string; borough: string | null; address: string | null; operator: string | null;
   access: string; status: string; review_status: string; opted_out: boolean; surfaces: string[];
   indoor: boolean | null; website_url: string | null; source_name: string;
+  // A many-to-one embed: one object, typed as a list by the untyped client.
+  venues: { name: string | null } | Array<{ name: string | null }> | null;
 };
 type BriefRow = { id: string; court_id: string; researched_on: string; state: string; source_count: number; sources: Array<{ url: string }> };
 
 const courtsRaw = await all<CourtRow>((a, b) =>
   db.from('courts')
-    .select('id, name, borough, address, operator, access, status, review_status, opted_out, surfaces, indoor, website_url, source_name')
+    .select('id, name, borough, address, operator, access, status, review_status, opted_out, surfaces, indoor, website_url, source_name, venues(name)')
     .order('id').range(a, b));
 // The same filter clients see (RLS): never private, opted out, removed or rejected courts.
 const visible = courtsRaw.filter((c) => !c.opted_out && c.access !== 'private' && c.status !== 'removed' && c.review_status !== 'rejected');
@@ -98,7 +100,7 @@ for (const b of briefs) {
 const courts: CourtForBrief[] = visible.map((c) => {
   const last = newest.get(c.id);
   return {
-    id: c.id, name: c.name, borough: c.borough, address: c.address, operator: c.operator, access: c.access,
+    id: c.id, name: c.name, venueName: (Array.isArray(c.venues) ? c.venues[0]?.name : c.venues?.name) ?? null, borough: c.borough, address: c.address, operator: c.operator, access: c.access,
     latitude: pins.get(c.id)?.latitude ?? null, longitude: pins.get(c.id)?.longitude ?? null,
     status: c.status, surfaces: c.surfaces ?? [], indoor: c.indoor, websiteUrl: c.website_url,
     curated: c.source_name === CURATED_SOURCE,
@@ -158,7 +160,7 @@ async function worker() {
       totals.outputTokens += r.usage.outputTokens;
       totals.costUsd += r.usage.costUsd;
       if (!r.brief) throw new Error(r.error ?? 'no brief');
-      const checked = checkBrief(r.brief, r.seen, court.paumeRatings);
+      const checked = checkBrief(r.brief, r.seen, court.paumeRatings, [court.name, court.venueName, court.operator, court.address]);
       totals[checked.state]++;
       for (const l of checked.catalogLeads) leads.set(l.url, l);
       if (checked.problems.length) console.log(`held ${court.id}: ${checked.problems.join('; ')}`);

@@ -116,7 +116,7 @@ describe('trust layer on a court’s ratings', () => {
     await render(<RatingsTrust trust={trust} courtId="c1" courtName="Sutton East" />);
     await fireEvent.press(screen.getByTestId('ratings-report'));
     await waitFor(() => expect(mockReport).toHaveBeenCalledWith('c1', 'Sutton East', 'spam'));
-    expect(await screen.findByTestId('ratings-reported')).toHaveTextContent(/A moderator looks at every report/);
+    expect(await screen.findByTestId('ratings-reported')).toHaveTextContent(/We aim to review reports within 24 hours, safety reports first\. If you are in danger, call 911\./);
     Platform.OS = os;
     spy.mockRestore();
   });

@@ -11,6 +11,8 @@ import {
   dayWarning,
   DURATIONS,
   durationWarning,
+  HIT_SAFETY_LINE,
+  LEVEL_NOTE,
   LEVELS,
   NOTE_MAX,
   planDays,
@@ -162,6 +164,9 @@ export function PlanHitForm({ courtName, facts, now, busy = false, onSubmit }: P
             />
           ))}
         </View>
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.caption} testID="plan-level-note">
+          {LEVEL_NOTE}
+        </ThemedText>
       </Section>
 
       <Section title="Note" testID="plan-note">
@@ -202,6 +207,9 @@ export function PlanHitForm({ courtName, facts, now, busy = false, onSubmit }: P
         <ThemedText type="caption" themeColor="textSecondary">
           Anyone with the link sees the court, the time, the spots left and your username. It never appears on the
           court page or in friends&apos; activity.
+        </ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary" testID="plan-safety">
+          {HIT_SAFETY_LINE}
         </ThemedText>
       </View>
     </View>

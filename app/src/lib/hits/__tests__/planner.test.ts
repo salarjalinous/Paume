@@ -7,6 +7,7 @@ import {
   durationWarning,
   hitLink,
   isHitCode,
+  LEVEL_NOTE,
   LEVELS,
   levelLabel,
   minutesLabel,
@@ -174,7 +175,9 @@ describe('matches the database', () => {
     expect(MIGRATION).toContain(`char_length(note) between 1 and ${NOTE_MAX}`);
     expect(MIGRATION).toContain("'^[a-km-np-zA-HJ-NP-Z2-9]{12}$'");
     expect(DURATIONS.every((d) => d >= 30 && d <= 240 && d % 30 === 0)).toBe(true);
-    expect(levelLabel('3.5')).toBe('NTRP 3.5');
+    expect(levelLabel('3.5')).toBe('3.5 (self-rated, NTRP scale)');
+    for (const l of LEVELS.filter((x) => x.id !== 'newer')) expect(l.label).toMatch(/^\d\.\d\+? \(self-rated, NTRP scale\)$/);
+    expect(LEVEL_NOTE).toBe('Not a USTA rating.');
     expect(levelLabel(null)).toBeNull();
   });
 });

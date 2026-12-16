@@ -62,6 +62,11 @@ describe('NotificationPrimer', () => {
     await render(<NotificationPrimer reason="hit_planned" />);
     await waitFor(() => expect(screen.getByText('Know when someone is in')).toBeTruthy());
     expect(requestNotificationPermission).not.toHaveBeenCalled();
+    // App Store 5.1.1(iv): the button says only "Continue", and the body names every kind.
+    expect(screen.getByTestId('notification-primer-on')).toHaveTextContent('Continue');
+    expect(
+      screen.getByText(/Plus reminders about your own play, like your streak or rating yesterday's court\. Turn any off in Settings\.$/),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByTestId('notification-primer-on'));
     await waitFor(() => expect(screen.getByTestId('notification-primer-weekly')).toBeTruthy());
     expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
