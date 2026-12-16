@@ -15,6 +15,9 @@ Apple requires a privacy policy URL and a support URL before external TestFlight
 | `/delete-account` | In-app steps plus an email path | Google Play later |
 | `/terms` | Terms, community rules, ratings as opinions, business responses | Before public ratings |
 | `/` | Name, the Tennis Court Oath line, App Store badge, OpenStreetMap credit | Nice to have |
+| `/u/` | Friend invite fallback: what Paume is, App Store and TestFlight wording (placeholders until launch), "open the link again" after installing. The same page for every code; `404.html` sends `/u/<code>` here | Share loop (2026-12-16) |
+| `/c/` | Court link fallback, the same way for `/c/<id>` | Share loop (2026-12-16) |
+| `/.well-known/apple-app-site-association` | Universal links for `/u/*`, `/c/*`, `/h/*` (JSON, no extension, uploaded with `include-hidden-files`) | iOS universal links |
 
 ## Hosting
 

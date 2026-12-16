@@ -1,6 +1,7 @@
 name: Publish site
 
-# Publishes site/ (privacy, terms, support, guidelines) to GitHub Pages at
+# Publishes site/ (privacy, terms, support, guidelines, share link pages, and the
+# universal links file) to GitHub Pages at
 # playpaume.com. Pages must be enabled with Source: GitHub Actions (docs/setup.md).
 
 on:
@@ -29,6 +30,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+          # site/.well-known/apple-app-site-association (universal links) and site/.nojekyll
+          # are dot files, which the action leaves out unless asked.
+          include-hidden-files: true
 
   deploy:
     name: Deploy to GitHub Pages

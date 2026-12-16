@@ -4,6 +4,8 @@
 #   2. Every internal link (href or src starting with /) resolves to a file, and
 #      any #fragment names an id on the target page.
 #   3. No em dashes anywhere in site/.
+#   4. The universal links file (.well-known/apple-app-site-association) is valid JSON,
+#      names the app (ZKUZMVC2NY.app.paume.mobile), and covers /u/*, /c/* and /h/*.
 # Usage: scripts/check-site.sh [site-dir]
 set -euo pipefail
 
@@ -16,7 +18,8 @@ fail() {
 
 [ -d "$SITE" ] || { echo "check-site: no site directory at $SITE" >&2; exit 1; }
 
-required=(index.html privacy/index.html terms/index.html support/index.html guidelines/index.html 404.html style.css CNAME)
+required=(index.html privacy/index.html terms/index.html support/index.html guidelines/index.html 404.html style.css CNAME
+  .nojekyll .well-known/apple-app-site-association u/index.html c/index.html)
 for f in "${required[@]}"; do
   [ -f "$SITE/$f" ] || fail "missing $f"
 done
@@ -68,6 +71,31 @@ while IFS= read -r -d '' page; do
     fi
   done < <(grep -oE '(href|src)="(/[^/"][^"]*|/|#[^"]+)"' "$page" | sed -E 's/^(href|src)="//; s/"$//')
 done < <(find "$SITE" -name '*.html' -print0)
+
+AASA="$SITE/.well-known/apple-app-site-association"
+if [ -f "$AASA" ]; then
+  if ! aasa_problem="$(python3 - "$AASA" <<'PY'
+import json, sys
+def problem(msg):
+    print(msg)
+    sys.exit(1)
+try:
+    data = json.load(open(sys.argv[1]))
+except ValueError as e:
+    problem(f"is not valid JSON ({e})")
+details = data.get("applinks", {}).get("details", [])
+ours = [d for d in details if "ZKUZMVC2NY.app.paume.mobile" in d.get("appIDs", [])]
+if not ours:
+    problem("does not name ZKUZMVC2NY.app.paume.mobile in appIDs")
+paths = {c.get("/") for d in ours for c in d.get("components", [])}
+missing = [p for p in ("/u/*", "/c/*", "/h/*") if p not in paths]
+if missing:
+    problem("does not cover " + ", ".join(missing))
+PY
+)"; then
+    fail ".well-known/apple-app-site-association $aasa_problem"
+  fi
+fi
 
 if grep -rl $'\xe2\x80\x94' "$SITE" >/dev/null 2>&1; then
   while IFS= read -r f; do fail "${f#"$SITE"/} contains an em dash"; done < <(grep -rl $'\xe2\x80\x94' "$SITE")

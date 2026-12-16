@@ -17,7 +17,7 @@ export default function ChooseUsernameScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const session = useSession();
-  const { next, courtId } = useLocalSearchParams<{ next?: string; courtId?: string }>();
+  const { next, courtId, code } = useLocalSearchParams<{ next?: string; courtId?: string; code?: string }>();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export default function ChooseUsernameScreen() {
         return;
       }
       // From the check-in flow: straight back to it. Otherwise close, as before.
-      if (!resumeAfterAccountStep({ next, courtId })) router.dismissAll();
+      if (!resumeAfterAccountStep({ next, courtId, code })) router.dismissAll();
     } catch {
       setError('Could not save. Check your connection and try again.');
     } finally {

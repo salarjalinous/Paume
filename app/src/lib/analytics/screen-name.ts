@@ -18,7 +18,19 @@ export function screenName(segments: readonly string[]): string {
   return parts.length ? parts.join('/') : 'index';
 }
 
-/** Same guard for a name given as a path, e.g. PostHog's `$screen_name`. */
+/** Share links (`/u/<code>`, `/c/<id>`, `/h/<code>`): the segment after these is always a value. */
+const SHARE_PREFIXES = new Set(['u', 'c', 'h']);
+
+/**
+ * Same guard for a name given as a path, e.g. PostHog's `$screen_name`. An invite code
+ * can be all letters and look like a file name, so the segment after a share prefix is
+ * always replaced.
+ */
 export function safeScreenName(name: string): string {
-  return screenName(name.split(/[?#]/)[0].split('/'));
+  const segments = name.split(/[?#]/)[0].split('/');
+  const first = segments.findIndex((s) => s !== '');
+  if (first >= 0 && SHARE_PREFIXES.has(segments[first]) && segments[first + 1] && !PARAM_SEGMENT.test(segments[first + 1])) {
+    segments[first + 1] = '[param]';
+  }
+  return screenName(segments);
 }

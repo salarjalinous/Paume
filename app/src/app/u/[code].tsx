@@ -1,0 +1,204 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { NetDrawing } from '@/components/illustrations/drawings';
+import { ThemedText } from '@/components/themed-text';
+import { PrimaryButton, TextButton } from '@/components/ui/button';
+import { Screen } from '@/components/ui/screen';
+import { Spacing } from '@/constants/theme';
+import { useSession } from '@/lib/auth/session';
+import { accountStepParams } from '@/lib/navigation';
+import { acceptInvite, previewInvite, type InvitePreview } from '@/lib/share/invites';
+import { normalizeInviteCode } from '@/lib/share/links';
+import { useSocialGate } from '@/lib/social/api';
+
+type Load = { state: 'loading' } | { state: 'dead' } | { state: 'error' } | { state: 'ok'; invite: InvitePreview };
+
+/**
+ * A friend invite, opened from playpaume.com/u/<code>, a QR code or paume://u/<code>
+ * (docs/specs/social-safety.md, "Invite links"). Signed out, sign-in carries the code
+ * through (next=invite) and comes back here. Social's gate (username, 18+, terms) comes
+ * first. Then one tap asks to follow the inviter, marked "invite link", and agrees that
+ * they may follow back: the copy says so before the tap.
+ */
+export default function InviteScreen() {
+  const params = useLocalSearchParams<{ code?: string }>();
+  const code = normalizeInviteCode(params.code);
+  const session = useSession();
+  const { gate } = useSocialGate();
+  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [sent, setSent] = useState<InvitePreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const ready = !!session && gate === 'ready' && !!code;
+  useEffect(() => {
+    if (!ready || !code) return;
+    let alive = true;
+    previewInvite(code).then(
+      (invite) => alive && setLoad(invite ? { state: 'ok', invite } : { state: 'dead' }),
+      () => alive && setLoad({ state: 'error' }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [ready, code]);
+
+  async function accept() {
+    if (!code || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await acceptInvite(code);
+      if (result) setSent(result);
+      else setLoad({ state: 'dead' });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That did not go through.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const step = { next: 'invite', code: code ?? undefined };
+  let body: React.ReactNode;
+  if (!code) {
+    body = <Notice testID="invite-bad" text="This invite link does not work. Ask your friend to send it again." />;
+  } else if (session === undefined) {
+    body = <Notice testID="invite-opening" text="Opening" quiet />;
+  } else if (session === null) {
+    body = (
+      <Notice
+        testID="invite-signed-out"
+        title="A friend invited you to Paume"
+        text="Paume keeps a record of every tennis court you play. Sign in to add your friend. Friends see each other's check-ins two days later, by court and day, never the time.">
+        <PrimaryButton
+          label="Sign in to add your friend"
+          testID="invite-sign-in"
+          onPress={() => router.push({ pathname: '/sign-in', params: accountStepParams(step) })}
+        />
+      </Notice>
+    );
+  } else if (gate === undefined) {
+    body = <Notice testID="invite-opening" text="Opening" quiet />;
+  } else if (gate === 'needs_username') {
+    body = (
+      <Notice testID="invite-needs-username" text="Choose a username first. It is the only name friends see.">
+        <PrimaryButton
+          label="Choose a username"
+          onPress={() => router.push({ pathname: '/choose-username', params: accountStepParams(step) })}
+        />
+      </Notice>
+    );
+  } else if (gate === 'needs_age') {
+    body = (
+      <Notice testID="invite-needs-age" text="Friends are for people 18 and over. Confirm your age to continue.">
+        <PrimaryButton label="Confirm age" testID="invite-confirm-age" onPress={() => router.push('/friends/age')} />
+      </Notice>
+    );
+  } else if (gate === 'needs_terms') {
+    body = (
+      <Notice testID="invite-needs-terms" text="Before you add a friend, read and accept the community terms.">
+        <PrimaryButton label="Read the terms" testID="invite-read-terms" onPress={() => router.push('/friends/terms')} />
+      </Notice>
+    );
+  } else if (gate === 'under_18') {
+    body = <Notice testID="invite-under-18" text="Friends are for people 18 and over for now. Everything else in Paume is yours." />;
+  } else if (gate === 'suspended') {
+    body = <Notice testID="invite-suspended" text="Friends are paused on your account after a report. Email hello@playpaume.com to ask for a review." />;
+  } else if (sent) {
+    body = (
+      <Notice
+        testID="invite-sent"
+        title={sent.relation === 'accepted' ? `You follow ${sent.username}` : `Asked ${sent.username}`}
+        text={
+          sent.relation === 'accepted'
+            ? `${sent.username} can follow you back without asking.`
+            : `When ${sent.username} approves, you see each other's check-ins two days later, by court and day.`
+        }>
+        <PrimaryButton label="Done" testID="invite-done" onPress={() => router.replace('/social')} />
+      </Notice>
+    );
+  } else if (load.state === 'loading') {
+    body = <Notice testID="invite-opening" text="Opening" quiet />;
+  } else if (load.state === 'error') {
+    body = <Notice testID="invite-error" text="That did not open. Check your connection and try the link again." />;
+  } else if (load.state === 'dead') {
+    body = (
+      <Notice
+        testID="invite-dead"
+        text="This invite link does not work anymore. Links stop working when their owner makes a new one. Ask your friend for theirs."
+      />
+    );
+  } else {
+    const { username, relation } = load.invite;
+    if (relation === 'self') {
+      body = (
+        <Notice testID="invite-self" text="This is your own invite link. Send it to a friend, or show them the QR code.">
+          <TextButton label="Your invite link" onPress={() => router.replace('/friends/invite')} />
+        </Notice>
+      );
+    } else if (relation === 'accepted') {
+      body = <Notice testID="invite-already" text={`You already follow ${username}.`} />;
+    } else if (relation === 'pending') {
+      body = <Notice testID="invite-pending" text={`You asked ${username} already. They see it in their requests.`} />;
+    } else {
+      body = (
+        <Notice
+          testID="invite-ready"
+          title={`${username} invited you`}
+          text={`You ask to follow ${username}, and ${username} can follow you back without another request. Friends see each other's check-ins two days later, by court and day. Never the time, and never courts you mute.`}>
+          <PrimaryButton label={busy ? 'Asking' : `Add ${username}`} testID="invite-accept" onPress={accept} />
+          {error ? (
+            <ThemedText type="small" themeColor="accent">
+              {error}
+            </ThemedText>
+          ) : null}
+        </Notice>
+      );
+    }
+  }
+
+  return (
+    <Screen underHeader testID="invite-screen">
+      <View style={styles.art}>
+        <NetDrawing />
+      </View>
+      {body}
+    </Screen>
+  );
+}
+
+function Notice({
+  title,
+  text,
+  quiet = false,
+  children,
+  testID,
+}: {
+  title?: string;
+  text: string;
+  quiet?: boolean;
+  children?: React.ReactNode;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.notice} testID={testID}>
+      {title ? (
+        <ThemedText type="title" accessibilityRole="header">
+          {title}
+        </ThemedText>
+      ) : null}
+      <ThemedText type={quiet ? 'caption' : 'default'} themeColor={quiet ? 'textSecondary' : undefined}>
+        {text}
+      </ThemedText>
+      {children ? <View style={styles.actions}>{children}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  art: { marginTop: Spacing.four, marginBottom: Spacing.four },
+  notice: { gap: Spacing.three },
+  actions: { gap: Spacing.two, marginTop: Spacing.two },
+});

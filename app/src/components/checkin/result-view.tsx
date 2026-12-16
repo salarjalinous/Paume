@@ -10,7 +10,8 @@ import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
-import { pointsHref } from '@/lib/navigation';
+import { pointsHref, shareStampHref } from '@/lib/navigation';
+import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { recordedElsewhereLine } from '@/lib/venues/venues';
 
 export type ResultState =
@@ -97,6 +98,7 @@ export function ResultView({ state, username, tappedName = null, onDone, onRetry
   const canRate = r.status === 'verified' && r.checkin_id !== null && onRate !== undefined;
   const court = r.court;
   const elsewhere = recordedElsewhereLine(r, tappedName);
+  const shareable = stampShareProps({ username, status: r.status, playedOn: r.played_on, courtName: court.name });
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
@@ -109,6 +111,15 @@ export function ResultView({ state, username, tappedName = null, onDone, onRetry
       <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText} testID="checkin-gloss">
         lusi hic is Latin: “{username ? `${username} played here` : 'played here'}”. A name, a court, a date.
       </ThemedText>
+      {shareable ? (
+        <View style={styles.explain}>
+          <TextButton
+            label="Share stamp"
+            onPress={() => router.push(shareStampHref(stampShareParams(shareable)))}
+            testID="checkin-share-stamp"
+          />
+        </View>
+      ) : null}
       {elsewhere ? (
         <ThemedText type="smallBold" style={styles.centerText} testID="checkin-recorded-elsewhere">
           {elsewhere}
