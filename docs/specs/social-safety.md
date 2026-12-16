@@ -27,7 +27,7 @@ Status: v1.2, 2026-12-16 (friends on courts and the grouped feed). v1.1 2026-12-
 Every read below goes through `checkin_visible_to_friend`, the same predicate as `friends_activity` and photos, so the rules above hold everywhere at once.
 
 1. Court page, "Friends who played here" (`court_friends`): friends whose released check-ins include this court or another row of its venue, latest released day first, with how many days they played there. At most 5 names, then "and N more". Members clubs, schools and courts that are not public show nothing. Nothing shows when no friend played there.
-2. Court page, "Friends rank it": only a number, "4 friends have it in their top 10", never names, lists or positions, and only once at least 3 friends do. A friend counts only once one of their check-ins at that court is released to the viewer, so a fresh ranking cannot reveal where they played today.
+2. Rankings stay private: the court page says nothing about friends' ranked lists (see `ranking.md`).
 3. Friends tab feed (`friends_feed`): one line per friend and day, "ben played McCarren Park and Central Park, Dec 12" (a venue once, by its name), each court a link, the last 30 days, 20 at a time with "Show earlier". With nothing to show, the empty state links to the invite screen. Report and block stay on every line (one check-in that day reports it, several report the person).
 4. Home keeps its short list from `friends_activity`.
 

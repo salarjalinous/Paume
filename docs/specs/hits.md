@@ -41,7 +41,7 @@ RLS: clients read `hits` as the host or a player who is in, and `hit_players` on
 
 | Function | Who | What |
 | --- | --- | --- |
-| `create_hit(court, starts_at, duration, spots, level, note)` | Signed in, 18+ | Public court only (`court_is_public`); starts on the hour or half hour, after now and within 15 days (the app offers 14); 10 a day per host (`bump_rate`). Returns the code. |
+| `create_hit(court, starts_at, duration, spots, level, note)` | Signed in, 18+ | Courts anyone can play only (`court_is_public` and access public, permit or pay and play; never members clubs or schools, court rule 1); starts on the hour or half hour, after now and within 15 days (the app offers 14); 10 a day per host (`bump_rate`). Returns the code. |
 | `hit_preview(code)` | Anyone | The preview in section 3, or null for an unknown, expired or blocked link, or a court that is no longer public. The only function anon may call. |
 | `hit_view(code)` | Signed in | The preview plus `role` (`host`, `in`, `out` or null) and `joinable`; the host and players also get `note` and `players` (usernames, host first, without anyone blocked with the caller). |
 | `join_hit(code)` | Signed in, 18+ | Until the hit ends. Refuses the host, a full or cancelled hit, and anyone blocked with the host or a player. 30 an hour. Locks the row so two players cannot take the last spot. |

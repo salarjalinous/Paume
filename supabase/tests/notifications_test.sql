@@ -138,6 +138,23 @@ begin
     'queued for a player with no device';
 end $$;
 
+-- Follow back through an invite link: redeem_invite turns the caller's own pending request
+-- into accepted. The person followed hears "followed you back"; the caller hears nothing.
+insert into public.follows (follower_id, followee_id) values
+  ('b3000000-0000-0000-0000-00000000000c', 'b3000000-0000-0000-0000-00000000000a');
+select set_config('request.jwt.claims', '{"sub": "b3000000-0000-0000-0000-00000000000c"}', true);
+update public.follows set status = 'accepted', accepted_at = now()
+  where follower_id = 'b3000000-0000-0000-0000-00000000000c' and followee_id = 'b3000000-0000-0000-0000-00000000000a';
+select set_config('request.jwt.claims', '', true);
+do $$ begin
+  assert exists (select 1 from public.notification_outbox
+    where user_id = 'b3000000-0000-0000-0000-00000000000a' and kind = 'friend_accepted' and body = 'ntf_cat followed you back.'),
+    'follow back did not reach the person followed';
+  assert not exists (select 1 from public.notification_outbox
+    where user_id = 'b3000000-0000-0000-0000-00000000000c' and kind = 'friend_accepted'),
+    'the player who followed back was told someone accepted';
+end $$;
+
 -- Preference off: dan turns friend requests off. ------------------------------------------
 update public.notification_prefs set friend_request = false where user_id = 'b3000000-0000-0000-0000-00000000000d';
 set local role authenticated;

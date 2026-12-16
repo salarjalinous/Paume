@@ -302,8 +302,9 @@ begin
       '/friends',
       format('friend_request:%s:%s:%s', new.follower_id, new.followee_id, extract(epoch from new.created_at)::bigint),
       null, new.follower_id);
-  elsif new.status = 'accepted' and tg_op = 'INSERT' then
-    -- Followed back from an invite link: the person followed hears about it.
+  elsif new.status = 'accepted' and (tg_op = 'INSERT' or new.follower_id = (select auth.uid())) then
+    -- Followed back from an invite link (a new row, or the caller's own pending request
+    -- turned accepted by redeem_invite): the person followed hears about it, never the caller.
     perform public.notify_enqueue(
       new.followee_id, 'friend_accepted', 'New friend',
       public.notify_username(new.follower_id) || ' followed you back.',
@@ -603,7 +604,8 @@ begin
   execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1'
     into v_secret using 'push_cron_secret';
   if v_secret is null or char_length(v_secret) < 32 then return null; end if;
-  return coalesce(p_secret = v_secret, false);
+  -- Compare digests, so the time taken says nothing about how much of the secret matched.
+  return coalesce(extensions.digest(p_secret, 'sha256') = extensions.digest(v_secret, 'sha256'), false);
 end;
 $$;
 

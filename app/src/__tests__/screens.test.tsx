@@ -693,7 +693,7 @@ it('with precise location, the check-in flow shows one button', async () => {
   expect(screen.getByTestId('checkin-submit')).toHaveTextContent('I played here');
 });
 
-it('the court page shows friends who played here and the friends ranking count, nothing when empty', async () => {
+it('the court page shows friends who played here, never a ranking count, nothing when empty', async () => {
   await open('/court/sample-mccarren');
   expect(screen.queryByTestId('court-friends')).toBeNull();
   mockCourtFriends.value = {
@@ -704,7 +704,7 @@ it('the court page shows friends who played here and the friends ranking count, 
   await open('/court/sample-mccarren');
   expect(await screen.findByTestId('court-friend-ben')).toHaveTextContent(/Dec 10, 2 days here/);
   expect(screen.getByTestId('court-friends-more')).toHaveTextContent('and 3 more');
-  expect(screen.getByTestId('court-friends-rank')).toHaveTextContent('4 friends have it in their top 10');
+  expect(screen.queryByText(/top 10/)).toBeNull();
 });
 
 it('Social shows friends by court and day, never a time, with report and block', async () => {
