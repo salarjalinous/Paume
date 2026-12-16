@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Share, StyleSheet, View } from 'react-native';
 
-import { HitDetails } from '@/components/hits/hit-details';
+import { HitDetails, reportableUsers } from '@/components/hits/hit-details';
 import { NotificationPrimer } from '@/components/notifications/notification-primer';
 import { Sketch } from '@/components/illustrations/sketch';
 import { ThemedText } from '@/components/themed-text';
@@ -11,12 +11,13 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useCourt } from '@/hooks/use-courts';
 import { track } from '@/lib/analytics';
+import { useProfile } from '@/lib/auth/profile';
 import { useSession } from '@/lib/auth/session';
 import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
 import { answerHit, cancelHit, HitError, loadHit, type HitView } from '@/lib/hits/api';
 import { addHitToCalendar } from '@/lib/hits/calendar';
 import { shareMessage } from '@/lib/hits/planner';
-import { openSafetySheet, useSocialGate, type SocialGate } from '@/lib/social/api';
+import { openSafetySheet, sheet, useSocialGate, type SocialGate } from '@/lib/social/api';
 
 type State =
   | { kind: 'loading' }
@@ -41,6 +42,7 @@ export default function HitScreen() {
   const session = useSession();
   const signedIn = !!session;
   const { gate } = useSocialGate();
+  const { profile } = useProfile();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -65,6 +67,21 @@ export default function HitScreen() {
   const hit = state.kind === 'ok' ? state.hit : null;
   const { court } = useCourt(hit?.courtId ?? null);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  const reportable = hit ? reportableUsers(hit, profile?.username ?? null) : [];
+
+  /**
+   * Report or block from the link (App Store 1.2). The report tells moderators it came from a
+   * hit and, when the reporter could read it, quotes the hit's note, since moderators cannot
+   * open a hit themselves.
+   */
+  function report() {
+    if (!hit || !reportable.length) return;
+    const member = hit.role === 'host' || hit.role === 'in';
+    const details = member && hit.note ? `From a hit link. The hit's note: ${hit.note}` : 'From a hit link.';
+    const open = (username: string) => openSafetySheet({ username, details }, reload);
+    if (reportable.length === 1) open(reportable[0]);
+    else sheet('Report or block', reportable, undefined, (i) => open(reportable[i]));
+  }
 
   async function answer(a: 'in' | 'out') {
     if (!hit) return;
@@ -153,11 +170,8 @@ export default function HitScreen() {
           onCalendar={calendar}
           onCancel={cancel}
           onDirections={court ? () => Linking.openURL(directionsUrl(court, entranceFor(court))) : undefined}
-          onReport={
-            state.hit.hostUsername
-              ? () => openSafetySheet({ username: state.hit.hostUsername as string }, reload)
-              : undefined
-          }
+          reportable={reportable}
+          onReport={report}
         />
       )}
       {/* Right after planning or joining: the moment a notification is worth it. */}

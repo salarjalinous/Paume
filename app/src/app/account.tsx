@@ -39,7 +39,7 @@ export default function AccountScreen() {
   function confirmDelete() {
     Alert.alert(
       'Delete your account?',
-      'This deletes your check-ins, points, and photos. It cannot be undone.',
+      'This deletes your check-ins, points, ratings, rankings, saved courts, hits, friends, and photos. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

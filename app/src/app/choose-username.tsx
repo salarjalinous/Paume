@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { track } from '@/lib/analytics';
 import { saveUsername, usernameAvailable } from '@/lib/auth/profile';
 import { useSession } from '@/lib/auth/session';
 import { normalizeUsername, usernameProblem } from '@/lib/auth/username';
@@ -33,6 +34,8 @@ export default function ChooseUsernameScreen() {
         setError('That name is taken. Try another.');
         return;
       }
+      // Signed in and named: onboarding is done. No name, no account id (docs/analytics.md).
+      track('onboarding_completed', {});
       // From the check-in flow: straight back to it. Otherwise close, as before.
       if (!resumeAfterAccountStep({ next, courtId, code })) router.dismissAll();
     } catch {

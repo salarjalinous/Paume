@@ -27,7 +27,7 @@ A hit is the host's own choice to share one future time at one public court with
 | 5 | **The host and players see more, nobody else.** The note and the list of who is in are visible only to the host and players who said I'm in (`hit_view`, RLS on the tables). |
 | 6 | **Links expire.** A link stops working 24 hours after the start. Rows are deleted 30 days after the start (`purge_hits`, daily pg_cron), and at once with the account (cascade). |
 | 7 | **No new location data.** A hit stores a court and a time the host picked. The app sends no coordinates to plan, preview or join. |
-| 8 | **Safety (Court Rule 5).** Hosting and joining need the 18+ gate and current terms (`require_social`). The note goes through the blocked-terms filter. A block either way hides the hit and refuses the join. The preview has a Report link that reports the host. |
+| 8 | **Safety (Court Rule 5).** Hosting and joining need the 18+ gate and current terms (`require_social`). The note goes through the blocked-terms filter. A block either way hides the hit and refuses the join. Signed in, the link screen has one "Report or block" control: anyone not hosting can report or block the host, and the host and players who are in can also report or block the other players in (never themselves); with more than one person it asks who. The report says "From a hit link." and, when the reporter is in the hit, quotes the note in `details` for moderators (2026-12-16). |
 
 ## 4. Data model
 

@@ -6,6 +6,8 @@
 #   3. No em dashes anywhere in site/.
 #   4. The universal links file (.well-known/apple-app-site-association) is valid JSON,
 #      names the app (ZKUZMVC2NY.app.paume.mobile), and covers /u/*, /c/* and /h/*.
+#   5. The privacy policy keeps its draft banner until counsel approves it, and keeps a
+#      section for everything the app stores or sends (docs/privacy/data-map.md).
 # Usage: scripts/check-site.sh [site-dir]
 set -euo pipefail
 
@@ -95,6 +97,19 @@ PY
 )"; then
     fail ".well-known/apple-app-site-association $aasa_problem"
   fi
+fi
+
+# 5. The privacy policy: the draft banner stays until counsel approves the page (delete this
+# line and the banner together), and every feature that stores or sends personal data has
+# its section. Add an id here when the data map gains a feature.
+PRIVACY="$SITE/privacy/index.html"
+if [ -f "$PRIVACY" ]; then
+  grep -q '<p class="draft">Draft pending review</p>' "$PRIVACY" || fail "privacy/index.html lost its draft banner"
+  for id in checkins map ratings rankings saved hits sharing friends invites reports notifications analytics \
+    providers retention delete; do
+    grep -q "id=\"$id\"" "$PRIVACY" || fail "privacy/index.html has no #$id section"
+  done
+  grep -q 'Expo' "$PRIVACY" || fail "privacy/index.html does not name Expo (push notifications)"
 fi
 
 if grep -rl $'\xe2\x80\x94' "$SITE" >/dev/null 2>&1; then

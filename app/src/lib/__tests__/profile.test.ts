@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { deleteAccount, loadProfile, signOut } from '@/lib/auth/profile';
 
+import { captureAnalytics, expectNoPlace } from '@/__tests__/support/analytics';
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -62,4 +64,29 @@ it('deleting the account removes the ranked list and the cached profile from the
   expect(mockInvoke).toHaveBeenCalledWith('delete-account', { method: 'POST' });
   expect(await AsyncStorage.getItem('paume.ranking.v1')).toBeNull();
   expect(await AsyncStorage.getItem('paume.profile.v1')).toBeNull();
+});
+
+describe('account_deleted', () => {
+  it('is sent once the server deleted the account, with no account id, then the phone signs out', async () => {
+    const analytics = captureAnalytics();
+    try {
+      await deleteAccount();
+      expect(analytics.events('account_deleted')).toEqual([{}]);
+      expectNoPlace(analytics.events('account_deleted')[0], ['u1', 'salar']);
+      expect(mockSignOut).toHaveBeenCalled();
+    } finally {
+      analytics.restore();
+    }
+  });
+
+  it('is not sent when the deletion fails', async () => {
+    const analytics = captureAnalytics();
+    mockInvoke.mockImplementationOnce(async () => ({ error: { message: 'offline' } }) as never);
+    try {
+      await expect(deleteAccount()).rejects.toThrow('offline');
+      expect(analytics.events('account_deleted')).toEqual([]);
+    } finally {
+      analytics.restore();
+    }
+  });
 });

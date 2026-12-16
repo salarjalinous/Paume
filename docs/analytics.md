@@ -1,13 +1,13 @@
 # Analytics: events and the launch dashboard
 
-Status: v1, 2026-12-16 (launch events). Owner: growth-lead, reviewed by privacy-engineer. The code is the source of truth: `app/src/lib/analytics/events.ts` lists every event the app may send, and TypeScript refuses any other. This file, `docs/privacy/data-map.md` (Analytics and third parties) and the App Privacy label change together.
+Status: v1.1, 2026-12-16 (launch events; the five declared events are now sent). Owner: growth-lead, reviewed by privacy-engineer. The code is the source of truth: `app/src/lib/analytics/events.ts` lists every event the app may send, and TypeScript refuses any other. This file, `docs/privacy/data-map.md` (Analytics and third parties) and the App Privacy label change together.
 
 ## Rules
 
 1. **No coordinates, ever.** No latitude, longitude, address, geohash, or anything finer than the facts below. The `before_send` scrubber (`lib/analytics/scrub.ts`) drops location-like keys and any value that looks like an id or a coordinate pair, as a second guard.
 2. **No court, ever.** No court id, venue id, court name, check-in id, hit code or invite code on any event. Check-in, save, hit and rating events carry no court and no borough. Where a question needs to know what kind of court, an event carries the court type (`court_opened`: surface family, access, indoor) or the venue kind (`rating_submitted`: outdoor, indoor or bubble), never which court.
 3. **No words typed.** Search events carry the length of the query only: a park or neighborhood name is a place.
-4. **No profile traits.** `identifyUser` sends the Supabase user id only and is not called yet, so every event belongs to an anonymous install id. Retention and activation below are per install, not per person.
+4. **No account id, no profile traits.** The app never identifies a user to PostHog (`identifyUser` was removed on 2026-12-16; `lib/__tests__/analytics.test.ts` checks it stays gone), so every event belongs to an anonymous install id. Retention and activation below are per install, not per person: a player on two phones counts twice, and a reinstall starts a new install.
 5. **Screens are route patterns** (`court/[id]`, `guides/[id]`), never the filled path.
 6. Every event is in the leak test (`lib/__tests__/analytics-leaks.test.ts`, typed so a new event must be added) and has a call-site test that runs the real screen or hook and checks the payload (`src/__tests__/support/analytics.ts` `expectNoPlace`).
 
@@ -15,13 +15,18 @@ PostHog settings that go with this (`lib/analytics/config.ts`): GeoIP off, sessi
 
 ## Events
 
-Sent means the app calls it today. Declared events are allowed by the type but nothing sends them yet; the dashboard does not depend on them.
+Every event below is sent today.
 
 | Event | Properties | Sent from | Answers |
 | --- | --- | --- | --- |
 | `Application Installed`, `Application Opened`, `Application Updated`, `Application Backgrounded` | PostHog's own (app version, build); no location (GeoIP off) | PostHog SDK lifecycle capture | Installs, activation start, retention |
 | `$screen` | `$screen_name`: route pattern | `useScreenTracking` | Where people go |
+| `onboarding_completed` | none | `app/choose-username.tsx` after the first username is saved (the screen is reachable only without one) | Sign-up completion |
+| `permission_location_result` | `status` (`granted`, `denied`, `undetermined`), `purpose` (`nearby`: map or Home primer; `checkin`: check-in primer), `precise` (bool when granted: iOS Precise on or Android fine; null otherwise) | `hooks/use-map-center.ts` `request()` and `app/checkin.tsx` "Allow location", only after the system prompt answers, never on a silent read | How many allow location, and how many allow only approximate (which cannot check in) |
+| `checkin_started` | none | `app/checkin.tsx` at the "I played here" tap, once a fresh fix is on hand | Check-in funnel step |
 | `checkin_result` | `status` (`verified`, `pending`, `rejected`), `reason` (first reason code or null), `points`, `new_court` (bool) | `app/checkin.tsx` after the server answers | Activation, check-ins, rejection reasons |
+| `streak_extended` | `weeks` (streak length after this check-in) | `app/checkin.tsx`, when a verified check-in is the first verified one of its week (`lib/streak/weekly.ts` `extendedStreak`, from the record loaded before the tap) | Do streaks keep people playing |
+| `account_deleted` | none | `lib/auth/profile.ts` `deleteAccount`, after the server confirms and before sign-out | Deletions |
 | `court_opened` | `surface` (family), `access`, `indoor` | `app/court/[id].tsx` | Browsing by court type |
 | `hit_planned` | `spots` (1 to 3), `duration_min` | `lib/hits/api.ts` `createHit` | Hits planned |
 | `hit_shared` | `from` (`planner`, `hit_page`), `completed` (bool: iOS says whether the sheet sent it; Android always true) | `app/hit/plan.tsx`, `app/h/[code].tsx` | Hits shared |
@@ -36,7 +41,6 @@ Sent means the app calls it today. Declared events are allowed by the type but n
 | `rating_submitted` | `kind` (`outdoor`, `indoor`, `bubble`), `answered` (questions answered) | `app/rate/[checkinId].tsx` after the server saves it | Ratings, ratings per check-in |
 | `rank_compared` | `verdict` (`better`, `worse`, `same`), `asked` (question number in this ranking) | `app/rank/[courtId].tsx` | Rank comparisons |
 | `guide_opened` | `guide` (`bubbles`, `cheapest-indoor`, `lights`, `clay`) | `app/guides/[id].tsx` | Which winter guide helps |
-| `onboarding_completed`, `permission_location_result`, `checkin_started`, `streak_extended`, `account_deleted` | see `events.ts` | Declared, not sent yet | |
 
 Why some things are left out: a save, a hit and a rating each tie a player to a court they care about or were at, which can reveal home courts (court rule 1), so even the borough stays out. The venue kind on `rating_submitted` is there because ratings v2 asks different questions by kind, and the question "do bubble players answer fewer questions" needs it; it names no court and NYC has dozens of venues of each kind.
 
@@ -52,6 +56,12 @@ We cannot reach PostHog from the build agents, so the founder builds this once i
 
 - [ ] New insight, **Funnels**. Step 1: `Application Installed`. Step 2: `checkin_result` with filter `status` equals `verified`. Conversion window: **7 days**. Counting: "Unique users". Step order: sequential. Name it **Activation: verified check-in within 7 days of install**. Save.
 - [ ] Duplicate it, change step 2's filter to `status` is any of `verified`, `pending`. Name it **Activation: any accepted check-in within 7 days**. Save. (Pending check-ins become verified after review; this shows the ceiling.)
+
+### 2a. Onboarding funnel
+
+- [ ] New insight, **Funnels**. Step 1: `Application Installed`. Step 2: `onboarding_completed`. Step 3: `permission_location_result` with filter `status` equals `granted`. Step 4: `checkin_started`. Step 5: `checkin_result` with `status` equals `verified`. Conversion window: 14 days. Counting: "Unique users". Name it **Onboarding: install to verified check-in**. Save.
+- [ ] New insight, **Trends**. Series: `permission_location_result`, breakdown by `status`, then by `precise`, filter `purpose` equals `checkin`. Display: bar (total value). Name it **Check-in location answers (precise or not)**. Save.
+- [ ] New insight, **Trends**. Series A: `streak_extended`, property value "Average" of `weeks`. Series B: `account_deleted`, "Total count". Interval: Week. Name it **Streaks and deletions**. Save.
 
 ### 3. First check-in rate
 

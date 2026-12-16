@@ -18,12 +18,25 @@ export type CourtType = { surface: SurfaceFamily | 'unknown'; access: CourtAcces
  * docs/privacy/data-map.md; add it there in the same change.
  */
 export type AnalyticsEvents = {
+  /** A new player saved their username: the last step before the app is theirs. */
   onboarding_completed: Record<string, never>;
-  permission_location_result: { status: 'granted' | 'denied' | 'undetermined' };
+  /**
+   * The answer to the system location prompt, and which in-app primer asked (`nearby`: the map
+   * or Home; `checkin`: the check-in screen). `precise` is iOS full accuracy or Android fine
+   * location, null when not granted. Never a position.
+   */
+  permission_location_result: {
+    status: 'granted' | 'denied' | 'undetermined';
+    purpose: 'nearby' | 'checkin';
+    precise: boolean | null;
+  };
   court_opened: CourtType;
+  /** The player tapped I played here and the phone had a fresh fix. Never the fix or the court. */
   checkin_started: Record<string, never>;
   checkin_result: { status: string; reason: string | null; points: number; new_court: boolean };
+  /** A verified check-in was the first of its week: `weeks` is the streak length now. */
   streak_extended: { weeks: number };
+  /** The server deleted the account. Sent before sign-out, from the same anonymous install id. */
   account_deleted: Record<string, never>;
   /** Plan a hit: how many players and how long, never the court, time or link (docs/specs/hits.md). */
   hit_planned: { spots: number; duration_min: number };
