@@ -31,7 +31,9 @@ Thresholds: **0.80 verified, 0.50 pending, below rejected.**
 
 Hard fails (rejected): `mock_location`, `session_missing`, `session_used`, `session_expired`, `checkin_out_of_session`, `attest_invalid`, `rate_limited` (12 an hour, rechecked in the database under a lock), `impossible_travel` (over 300 km/h since the last check-in), `not_at_court` (no candidate).
 
-Caps (pending at best): `offline_queue` (no session), `unattested` (no valid App Attest, unless the account is in `TRUSTED_TESTER_IDS`), `low_accuracy` (over 100 m), `stale_fix` (fix over 120 s old or over 10 s in the future).
+Caps (pending at best): `offline_queue` (no session), `unattested` (no valid App Attest, unless the account is in `TRUSTED_TESTER_IDS`), `low_accuracy` (over 100 m), `stale_fix` (fix over 120 s old or over 10 s in the future), `fast_travel` (see below).
+
+**Travel check (`fast_travel`).** A check-in that implies more than 80 km/h from another of the player's verified or pending check-ins, between fixes more than 1 km apart, goes to pending for a person to review; it is not rejected (over 300 km/h still is). `score.ts` checks it against the last check-in; `record_checkin` has the last word and compares the fix with every verified or pending check-in within 6 hours either side, so a queued check-in stamped earlier is caught too (checking every neighbor is at least as strict as checking the consecutive ones). Under 1 km, fix noise and neighboring courts dominate, and the 2-courts-a-day cap bounds the gain. The check runs inside `record_checkin` on `checkin_location`, so it sees only fixes still within the 30 day retention; it returns a speed, never a place, and the review item carries `travel_kmh` and the reasons, no coordinates.
 
 ## 4. API contract
 
@@ -53,14 +55,33 @@ Response:
 ```json
 { "checkin_id": "uuid", "status": "verified", "score": 0.95, "reasons": ["inside_geofence"],
   "court": { "id": "uuid", "name": "McCarren Park tennis courts" }, "played_on": "2027-01-14",
-  "points": 35, "new_court": true, "scores_points": true, "repeat": false }
+  "points": 35, "new_court": true, "scores_points": true, "points_reason": null, "repeat": false }
 ```
+
+`status` and `reasons` are the database's final word: `record_checkin` may lower verified to pending (`fast_travel`) and adds a points reason code. `points_reason` says why a verified check-in earned 0 points (section 5); null when it scored, for repeats, and for pending or rejected check-ins.
 
 ## 5. Data and rules
 
 - `checkins`: one live (verified or pending) check-in per player, court, and New York day; a repeat returns the first.
 - `checkin_location`: the precise fix, purged after 30 days by `purge_checkin_locations` (pg_cron where available). Only court and day remain.
 - `points_ledger`: `played` 10 points for the first scoring check-in at a court each day, at most 2 courts scoring a day; `new_court` +25 the first time. Zero unless `court_scores_points` (approved, open, in season, access public, permit, pay and play, or members; never private, removed, rejected, or opted out). Rule 4.
+- A verified check-in with no points keeps status verified and gets one reason code, returned as `points_reason` and appended to `checkins.reasons`, checked in this order (`award_checkin_points`):
+
+| Code | When | App says |
+| --- | --- | --- |
+| `court_not_scoring` | `court_scores_points` is false | "No points at this court right now." |
+| `outside_hours` | Checked in outside the court's opening hours (below) | "No points outside the venue's opening hours." |
+| `points_cooldown` | A scoring check-in at the same court within 12 hours either side, which covers the midnight double (23:50 and 00:10 at one court) and queued check-ins that arrive out of order | "A court earns points once every 12 hours." |
+| `daily_court_cap` | Two courts already scored that New York day | "Points come from 2 courts a day." |
+
+  A cooldown check-in does not use one of the day's two scoring courts. A reviewer confirming a pending check-in (`confirm_checkin`) runs the same rules.
+- Opening hours: `courts.hours` (jsonb, nullable), New York local time:
+
+```json
+{ "mon": [["07:00", "23:00"]], "sat": [["08:00", "12:00"], ["13:00", "24:00"]], "sun": [["00:00", "01:00"], ["08:00", "22:00"]] }
+```
+
+  Keys `mon` to `sun`; a missing day or `[]` is closed that day; up to 4 intervals a day, `HH:MM` from `00:00` to `24:00`, open before close. A venue open past midnight lists the rest on the next day. `null` means hours unknown: no hours check. `{}` is refused (`court_hours_valid` check constraint). `court_open_at(hours, at)` counts the 30 minutes after each close as open, because players check in as they walk off. A check-in outside the hours is verified and on the record, earns no points, cannot be rated, and goes to `review_queue` as `court_status` with `outside_hours: true`, so wrong hours get fixed. Clients may read `hours` (public venue facts). The seed fills it per venue (follow-up).
 - Verified check-ins at closed or out-of-season courts count for the record and go to `review_queue` as `court_status`, so the catalog learns when a court reopens.
 - Clients read their own check-ins without signals, and may only toggle `hide_from_activity`.
 
@@ -74,6 +95,9 @@ Response:
 | Indoor GPS drift | Low accuracy caps at pending; pending goes to review |
 | Clock skew | `checked_in_at` more than 120 s in the future is refused; fix time checked against it |
 | Court closed or out of season | Recorded, no points, review queue |
+| Checked in after closing time | Recorded, no points (`outside_hours`), cannot rate, review queue |
+| 23:50 and 00:10 at one court | Two stamps, the second earns nothing (`points_cooldown`) |
+| Check-in 12 km from one made 5 minutes earlier | Pending (`fast_travel`), a person reviews it |
 | Account deleted | Check-ins, points, locations cascade |
 
 ## 7. Follow-ups (agent-sized)

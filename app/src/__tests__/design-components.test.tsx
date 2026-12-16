@@ -123,6 +123,12 @@ describe('ScoreFigure (Rule 2)', () => {
     expect(screen.getByText('Not enough ratings yet')).toBeTruthy();
   });
 
+  it('flags a score from 10 to 24 players as new', async () => {
+    await render(<ScoreFigure score={7.2} n={14} isNew lastRatedAt={null} />);
+    expect(screen.getByText('7.2')).toBeTruthy();
+    expect(screen.getByText(/from 14 players, a new score/)).toBeTruthy();
+  });
+
   it('small size says New when there is no score', async () => {
     await render(<ScoreFigure score={null} n={0} lastRatedAt={null} size="small" />);
     expect(screen.getByText('New')).toBeTruthy();

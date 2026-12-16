@@ -17,6 +17,9 @@ interface World {
   trusted?: boolean;
   dbStatus?: string;
   repeat?: boolean;
+  dbReasons?: string[];
+  pointsReason?: string | null;
+  dbPoints?: number;
   lastCheckin?: { at: string; lat: number; lng: number };
 }
 
@@ -52,10 +55,12 @@ function fakeDeps(over: Partial<World> = {}): { deps: Deps; world: World } {
         record_checkin: [{
           checkin_id: 'k1',
           played_on: '2027-01-10',
-          points: 35,
+          points: world.dbPoints ?? 35,
           repeat: world.repeat ?? false,
           status: world.dbStatus ?? 'verified',
-          new_court: true,
+          new_court: (world.dbPoints ?? 35) === 35,
+          reasons: world.dbReasons,
+          points_reason: world.pointsReason ?? null,
         }],
       };
       return Promise.resolve(out[fn] as T);
@@ -198,6 +203,46 @@ Deno.test('the database cap overrides a verified score', async () => {
   const { deps } = fakeDeps({ dbStatus: 'rejected' });
   const body = await (await handleVerify(request(signals()), deps)).json();
   assertEquals([body.status, body.reasons, body.court], ['rejected', ['rate_limited'], null]);
+});
+
+Deno.test('fast travel between courts is sent to the database as pending', async () => {
+  // Brooklyn (about 11 km away) 6 minutes ago: over 80 km/h, under 300.
+  const { deps, world } = fakeDeps({
+    dbStatus: 'pending',
+    lastCheckin: { at: new Date(NOW.getTime() - 360_000).toISOString(), lat: 40.691, lng: -73.976 },
+  });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  const rec = world.calls.find(([fn]) => fn === 'record_checkin')![1];
+  assertEquals(rec.p_status, 'pending');
+  assertEquals((rec.p_reasons as string[]).includes('fast_travel'), true);
+  assertEquals(body.status, 'pending');
+  assertEquals(body.court, { id: A, name: 'Central Park Tennis Center' });
+});
+
+Deno.test('normal play between courts stays verified', async () => {
+  // Brooklyn an hour ago: about 11 km/h.
+  const { deps, world } = fakeDeps({
+    lastCheckin: { at: new Date(NOW.getTime() - 3600_000).toISOString(), lat: 40.691, lng: -73.976 },
+  });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals(world.calls.find(([fn]) => fn === 'record_checkin')![1].p_status, 'verified');
+  assertEquals([body.status, body.points, body.points_reason], ['verified', 35, null]);
+});
+
+Deno.test('the database can lower verified to pending; its reasons are returned', async () => {
+  // A queued check-in stamped just before this one, far away: only the database sees it.
+  const { deps } = fakeDeps({ dbStatus: 'pending', dbReasons: ['inside_geofence', 'fast_travel'], dbPoints: 0 });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals([body.status, body.reasons, body.points], ['pending', ['inside_geofence', 'fast_travel'], 0]);
+});
+
+Deno.test('a verified check-in with no points carries the reason code', async () => {
+  for (const reason of ['outside_hours', 'points_cooldown', 'daily_court_cap', 'court_not_scoring']) {
+    const { deps } = fakeDeps({ dbPoints: 0, pointsReason: reason, dbReasons: ['inside_geofence', reason] });
+    const body = await (await handleVerify(request(signals()), deps)).json();
+    assertEquals([body.status, body.points, body.points_reason], ['verified', 0, reason], reason);
+    assertEquals(body.reasons.includes(reason), true, reason);
+  }
 });
 
 Deno.test('a same-day repeat reports the first check-in', async () => {

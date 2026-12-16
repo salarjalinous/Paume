@@ -177,6 +177,7 @@ export default function CourtScreen() {
             <ScoreFigure
               score={summary.score}
               n={summary.scorePlayers}
+              isNew={summary.scoreNew}
               lastRatedAt={summary.lastRatedAt}
               yourRank={summary.yourRank}
             />

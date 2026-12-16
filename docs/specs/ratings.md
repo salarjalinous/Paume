@@ -28,16 +28,24 @@ Every meter is skippable.
 
 `court_ratings (id, user_id, court_id, checkin_id unique, meters jsonb, created_at, status)` with:
 
-- Insert only through `rate_court(p_checkin_id, p_meters)`: the check-in must be the caller's, verified, at most 48 hours old (Rule 3).
-- One rating per check-in; at most one counted rating per player per court per 7 days.
+- Insert only through `rate_court(p_checkin_id, p_meters)`: the check-in must be the caller's, verified, at most 48 hours old, and inside the court's opening hours (not `outside_hours`, Rule 4) (Rule 3).
+- One rating per check-in; at most one rating per player per court per 7 days, whatever its status: a held or removed rating still uses the player's week at that court, however many check-ins they have. Serialized per player, so it cannot be raced.
 - `court_summary(p_court_id)` function (anon and authenticated): per meter mean and `n` (3 or more), wait and amenity counts, total `ratings`, `last_rated_on` (a New York day, only with 3 ratings), plus the ranking `score`, `score_players` and the caller's `your_rank`. Last 12 months, counted ratings only. A function rather than a view: see `docs/decisions.md`.
 - Low rating: scale meters average 2 or less.
-- `status`: `counted`, `quarantined` (bombing suspect), `removed` (moderation). Businesses never change it.
+- `status`: `counted`, `quarantined` (held for review), `removed` (moderation or a reviewer). Businesses never change it. `hold_reason` (`rater_burst`, `young_accounts`, `low_new_accounts`) says why a rating is held; `reviewed_at` marks a reviewer's decision.
 
 ## 4. Anti-gaming
 
 - Rate limit: 10 ratings a day per player.
-- Burst detection: more than 5 low ratings at one court in 24 hours from accounts under 14 days old quarantines them for review.
+- Burst quarantine (`hold_rating_bursts`, run after every rating, serialized per court). Over the last 24 hours at one court:
+
+| Trigger | Fires when | Holds |
+| --- | --- | --- |
+| `rater_burst` | More raters than max(5, 3 x the court's daily average of counted ratings over the 28 days before) | Every rating in the window |
+| `young_accounts` | 3 or more ratings from accounts under 48 hours old | Those ratings |
+| `low_new_accounts` | More than 5 low ratings from accounts under 14 days old | Those ratings |
+
+  Held ratings are quarantined, never deleted: they leave the court summary, and the nightly score leaves out the holder's comparisons that involve that court. One open `rating_burst` review item per court carries the triggers and counts. A reviewer calls `resolve_rating_hold(court, true)` to count them or `(court, false)` to remove them (SQL editor until there is a review screen). Reviewed ratings are not held again; a new rating while the burst continues is. Normal play is untouched: a quiet court can take 5 raters a day, a busy court proportionally more, and a single new account's rating counts.
 - Owner responses (later): a verified venue account can post one public reply per rating, never edit or hide it (Rule 2).
 
 ## 5. Display (Rule 2)

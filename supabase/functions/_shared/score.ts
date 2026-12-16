@@ -7,6 +7,13 @@ export const THRESHOLDS = { verified: 0.8, pending: 0.5 } as const;
 /** Fixes worse than this prove little about which court you are at. */
 export const LOW_ACCURACY_M = 100;
 export const MAX_SPEED_KMH = 300;
+/**
+ * Faster than this between two check-ins more than MIN_TRAVEL_M apart is held as pending
+ * for review (fast_travel). Mirrors checkin_travel_kmh in the database, which has the last
+ * word and also compares against later, queued check-ins.
+ */
+export const REVIEW_SPEED_KMH = 80;
+export const MIN_TRAVEL_M = 1000;
 /** Mirrors the database cap in record_checkin. */
 export const MAX_PER_HOUR = 12;
 export const BURST_PER_10_MIN = 4;
@@ -57,6 +64,8 @@ export interface ScoreInput {
   checkinsLast10Min: number;
   accountAgeH: number;
   speedKmhSinceLast: number | null;
+  /** Straight-line meters from the last check-in's fix; null when unknown. */
+  travelMSinceLast?: number | null;
   /** Allowlisted field tester (TRUSTED_TESTER_IDS): may reach verified without App Attest. */
   trustedTester: boolean;
   /** Seconds from the GPS fix to the check-in; null when the fix has no usable time. */
@@ -170,6 +179,11 @@ export function scoreCheckin(input: ScoreInput): ScoreResult {
   if (input.accuracyM > LOW_ACCURACY_M) cap('low_accuracy');
   // A cached fix from earlier says where the phone was, not where it is.
   if (input.fixAgeS == null || input.fixAgeS > MAX_FIX_AGE_S || input.fixAgeS < -MAX_FIX_LEAD_S) cap('stale_fix');
+  // Possible but implausible between courts: a person looks at it before it counts.
+  if (
+    input.speedKmhSinceLast != null && input.speedKmhSinceLast > REVIEW_SPEED_KMH &&
+    input.travelMSinceLast != null && input.travelMSinceLast > MIN_TRAVEL_M
+  ) cap('fast_travel');
   return { status, score, courtId: court.courtId, reasons, parts };
 }
 

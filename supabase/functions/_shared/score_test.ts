@@ -59,6 +59,21 @@ Deno.test('300 km/h is allowed, faster is not', () => {
   assertEquals(scoreCheckin(base({ speedKmhSinceLast: 300 })).status, 'verified');
 });
 
+Deno.test('over 80 km/h between courts more than 1 km apart is pending for review', () => {
+  const fast = scoreCheckin(base({ speedKmhSinceLast: 81, travelMSinceLast: 1200 }));
+  assertEquals(fast.status, 'pending');
+  assertEquals(fast.courtId, 'a');
+  assertEquals(fast.reasons.includes('fast_travel'), true);
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 299, travelMSinceLast: 12_000 })).status, 'pending');
+  // Normal play: a subway ride, a short hop between neighboring courts, or an unknown distance.
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 25, travelMSinceLast: 12_000 })).status, 'verified');
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 80, travelMSinceLast: 12_000 })).status, 'verified');
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 150, travelMSinceLast: 900 })).status, 'verified');
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 150, travelMSinceLast: null })).status, 'verified');
+  // Over 300 km/h is still a hard fail.
+  assertEquals(scoreCheckin(base({ speedKmhSinceLast: 301, travelMSinceLast: 12_000 })).status, 'rejected');
+});
+
 Deno.test('without a valid attestation a check-in is pending at best, unless an allowlisted tester', () => {
   const u = scoreCheckin(base({ attest: 'unavailable' }));
   assertEquals(u.status, 'pending');

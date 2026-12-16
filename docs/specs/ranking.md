@@ -16,6 +16,16 @@ Data: `court_rankings (user_id, court_id, position, updated_at)` plus `ranking_c
 
 Bradley-Terry over all comparisons in the last 12 months, recomputed nightly, shown as a 0 to 10 score only with at least 10 players. Always beside "from N players". Ranked lists by borough and surface. Members clubs appear only if the founder decides they belong on the map.
 
+Thresholds:
+
+| Players | Court page | Citywide list |
+| --- | --- | --- |
+| Under 10 | "Not enough ratings yet" | No |
+| 10 to 24 | Score with "a new score" (`court_summary.score_new`) | No |
+| 25 or more | Score | Yes, `top_courts(p_limit)` |
+
+`top_courts` is a security invoker function, so the `court_scores` and `courts` policies still apply (public courts only). Comparisons by a player whose rating at either court is held for review (ratings.md section 4) are left out of the fit until a reviewer decides, so a burst moves neither the meters nor the score.
+
 ## 4. Tasks
 
 1. Insertion logic as a pure function with tests (mobile-engineer).
