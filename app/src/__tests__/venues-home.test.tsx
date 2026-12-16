@@ -103,7 +103,7 @@ const bubble = row(BUBBLE, 33, {
   court_count: 6,
   source_name: 'paume_curated',
 });
-const other = row(OTHER, 900, { name: 'Bushwick Inlet courts', in_season: false });
+const other = row(OTHER, 900, { name: 'Bushwick Inlet Tennis', indoor: true, access: 'pay_and_play' });
 
 const venueRow = (r: NearbyCourtRow, open: number | null, close: number | null): CourtVenueRow => {
   const { distance_m: _d, ...court } = r;
@@ -169,10 +169,12 @@ it("says you're at the row open today, and opens check-in with it", async () => 
   expect(await screen.findByTestId('checkin-flow')).toHaveTextContent(`flow ${BUBBLE}`);
 });
 
-it('without the venue lookup, rows are listed as before', async () => {
+it('without the venue lookup, each row stands alone: the bubble is listed, the resting outdoor row only counted', async () => {
   mockDb.venues = [];
   await openHome();
   expect(await screen.findByTestId(`home-court-${BUBBLE}`)).toBeTruthy();
-  expect(screen.getByTestId(`home-court-${OUTDOOR}`)).toBeTruthy();
+  expect(screen.queryByTestId(`home-court-${OUTDOOR}`)).toBeNull();
   expect(screen.queryByTestId(`home-court-${BUBBLE}-seasons`)).toBeNull();
+  expect(screen.getByTestId(`home-court-${BUBBLE}-open`)).toHaveTextContent('Open today, year round');
+  expect(screen.getByTestId('home-closer')).toHaveTextContent(/^1 court within .* is closed for the season/);
 });

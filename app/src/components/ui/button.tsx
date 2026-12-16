@@ -21,9 +21,26 @@ export function PrimaryButton({ label, onPress, testID }: { label: string; onPre
 }
 
 /** Plain text action in the accent color. */
-export function TextButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+export function TextButton({
+  label,
+  onPress,
+  testID,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  testID?: string;
+  /** When the label alone is ambiguous in a list, e.g. "Book a court at Sutton East". */
+  accessibilityLabel?: string;
+}) {
   return (
-    <Pressable onPress={onPress} testID={testID} accessibilityRole="button" hitSlop={8} style={styles.text}>
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={8}
+      style={styles.text}>
       <ThemedText type="linkPrimary" style={{ fontSize: 15 }}>
         {label}
       </ThemedText>

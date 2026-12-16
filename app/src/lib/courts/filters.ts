@@ -54,6 +54,16 @@ export function toFindFilters(filters: ReadonlySet<CourtFilter>): FindFilters {
   };
 }
 
+/**
+ * Filters from a route param ("open" or "open,indoor"), so another screen can open the
+ * list already filtered (Home's "See all on the map" opens it with Open today on).
+ * Unknown ids are ignored.
+ */
+export function filtersFromParam(param: string | string[] | undefined): Set<CourtFilter> {
+  const raw = (Array.isArray(param) ? param.join(',') : (param ?? '')).split(',');
+  return new Set(FILTERS.filter((f) => raw.includes(f.id)).map((f) => f.id));
+}
+
 /** A stable key for a filter set, for effects and caches. */
 export function filterKey(filters: ReadonlySet<CourtFilter>): string {
   return FILTERS.filter((f) => filters.has(f.id))

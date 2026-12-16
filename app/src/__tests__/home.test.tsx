@@ -44,6 +44,7 @@ const mockDb = {
   busyness: {} as Record<string, unknown>,
   weather: null as AreaWeather | null,
   friends: [] as ActivityRow[],
+  prices: {} as Record<string, Record<string, unknown>[]>,
 };
 jest.mock('@/lib/supabase', () => {
   const client = {
@@ -61,6 +62,11 @@ jest.mock('@/lib/supabase', () => {
       const builder = {
         select: (cols: string) => (query.push(['select', cols]), builder),
         eq: (col: string, value: unknown) => (query.push(['eq', col, value]), builder),
+        in: async (col: string, ids: string[]) => {
+          mockDb.calls.push({ kind: 'from', name: table, args: [...query, ['in', col, ids]] });
+          if (table !== 'court_prices') return { data: [], error: null };
+          return { data: ids.flatMap((id) => (mockDb.prices[id] ?? []).map((p) => ({ court_id: id, ...p }))), error: null };
+        },
         maybeSingle: async () => {
           mockDb.calls.push({ kind: 'from', name: table, args: query });
           if (table === 'area_weather') {
@@ -148,6 +154,7 @@ beforeEach(() => {
       access: 'pay_and_play',
       court_count: 5,
       source_name: 'paume_curated',
+      booking_url: 'https://advantagetennisclubs.com/book',
     }),
     bubble: row(1500, { name: 'Sutton East', indoor: true, access: 'pay_and_play', court_count: 8 }),
     club: row(2000, { name: 'Hudson River Tennis Club', indoor: true, access: 'members', court_count: 4 }),
@@ -199,6 +206,17 @@ beforeEach(() => {
       surfaces: ['hard'],
     },
   ];
+  const parksPrice = { source_url: 'https://www.nycgovparks.org/rules/section-2-09', checked_on: '2026-12-15' };
+  const venuePrice = { source_url: 'https://advantagetennisclubs.com/court-rates/', checked_on: '2026-12-15' };
+  mockDb.prices = {
+    [courts.indoor.id]: [
+      { position: 0, kind: 'court_time', label: 'Non-members', amount_cents: 6500, max_cents: 30000, unit: 'hour', ...venuePrice },
+      { position: 1, kind: 'court_time', label: 'Members, off-peak to prime time', amount_cents: 5500, max_cents: 17800, unit: 'hour', ...venuePrice },
+    ],
+    [courts.parksNear.id]: [
+      { position: 0, kind: 'permit', label: 'Single play permit', amount_cents: 1500, max_cents: null, unit: 'visit', ...parksPrice },
+    ],
+  };
   social.gate = 'ready';
   auth.session = null;
   auth.profile = null;
@@ -210,11 +228,31 @@ function CheckinFlowStub() {
   return createElement(Text, { testID: 'checkin-flow' }, `flow ${courtId ?? 'no court'}`);
 }
 
+function MapStub() {
+  const p = useLocalSearchParams<{ view?: string; filter?: string; k?: string }>();
+  return createElement(Text, { testID: 'map-stub' }, `map ${p.view ?? ''} ${p.filter ?? ''} ${p.k ? 'keyed' : ''}`);
+}
+
+/** Order of the first element carrying each testID in the rendered tree. */
+function treeOrder(ids: string[]): string[] {
+  const seen: string[] = [];
+  type Node = { props?: { testID?: unknown }; children?: (Node | string)[] | null };
+  const walk = (n: Node | Node[] | string | null) => {
+    if (!n || typeof n === 'string') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    const id = n.props?.testID;
+    if (typeof id === 'string' && ids.includes(id) && !seen.includes(id)) seen.push(id);
+    (n.children ?? []).forEach(walk);
+  };
+  walk(screen.toJSON() as Node | Node[] | null);
+  return seen;
+}
+
 async function openHome() {
   await renderRouter(
     {
       home: HomeScreen,
-      index: () => null,
+      index: MapStub,
       social: () => null,
       checkin: CheckinFlowStub,
       checkins: () => null,
@@ -257,28 +295,79 @@ it('signed out: check in, courts near you, briefs, and an invitation to keep a r
   expect(mockDb.calls.some((c) => c.name === 'friends_activity')).toBe(false);
 });
 
-it('lists the nearest open courts before closer closed ones, with the facts players ask first', async () => {
+it('Play this week: open courts only, one per venue, members clubs last, the closed ones counted', async () => {
   await openHome();
   const rows = await screen.findAllByTestId(/^home-court-[0-9a-f-]+$/);
   expect(rows.map((r) => r.props.testID.replace('home-court-', ''))).toEqual([
     courts.indoor.id,
     courts.bubble.id,
     courts.club.id,
-    courts.parksNear.id,
   ]);
   expect(screen.queryByText('Condo rooftop')).toBeNull();
+  expect(screen.queryByText('Union Square Park courts')).toBeNull();
   expect(screen.getByTestId(`home-court-${courts.indoor.id}-facts`)).toHaveTextContent('5 hard courts, indoor');
   expect(screen.getByTestId(`home-court-${courts.indoor.id}-condition`)).toHaveTextContent('Pay and play');
+  expect(screen.getByTestId(`home-court-${courts.indoor.id}-open`)).toHaveTextContent('Open today, year round');
   expect(screen.getByTestId(`home-court-${courts.club.id}-condition`)).toHaveTextContent('Members club');
-  expect(screen.getByTestId(`home-court-${courts.parksNear.id}-condition`)).toHaveTextContent(
-    'Permit needed. Out of season, nets may be down',
-  );
+  // Three closed or resting courts are nearer than the club; the far Parks court is not.
   expect(screen.getByTestId('home-closer')).toHaveTextContent(
-    /^2 courts within [\d.]+ mi are closed or out of season, so they are not listed$/,
+    /^3 courts within [\d.]+ mi are closed or out of season, so they are not listed$/,
   );
   expect(
-    screen.getByLabelText(/^Manhattan Plaza Racquet Club\. 0\.6 mi\. 5 hard courts, indoor\. Pay and play\. /),
+    screen.getByLabelText(/^Manhattan Plaza Racquet Club\. 0\.6 mi\. 5 hard courts, indoor\. Pay and play\. From \$65 an hour\. /),
   ).toBeTruthy();
+});
+
+it('prices: the cheapest anyone can pay as plain text, and a Book link to the venue', async () => {
+  await openHome();
+  expect(await screen.findByTestId(`home-court-${courts.indoor.id}-price`)).toHaveTextContent('From $65 an hour');
+  // No published prices at a pay-and-play venue: said plainly, never guessed.
+  expect(screen.getByTestId(`home-court-${courts.bubble.id}-price`)).toHaveTextContent('Prices not published yet');
+  expect(screen.queryByTestId(`home-court-${courts.club.id}-price`)).toBeNull();
+  // One request for the listed courts' prices, by court id only.
+  const priceCalls = mockDb.calls.filter((c) => c.name === 'court_prices');
+  expect(priceCalls).toHaveLength(1);
+  expect((priceCalls[0].args as unknown[][]).at(-1)?.[2]).toEqual(
+    expect.arrayContaining([courts.indoor.id, courts.bubble.id, courts.club.id]),
+  );
+  const book = screen.getByTestId(`home-court-${courts.indoor.id}-book`);
+  expect(book).toHaveTextContent('Book a court');
+  expect(screen.getByLabelText('Book a court at Manhattan Plaza Racquet Club')).toBeTruthy();
+  const open = jest.spyOn(jest.requireActual('react-native').Linking, 'openURL').mockResolvedValue(true);
+  await fireEvent.press(book);
+  expect(open).toHaveBeenCalledWith('https://advantagetennisclubs.com/book');
+  open.mockRestore();
+  expect(screen.queryByTestId(`home-court-${courts.bubble.id}-book`)).toBeNull();
+});
+
+it('"See all on the map" opens the list with Open today on', async () => {
+  await openHome();
+  await fireEvent.press(await screen.findByTestId('home-see-all'));
+  expect(await screen.findByTestId('map-stub')).toHaveTextContent('map list open keyed');
+});
+
+it('in summer, the nearest open court leads whether indoor or not; in winter, indoor leads', async () => {
+  const shuffle = () => {
+    mockDb.courts = [
+      row(300, { name: 'Outdoor public', access: 'public', in_season: true }),
+      row(900, { name: 'Indoor venue', indoor: true, access: 'pay_and_play' }),
+    ];
+  };
+  const names = async () =>
+    (await screen.findAllByTestId(/^home-court-[0-9a-f-]+$/)).map((r) => String(r.props.accessibilityLabel).split('.')[0]);
+  const timers = { doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask'] as const };
+  try {
+    jest.useFakeTimers({ ...timers, doNotFake: [...timers.doNotFake], now: new Date('2027-07-12T16:00:00Z') });
+    shuffle();
+    await openHome();
+    expect(await names()).toEqual(['Outdoor public', 'Indoor venue']);
+    jest.setSystemTime(new Date('2027-01-12T17:00:00Z'));
+    shuffle();
+    await openHome();
+    expect(await names()).toEqual(['Indoor venue', 'Outdoor public']);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('shows ratings only above the thresholds, always with a count (Rule 2), and typical busyness for this hour', async () => {
@@ -310,11 +399,10 @@ it('shows fresh weather for the nearest borough with the wind line, plus sunset 
   );
   expect(screen.getByTestId('home-season')).toHaveTextContent(
     /^NYC Parks outdoor courts reopen in April\. 3 indoor and bubble venues within [\d.]+ mi are open$/,
-  );  // Sectioned, not floating (founder ask 2026-12-16): a chalk line opens each section, and the
-  // briefs sit in one framed panel with what each line is about beside it.
-  for (const id of ['home-courts', 'home-briefs']) {
-    expect(screen.getByTestId(`${id}-chalk`, { includeHiddenElements: true })).toBeTruthy();
-  }
+  );  // Sectioned, not floating (founder ask 2026-12-16): a chalk line opens each section but the
+  // first under the title, and the briefs sit in rows with what each line is about beside it.
+  expect(screen.getByTestId('home-briefs-chalk', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByTestId('home-play-chalk', { includeHiddenElements: true })).toBeNull();
   const labels = within(screen.getByTestId('home-briefs'))
     .getAllByText(/^(Weather|Light|Season|Streak)$/)
     .map((t) => t.props.children);
@@ -400,12 +488,45 @@ it('hides friends until the age and terms gate is passed, keeping your own recor
   }
 });
 
-it('Check in opens the check-in flow with the court in range as a hint', async () => {
+it('at a court: Check in leads, naming the court, and opens the flow with it as a hint', async () => {
   mockDb.courts = [row(80, { name: 'Courts right here', access: 'public' }), ...mockDb.courts];
   await openHome();
   expect(await screen.findByTestId('home-checkin-hint')).toHaveTextContent("You're at Courts right here");
+  expect(treeOrder(['home-checkin', 'home-play', 'home-briefs'])).toEqual(['home-checkin', 'home-play', 'home-briefs']);
+  // With a block above it, Play this week opens with a chalk line.
+  expect(screen.getByTestId('home-play-chalk', { includeHiddenElements: true })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('home-open-checkin'));
   expect(await screen.findByTestId('checkin-flow')).toHaveTextContent(`flow ${mockDb.courts[0].id}`);
+});
+
+it('away from a court: Play this week leads and Check in is a small entry under it', async () => {
+  signIn();
+  await openHome();
+  await screen.findByTestId('home-friend-f1');
+  expect(treeOrder(['home-checkin', 'home-play', 'home-briefs', 'home-activity'])).toEqual([
+    'home-play',
+    'home-checkin',
+    'home-briefs',
+    'home-activity',
+  ]);
+  expect(screen.getByTestId('home-checkin-hint')).toHaveTextContent('On court? Check in there. No photo needed.');
+  expect(screen.queryByText(/You're at/)).toBeNull();
+  await fireEvent.press(screen.getByTestId('home-open-checkin'));
+  expect(await screen.findByTestId('checkin-flow')).toHaveTextContent('flow no court');
+});
+
+it('needs nobody else: with no friends, ratings or busyness, Play this week is complete', async () => {
+  mockDb.summaries = {};
+  mockDb.busyness = {};
+  mockDb.friends = [];
+  signIn();
+  await openHome();
+  const row1 = await screen.findByTestId(`home-court-${courts.indoor.id}`);
+  expect(row1).toHaveTextContent(/Manhattan Plaza Racquet Club/);
+  expect(screen.getByTestId(`home-court-${courts.indoor.id}-price`)).toHaveTextContent('From $65 an hour');
+  expect(screen.getByTestId('home-see-all')).toBeTruthy();
+  expect(screen.queryByTestId(`home-court-${courts.indoor.id}-rating`)).toBeNull();
+  expect(screen.queryByTestId('home-friend-f1')).toBeNull();
 });
 
 it('without location: never prompts on its own, explains why, and labels the fallback courts', async () => {

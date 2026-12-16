@@ -52,7 +52,7 @@ export type CourtAccessRow = {
   court_prices?: CourtPriceRow[] | null;
 };
 
-type CourtPriceRow = {
+export type CourtPriceRow = {
   position?: number;
   kind?: string;
   label?: string;

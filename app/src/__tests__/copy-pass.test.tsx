@@ -185,8 +185,9 @@ describe('Home', () => {
       'Manhattan Plaza Racquet Club',
       'Sutton East',
       'Hudson River Tennis Club',
-      'Union Square Park courts',
     ]);
+    // Union Square is out of season: counted, not listed.
+    expect(screen.getByTestId('home-closer')).toHaveTextContent(/^1 court within .* is closed for the season/);
     expect(screen.queryByTestId('home-outside-nyc')).toBeNull();
     expect(screen.queryByText(/closer/)).toBeNull();
   });
