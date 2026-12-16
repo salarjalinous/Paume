@@ -19,7 +19,9 @@ import { CheckinError, startCheckinSession, submitCheckin } from '@/lib/checkin/
 import { LOCATION_PRIMER } from '@/lib/checkin/copy';
 import { FIX_MAX_AGE_MS, freshFix } from '@/lib/checkin/fix';
 import { withTimeout } from '@/lib/checkin/timeout';
+import { useMyRecord } from '@/lib/checkin/mine';
 import type { CheckinSignals } from '@/lib/checkin/types';
+import { computeGoals, goalCelebration, type Goal } from '@/lib/goals/goals';
 import { accountStepParams } from '@/lib/navigation';
 import { checkinSwapNotice, expectedCheckinRow, venueOf } from '@/lib/venues/venues';
 
@@ -41,6 +43,10 @@ export default function CheckinScreen() {
   const [state, setState] = useState<ResultState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { profile } = useProfile();
+  // NYC goals before this check-in, so the result can say when one completes. The record
+  // reloads once the check-in lands (topic `checkins`); the line shows when it has.
+  const record = useMyRecord();
+  const [goalsBefore, setGoalsBefore] = useState<Goal[] | null>(null);
 
   // Check-ins need precise location: with iOS approximate location the geofence proves nothing.
   const precise = locPerm?.ios
@@ -110,6 +116,7 @@ export default function CheckinScreen() {
     }
     setError(null);
     setState({ kind: 'verifying' });
+    setGoalsBefore(record.mode === 'mine' && !record.error ? computeGoals(record.checkins, new Date()) : null);
     const checkedInAt = new Date().toISOString();
     try {
       // The network steps share one timeout; on a weak signal they fail as offline instead of spinning.
@@ -151,9 +158,15 @@ export default function CheckinScreen() {
   if (!locPerm || !signedIn) return <View style={[styles.fill, { backgroundColor: theme.background }]} />;
 
   if (state) {
+    const done = state.kind === 'done' && state.result.status === 'verified' ? state.result.checkin_id : null;
+    const goalLine =
+      done && goalsBefore && record.mode === 'mine' && !record.error && record.checkins.some((c) => c.id === done)
+        ? goalCelebration(goalsBefore, computeGoals(record.checkins, new Date()))
+        : null;
     return (
       <ResultView
         state={state}
+        goalLine={goalLine}
         username={profile?.username ?? null}
         tappedName={hinted?.name ?? null}
         onDone={() => router.back()}

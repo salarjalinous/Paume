@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
+import { GoalList } from '@/components/goals/goal-list';
+import { NextUp } from '@/components/goals/next-up';
 import { SurfacesToPlay } from '@/components/illustrations/drawings';
 import { SavedSections } from '@/components/saved/saved-sections';
 import { ThemedText } from '@/components/themed-text';
@@ -25,6 +27,7 @@ import { LUSI_HIC_GLOSS } from '@/lib/checkin/stamp';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
+import { computeGoals } from '@/lib/goals/goals';
 import { checkinsHref, courtHref, friendInviteHref, pointsHref, shareStampHref } from '@/lib/navigation';
 import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
@@ -42,7 +45,8 @@ const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
 /**
  * Stadium (docs/specs/ui-build.md): your figures, the surfaces you have played drawn as
  * courts, your ranked list, your courts by how often you play them, the courts you want to
- * play and your favorites (docs/specs/saved-courts.md), and a link to every check-in. Only you see this page, and only while signed in: every personal section is
+ * play and your favorites (docs/specs/saved-courts.md), NYC goals, and a link to every check-in.
+ * Before the first check-in, "Next up" names a court to play this week and how check-in works. Only you see this page, and only while signed in: every personal section is
  * gated on the session, so nothing from the last account stays after sign-out.
  */
 export default function ProfileScreen() {
@@ -56,6 +60,9 @@ export default function ProfileScreen() {
   const checkins = signedIn && record.mode === 'mine' ? record.checkins : [];
   const verified = checkins.filter((c) => c.status === 'verified');
   const stadium = buildStadium(checkins);
+  // NYC goals from verified check-ins only, computed on the phone and shown to nobody else.
+  const goals = computeGoals(checkins, now);
+  const firstTime = signedIn && record.mode === 'mine' && !checkins.length && !record.error;
   const weeks = streakWeeks(
     verified.map((c) => c.checkedInAt),
     now,
@@ -159,7 +166,7 @@ export default function ProfileScreen() {
           Could not load your record: {record.error}
         </ThemedText>
       ) : null}
-      {signedIn && record.mode === 'mine' && !checkins.length && !record.error ? (
+      {firstTime ? (
         <View style={styles.emptyTop}>
           <EmptyState
             testID="profile-empty"
@@ -168,6 +175,8 @@ export default function ProfileScreen() {
           />
         </View>
       ) : null}
+      {/* A brand new player gets a first step: a court open this week and how check-in works. */}
+      {firstTime ? <NextUp /> : null}
 
       <UpcomingHits signedIn={signedIn} />
 
@@ -198,6 +207,8 @@ export default function ProfileScreen() {
           </ThemedText>
         </Section>
       ) : null}
+
+      {signedIn && record.mode === 'mine' && !record.error ? <GoalList goals={goals} /> : null}
 
       {ranking.length ? (
         <Section title="Your top courts" testID="profile-ranking">

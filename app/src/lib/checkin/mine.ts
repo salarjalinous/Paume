@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useSession } from '@/lib/auth/session';
 import { useTopicVersion } from '@/lib/data/refresh';
-import { surfaceFamily, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
+import { surfaceFamily, type CourtAccess, type CourtSurface, type SurfaceFamily } from '@/lib/courts/types';
 import { getSupabase } from '@/lib/supabase';
 
 import type { CheckinStatus } from './types';
@@ -17,6 +17,12 @@ export type MyCheckin = {
   venueName?: string | null;
   surfaces: CourtSurface[];
   borough: string | null;
+  /** Court facts for NYC goals (lib/goals/goals.ts); absent on rows read before they were selected. */
+  indoor?: boolean | null;
+  lit?: boolean | null;
+  access?: CourtAccess | null;
+  /** Season start as month * 100 + day; with `indoor` it marks a winter bubble. */
+  seasonOpenMd?: number | null;
   playedOn: string;
   checkedInAt: Date;
   status: CheckinStatus;
@@ -36,6 +42,10 @@ type Row = {
     borough: string | null;
     venue_id?: string | null;
     venues?: { name: string } | null;
+    indoor?: boolean | null;
+    lit?: boolean | null;
+    access?: CourtAccess | null;
+    season_open_md?: number | null;
   } | null;
 };
 
@@ -49,6 +59,10 @@ export function rowToCheckin(r: Row): MyCheckin {
     venueName: r.courts?.venues?.name ?? null,
     surfaces: r.courts?.surfaces ?? [],
     borough: r.courts?.borough ?? null,
+    indoor: r.courts?.indoor ?? null,
+    lit: r.courts?.lit ?? null,
+    access: r.courts?.access ?? null,
+    seasonOpenMd: r.courts?.season_open_md ?? null,
     playedOn: r.played_on,
     checkedInAt: new Date(r.checked_in_at),
     status: r.status,
@@ -62,7 +76,9 @@ export async function loadMyCheckins(): Promise<MyCheckin[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('checkins')
-    .select('id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough, venue_id, venues(name))')
+    .select(
+      'id, court_id, played_on, checked_in_at, status, hide_from_activity, courts(name, surfaces, borough, venue_id, venues(name), indoor, lit, access, season_open_md)',
+    )
     .in('status', ['verified', 'pending'])
     .order('checked_in_at', { ascending: false })
     .limit(500);

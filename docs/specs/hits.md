@@ -52,7 +52,7 @@ RLS: clients read `hits` as the host or a player who is in, and `hit_players` on
 
 ## 6. App
 
-- **Entry points.** "Plan a hit" on the court page (`components/hits/plan-hit-entry.tsx`, also exported for Home). Without a court it opens the planner with a court picker (your courts, then search).
+- **Entry points.** "Plan a hit" on the court page (`components/hits/plan-hit-entry.tsx`) and on Home, beside the small Check in entry under the lists. Home also shows an "Upcoming" line for your next hit above Play this week (`hooks/use-next-hit.ts`). Without a court it opens the planner with a court picker (your courts, then search).
 - **Planner** (`app/hit/plan.tsx`): the next 14 days, 30 minute steps inside the court's hours when `courts.hours` is known (else 7:00 to 22:00), 60, 90 or 120 minutes, 1 to 3 players, an optional level and note. It warns, without blocking, when the court is closed or out of season that day ("Outdoor courts are closed for the season that day. Pick the bubble or another court.") or shut at that hour.
 - **Share.** After creating, the system share sheet with "Hit at McCarren Park, Sat Dec 19, 9:00 to 10:30 am. I'm in? https://playpaume.com/h/<code>", and Add to calendar, which writes an `.ics` file to the cache and opens it in the system preview (Calendar's Add on iPhone).
 - **Link screen** (`app/h/[code].tsx`): the preview, I'm in and Can't make it (sign in first when signed out), who is in (host and players), the note, Directions, Add to calendar, Share again, Cancel (host). States: loading, dead link, cancelled, full, over.
