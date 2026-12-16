@@ -1,3 +1,4 @@
+import { hoursTodayLine } from '@/lib/courts/hours';
 import { NYC_PARKS_SEASON } from '@/lib/courts/season';
 import { ACCESS_LABELS, courtSummary, type Court } from '@/lib/courts/types';
 
@@ -25,14 +26,18 @@ export function courtStatusLine(c: Pick<Court, 'status' | 'inSeason' | 'access' 
 }
 
 /**
- * The court page's open-state line. Null when the court is open in season: the page's
- * "Who can play" section carries the access rule, so the line does not repeat it.
+ * The court page's open-state line. Open in season, it is today's posted hours ("Open
+ * today 6 AM to midnight", "Closed today") when the venue publishes them, else null: the
+ * page's "Who can play" section carries the access rule, so the line does not repeat it.
  */
-export function courtOpenLine(c: Pick<Court, 'status' | 'inSeason'>): string | null {
+export function courtOpenLine(
+  c: Pick<Court, 'status' | 'inSeason'> & Partial<Pick<Court, 'hours'>>,
+  now: Date = new Date(),
+): string | null {
   if (c.status === 'closed') return 'Closed';
   if (!c.inSeason) return 'Out of season, nets may be down';
   if (c.status === 'unknown') return 'Opening hours not confirmed';
-  return null;
+  return hoursTodayLine(c.hours, now);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -43,7 +48,7 @@ export function monthDayLabel(md: number): string {
 }
 
 type OpenLineCourt = Pick<Court, 'status' | 'inSeason' | 'sourceName'> &
-  Partial<Pick<Court, 'seasonOpenMd' | 'seasonCloseMd'>>;
+  Partial<Pick<Court, 'seasonOpenMd' | 'seasonCloseMd' | 'hours'>>;
 
 /** The court's season, or the NYC Parks season for Parks rows loaded without one. */
 function seasonOf(c: OpenLineCourt): { open: number; close: number } | null {
@@ -53,15 +58,19 @@ function seasonOf(c: OpenLineCourt): { open: number; close: number } | null {
 }
 
 /**
- * One short open line for list rows, from the status and season the catalog has (it has
- * no opening hours): "Open today, year round", "Open today, season ends Nov 18", "Closed
- * for the season, reopens Apr 7", "Closed", "Opening hours not confirmed".
+ * One short open line for list rows. Open in season, today's posted hours when the venue
+ * publishes them ("Open today 6 AM to midnight", "Closed today"); otherwise from the status
+ * and season the catalog has: "Open today, year round", "Open today, season ends Nov 18".
+ * Also "Closed for the season, reopens Apr 7", "Closed", "Opening hours not confirmed".
+ * Times are New York time, the venue's own clock.
  */
-export function courtListOpenLine(c: OpenLineCourt): string {
+export function courtListOpenLine(c: OpenLineCourt, now: Date = new Date()): string {
   const season = seasonOf(c);
   if (c.status === 'closed') return 'Closed';
   if (!c.inSeason) return season ? `Closed for the season, reopens ${monthDayLabel(season.open)}` : 'Closed for the season';
   if (c.status === 'unknown') return 'Opening hours not confirmed';
+  const today = hoursTodayLine(c.hours, now);
+  if (today) return today;
   return season ? `Open today, season ends ${monthDayLabel(season.close)}` : 'Open today, year round';
 }
 

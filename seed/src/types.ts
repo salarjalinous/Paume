@@ -1,3 +1,5 @@
+import type { CourtHours } from './hours.ts';
+
 // Mirrors the enums in supabase/migrations/*_courts_catalog.sql.
 export type CourtSurface =
   | 'hard' | 'clay' | 'green_clay' | 'grass' | 'artificial_grass' | 'carpet' | 'other' | 'unknown';
@@ -63,5 +65,11 @@ export type SeedCourt = {
    * even an empty one, replaces them on load.
    */
   prices?: SeedPrice[];
+  /**
+   * Weekly opening hours, New York time (src/hours.ts). Null or undefined is unknown. On a
+   * re-seed a value refreshes the stored hours; null clears them only on curated rows,
+   * whose committed file is the reviewed record.
+   */
+  hours?: CourtHours | null;
   sourceRecord: unknown;
 };

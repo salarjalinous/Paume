@@ -8,6 +8,7 @@ import HomeScreen from '@/app/(tabs)/home';
 import { setAnalyticsClientForTests } from '@/lib/analytics';
 import type { MyCheckin, MyRecord } from '@/lib/checkin/mine';
 import { clearCourtCacheForTests } from '@/lib/courts/cache';
+import { clearCourtHoursForTests } from '@/lib/courts/hours-api';
 import type { NearbyCourtRow } from '@/lib/courts/repository';
 import type { AreaWeather } from '@/lib/home/briefs';
 import { newYorkDowHour } from '@/lib/home/courts';
@@ -46,6 +47,8 @@ const mockDb = {
   friends: [] as ActivityRow[],
   prices: {} as Record<string, Record<string, unknown>[]>,
 };
+/** courts.hours by court id, as the hours read (lib/courts/hours-api.ts) gets them. */
+const mockHours: Record<string, unknown> = {};
 jest.mock('@/lib/supabase', () => {
   const client = {
     rpc: async (name: string, args: Record<string, unknown>) => {
@@ -64,6 +67,7 @@ jest.mock('@/lib/supabase', () => {
         eq: (col: string, value: unknown) => (query.push(['eq', col, value]), builder),
         in: async (col: string, ids: string[]) => {
           mockDb.calls.push({ kind: 'from', name: table, args: [...query, ['in', col, ids]] });
+          if (table === 'courts') return { data: ids.filter((id) => id in mockHours).map((id) => ({ id, hours: mockHours[id] })), error: null };
           if (table !== 'court_prices') return { data: [], error: null };
           return { data: ids.flatMap((id) => (mockDb.prices[id] ?? []).map((p) => ({ court_id: id, ...p }))), error: null };
         },
@@ -139,6 +143,8 @@ const daysAgo = (d: number) => {
 beforeEach(() => {
   n = 0;
   clearCourtCacheForTests();
+  clearCourtHoursForTests();
+  for (const id of Object.keys(mockHours)) delete mockHours[id];
   setAnalyticsClientForTests(undefined);
   Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
   Location.getCurrentPositionAsync.mockResolvedValue({ coords: HERE, timestamp: Date.now() });
@@ -558,4 +564,18 @@ it('Activity draws a tennis bag signed out, a ball can before your first check-i
   expect(await screen.findByTestId('home-no-checkins')).toBeTruthy();
   expect(screen.getByTestId('home-no-checkins-can', HIDDEN)).toBeTruthy();
   expect(screen.queryByTestId('home-activity-bag', HIDDEN)).toBeNull();
+});
+
+it('the open line reads the venue\'s posted hours when it has them', async () => {
+  const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  mockHours[courts.indoor.id] = Object.fromEntries(days.map((d) => [d, [['06:00', '24:00']]]));
+  mockHours[courts.bubble.id] = null;
+  await openHome();
+  expect(await screen.findByTestId(`home-court-${courts.indoor.id}-open`)).toHaveTextContent('Open today 6 AM to midnight');
+  // No posted hours: the line falls back to what the catalog knows.
+  expect(screen.getByTestId(`home-court-${courts.bubble.id}-open`)).toHaveTextContent(/^Open today, season ends/);
+  // Hours are read by court id only: no coordinates in that request.
+  const read = mockDb.calls.find((c) => c.kind === 'from' && c.name === 'courts');
+  expect(JSON.stringify(read?.args)).toContain('id, hours');
+  expect(JSON.stringify(read?.args)).not.toMatch(/40\.7|-73\.9/);
 });
