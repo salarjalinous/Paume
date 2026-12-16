@@ -9,8 +9,9 @@ import { Section } from '@/components/ui/section';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askDeviceAgeBand, bandFromBirthYear, birthYearProblem, declaredAgeRangeSupported } from '@/lib/age/declared-range';
+import { AccountDeletionHeld, deleteAccount, signOut } from '@/lib/auth/profile';
 import { friendInviteHref } from '@/lib/navigation';
-import { acceptTerms, setAgeBand, useSocialGate, type AgeBand } from '@/lib/social/api';
+import { acceptTerms, setAgeBand, UNDER_13_MESSAGE, useSocialGate, type AgeBand } from '@/lib/social/api';
 import { COMMUNITY_RULES } from '@/lib/social/rules';
 /** Where the player was headed when the gate opened (the first follow, invite or hit). */
 const NEXT: Record<string, Href> = {
@@ -47,8 +48,29 @@ export default function SocialGateScreen() {
     else router.back();
   }
 
+  /**
+   * Under 13: the server already queued the account for deletion (set_age_band); the app asks
+   * for it now and signs out. If the call fails, the queue finishes it within minutes.
+   */
+  async function deleteUnder13() {
+    let message = UNDER_13_MESSAGE;
+    try {
+      await deleteAccount();
+    } catch (e) {
+      if (e instanceof AccountDeletionHeld) message = e.message;
+      await signOut().catch(() => undefined);
+    }
+    Alert.alert('Paume is for people 13 and over', message);
+    router.dismissAll();
+  }
+
   async function finish(band: AgeBand | null) {
     try {
+      if (band === 'under_13') {
+        await setAgeBand(band);
+        await deleteUnder13();
+        return;
+      }
       if (band) {
         await setAgeBand(band);
         if (band !== '18_plus') {

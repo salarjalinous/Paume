@@ -222,7 +222,7 @@ begin
   end loop;
   assert jsonb_array_length(public.court_reports('c5100000-0000-0000-0000-000000000001') -> 'tips') = 1, 'dismissed tip not back';
   -- The word filter report shows its source.
-  assert exists (select 1 from public.mod_reports('open') where target_id = current_setting('cr.held')::uuid and reporter = 'word filter'),
+  assert exists (select 1 from public.mod_reports('open') where target_id = current_setting('cr.held')::uuid and source = 'word_filter' and reporter is null),
     'filter report source';
 end $$;
 

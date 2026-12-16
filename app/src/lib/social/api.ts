@@ -4,6 +4,7 @@ import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { useSession } from '@/lib/auth/session';
 import type { CourtSurface } from '@/lib/courts/types';
+import { reportHit } from '@/lib/hits/api';
 import type { ActivityItem } from '@/lib/social/activity';
 import { getSupabase } from '@/lib/supabase';
 
@@ -32,9 +33,15 @@ export function socialGate(p: {
   return 'ready';
 }
 
+/**
+ * Reasons for reporting a person, a check-in or a hit. Child safety comes first: moderators see
+ * those reports first too (sortInbox, mod_reports).
+ */
 export const REPORT_REASONS = [
-  { value: 'harassment', label: 'Harassment or bullying' },
+  { value: 'child_safety', label: 'Involves someone under 18' },
+  { value: 'harassment', label: 'Threats, harassment or bullying' },
   { value: 'stalking', label: 'Following me or sharing where I am' },
+  { value: 'privacy', label: 'Names or exposes a person' },
   { value: 'hate', label: 'Hate or abuse' },
   { value: 'sexual', label: 'Sexual content' },
   { value: 'impersonation', label: 'Pretending to be someone' },
@@ -232,6 +239,9 @@ export async function loadMutedCourts(): Promise<string[]> {
 }
 
 export const acceptTerms = () => rpc<void>('accept_terms', { p_version: TERMS_VERSION });
+/** What a player who says they are under 13 is told as the account goes (the privacy policy's promise). */
+export const UNDER_13_MESSAGE = 'Paume is for people 13 and over. We have deleted this account.';
+
 export const setAgeBand = (band: AgeBand) => rpc<void>('set_age_band', { p_band: band });
 
 // Sheets ----------------------------------------------------------------------
@@ -260,9 +270,12 @@ export function sheet(title: string, options: string[], destructive: number | un
   }
 }
 
-/** Report or block from any item or profile (App Store 1.2). */
+/**
+ * Report or block from any item or profile (App Store 1.2). From a hit, pass `hitCode`: the
+ * report names the hit, and the server adds the hit's own note for moderators.
+ */
 export function openSafetySheet(
-  target: { username: string; checkinId?: string; details?: string },
+  target: { username: string; checkinId?: string; hitCode?: string; details?: string },
   onBlocked: () => void,
 ) {
   sheet(target.username, ['Report', `Block ${target.username}`], 1, (i) => {
@@ -274,7 +287,10 @@ export function openSafetySheet(
         async (j) => {
           const reason = REPORT_REASONS[j].value;
           try {
-            if (target.checkinId) await reportCheckin(target.checkinId, reason);
+            if (target.hitCode) {
+              await reportHit(target.hitCode, reason, target.username);
+              alertModerators();
+            } else if (target.checkinId) await reportCheckin(target.checkinId, reason);
             else await reportUser(target.username, reason, target.details);
             Alert.alert(
               'Report sent',

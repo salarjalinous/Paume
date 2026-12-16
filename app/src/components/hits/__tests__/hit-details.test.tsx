@@ -147,3 +147,35 @@ describe('report or block from a hit (App Store 1.2)', () => {
     expect(h.onReport).toHaveBeenCalled();
   });
 });
+
+describe('host removes a player (counsel review 2026-12-16)', () => {
+  const withPlayers: HitView = {
+    ...base,
+    role: 'host',
+    note: 'Bring balls',
+    players: [
+      { username: 'salar', host: true },
+      { username: 'ben', host: false },
+    ],
+  };
+
+  it('offers Remove beside each player, never beside the host', async () => {
+    const onRemove = jest.fn();
+    await render(<HitDetails hit={withPlayers} signedIn now={NOW} {...handlers()} onRemove={onRemove} />);
+    expect(screen.queryByTestId('hit-remove-salar')).toBeNull();
+    expect(screen.getByLabelText('Remove ben from this hit')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('hit-remove-ben'));
+    expect(onRemove).toHaveBeenCalledWith('ben');
+  });
+
+  it('shows no Remove to players who are in, or once the hit is over', async () => {
+    const onRemove = jest.fn();
+    const asPlayer = { ...withPlayers, role: 'in' as const, players: [...withPlayers.players!, { username: 'cat', host: false }] };
+    await render(<HitDetails hit={asPlayer} signedIn now={NOW} {...handlers()} onRemove={onRemove} />);
+    expect(screen.queryByTestId('hit-remove-ben')).toBeNull();
+    await render(
+      <HitDetails hit={withPlayers} signedIn now={new Date('2026-12-20T15:00:00Z')} {...handlers()} onRemove={onRemove} />,
+    );
+    expect(screen.queryByTestId('hit-remove-ben')).toBeNull();
+  });
+});

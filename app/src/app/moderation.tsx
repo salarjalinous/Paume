@@ -7,10 +7,12 @@ import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 import {
-  ACTION_LABELS,
+  actionLabel,
   actionsFor,
   actOnReport,
+  confirmBody,
   loadReports,
+  reporterLabel,
   sortInbox,
   targetLabel,
   type ModAction,
@@ -54,13 +56,7 @@ export default function ModerationScreen() {
       reload();
     };
     if (action === 'dismiss') return run();
-    const body =
-      action === 'suspend'
-        ? `${r.target_user} loses Social, and their follows end. Check-ins still work.`
-        : action === 'remove_content'
-          ? 'It disappears from friends’ activity or stops working as a shared link. The owner keeps their own copy.'
-          : `${r.target_user} gets Social and sharing back. Their old follows do not return.`;
-    Alert.alert(ACTION_LABELS[action], body, [
+    Alert.alert(actionLabel(r, action), confirmBody(r, action), [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Confirm', style: action === 'unsuspend' ? 'default' : 'destructive', onPress: run },
     ]);
@@ -69,7 +65,7 @@ export default function ModerationScreen() {
   function openActions(r: ModReport) {
     const actions = actionsFor(r);
     if (!actions.length) return;
-    const labels = actions.map((a) => ACTION_LABELS[a]);
+    const labels = actions.map((a) => actionLabel(r, a));
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         { title: targetLabel(r), options: [...labels, 'Cancel'], cancelButtonIndex: labels.length },
@@ -131,17 +127,23 @@ export default function ModerationScreen() {
         )}
       </Section>
       <ThemedText type="caption" themeColor="textSecondary" style={styles.note}>
-        Every action is recorded with your username. Reports about stalking or someone’s whereabouts come first: suspend
-        when in doubt, then look closer.
+        Every action is recorded with your username. Reports involving someone under 18 come first, then stalking or
+        someone’s whereabouts: suspend when in doubt, then look closer. Hold an account after a CyberTipline report or a
+        request from law enforcement.
       </ThemedText>
     </Screen>
   );
 }
 
+const REASON_LABELS: Record<string, string> = { child_safety: 'involves someone under 18' };
+
 function reasonLine(r: ModReport): string {
   const when = new Date(r.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const parts = [`${r.reason} · ${when}`, `from ${r.reporter ?? 'a deleted account'}`];
+  const parts = [`${REASON_LABELS[r.reason] ?? r.reason} · ${when}`, `from ${reporterLabel(r)}`];
   if (r.open_reports_on_target > 1) parts.push(`${r.open_reports_on_target} open on this person`);
+  if (r.target_minor) parts.push('under 18');
+  if (r.target_held_until)
+    parts.push(`on hold until ${new Date(r.target_held_until).toLocaleDateString(undefined, { dateStyle: 'medium' })}`);
   if (r.target_suspended) parts.push('suspended');
   if (r.removed) parts.push('taken down');
   return parts.join(', ');

@@ -14,10 +14,17 @@ import { track } from '@/lib/analytics';
 import { useProfile } from '@/lib/auth/profile';
 import { useSession } from '@/lib/auth/session';
 import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
-import { answerHit, cancelHit, HitError, loadHit, type HitView } from '@/lib/hits/api';
+import { answerHit, cancelHit, HitError, loadHit, removeHitPlayer, reportHit, type HitView } from '@/lib/hits/api';
 import { addHitToCalendar } from '@/lib/hits/calendar';
 import { shareMessage } from '@/lib/hits/planner';
-import { openSafetySheet, sheet, useSocialGate, type SocialGate } from '@/lib/social/api';
+import {
+  alertModerators,
+  openSafetySheet,
+  REPORT_REASONS,
+  sheet,
+  useSocialGate,
+  type SocialGate,
+} from '@/lib/social/api';
 
 type State =
   | { kind: 'loading' }
@@ -71,17 +78,57 @@ export default function HitScreen() {
   const reportable = hit ? reportableUsers(hit, profile?.username ?? null) : [];
 
   /**
-   * Report or block from the link (App Store 1.2). The report tells moderators it came from a
-   * hit and, when the reporter could read it, quotes the hit's note, since moderators cannot
-   * open a hit themselves.
+   * Report or block from the link (App Store 1.2). The report names the hit; the server adds
+   * the court, the time and the hit's own note for moderators (report_hit), so nothing the app
+   * sends stands in for them.
    */
   function report() {
     if (!hit || !reportable.length) return;
-    const member = hit.role === 'host' || hit.role === 'in';
-    const details = member && hit.note ? `From a hit link. The hit's note: ${hit.note}` : 'From a hit link.';
-    const open = (username: string) => openSafetySheet({ username, details }, reload);
+    const open = (username: string) => openSafetySheet({ username, hitCode: hit.code }, reload);
     if (reportable.length === 1) open(reportable[0]);
     else sheet('Report or block', reportable, undefined, (i) => open(reportable[i]));
+  }
+
+  /**
+   * A dead link can still be reported for 7 days after the hit by its host and anyone who
+   * answered; the server decides and answers the same either way, so the app always thanks.
+   */
+  function reportDead() {
+    const c = String(code ?? '');
+    sheet(
+      'Why are you reporting this hit?',
+      REPORT_REASONS.map((r) => r.label),
+      undefined,
+      async (j) => {
+        try {
+          await reportHit(c, REPORT_REASONS[j].value);
+          alertModerators();
+          Alert.alert('Report sent', 'Thank you. A moderator reviews every report within a day.');
+        } catch (e) {
+          Alert.alert('Report not sent', e instanceof Error ? e.message : undefined);
+        }
+      },
+    );
+  }
+
+  /** The host takes a player out. The player is not told and cannot say they are in again. */
+  function remove(username: string) {
+    if (!hit) return;
+    Alert.alert(`Remove ${username}?`, 'They leave this hit and cannot say they are in again. They are not told.', [
+      { text: 'Keep them', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await removeHitPlayer(hit.code, username);
+          } catch (e) {
+            Alert.alert('That did not go through', e instanceof Error ? e.message : undefined);
+          }
+          reload();
+        },
+      },
+    ]);
   }
 
   async function answer(a: 'in' | 'out') {
@@ -158,6 +205,7 @@ export default function HitScreen() {
           <ThemedText type="default" themeColor="textSecondary">
             Hit links stop working a day after the hit. Ask the host for a new one.
           </ThemedText>
+          {signedIn ? <TextButton label="Report this hit" onPress={reportDead} testID="hit-dead-report" /> : null}
         </View>
       ) : (
         <HitDetails
@@ -173,6 +221,7 @@ export default function HitScreen() {
           onDirections={court ? () => Linking.openURL(directionsUrl(court, entranceFor(court))) : undefined}
           reportable={reportable}
           onReport={report}
+          onRemove={remove}
         />
       )}
       {/* Right after planning or joining: the moment a notification is worth it. */}

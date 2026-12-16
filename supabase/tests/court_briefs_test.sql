@@ -161,15 +161,15 @@ begin
   end;
 end $$;
 
--- Reports: one "inaccurate" report keeps the brief up; a second reporter holds it; a
--- privacy report holds at once; a hidden court's brief is never touched by a report.
+-- Reports: one spam report keeps the brief up; a second reporter holds it; a privacy report
+-- holds at once (one "inaccurate" report does too since 2026-12-16, legal_safety_test); a hidden court's brief is never touched by a report.
 reset role;
 insert into auth.users (id) values
   ('cbe00000-0000-0000-0000-000000000001'), ('cbe00000-0000-0000-0000-000000000002'),
   ('cbe00000-0000-0000-0000-000000000003');
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "cbe00000-0000-0000-0000-000000000001"}';
-do $$ begin perform public.report_content('brief', 'cbb00000-0000-0000-0000-000000000001', 'inaccurate', 'Courts were resurfaced'); end $$;
+do $$ begin perform public.report_content('brief', 'cbb00000-0000-0000-0000-000000000001', 'spam', 'Looks like an ad'); end $$;
 reset role;
 do $$
 begin
