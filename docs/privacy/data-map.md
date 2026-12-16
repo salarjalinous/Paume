@@ -68,6 +68,14 @@ Risk review, not legal advice. Confirm with a licensed attorney before relying o
 | Removed content markers | `moderation_removals` | Service | Kept | Not personal once the check-in is gone |
 | Moderator list | `moderators` | Service | Account | Not declared |
 
+## Plan a hit
+
+| Element | Stored in | Read by | Retention | Label |
+| --- | --- | --- | --- | --- |
+| Hit: court, the court's venue, start time, length, spots, level, note (140 chars), code, status | `hits` | Host and players who are in (RLS, `hit_view`); anyone with the code sees court, venue, borough, start, length, spots left, level, status and the host's username (`hit_preview`); never friends' activity, the court page or analytics | 30 days after the start (`purge_hits`, daily pg_cron); link dead 24 hours after the start; cascades on the host's account deletion | Other user content (linked, app functionality) |
+| Hit answers (in or out, times) | `hit_players` | The player (own row); host and players who are in see usernames of players who are in (`hit_view`); `played_with` names them on a later check-in at that court | With the hit; cascades on account deletion | Other user content (linked) |
+| Hit calendar file (.ics: court name, borough, time, link) | Device cache | Device only, until the player adds it to a calendar | OS cache | Not collected |
+
 ## Analytics and third parties
 
 | Element | Stored in | Read by | Retention | Label |

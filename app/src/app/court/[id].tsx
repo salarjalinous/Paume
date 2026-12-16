@@ -14,6 +14,7 @@ import { WhoCanPlay } from '@/components/court/who-can-play';
 import { YourRating } from '@/components/court/your-rating';
 import { VenueRows } from '@/components/venue/venue-rows';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
+import { PlanHitEntry } from '@/components/hits/plan-hit-entry';
 import { Sketch } from '@/components/illustrations/sketch';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { ThemedText } from '@/components/themed-text';
@@ -188,6 +189,8 @@ export default function CourtScreen() {
 
           <View style={styles.block}>
             <SaveControl courtId={court.id} venueId={venue?.id ?? null} saved={saved} />
+            {/* An invite link for a time here; never listed on this page (docs/specs/hits.md). */}
+            <PlanHitEntry courtId={court.id} />
           </View>
 
           <View style={styles.block}>

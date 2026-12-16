@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're invited to a hit | Paume</title>
+<meta name="description" content="Someone planned a tennis hit on Paume and sent you the link. Open it in the Paume app to see the court and the time.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="page">
+<header class="site-header">
+<a class="wordmark" href="/">Paume</a>
+<nav class="site-nav" aria-label="Site">
+<a href="/privacy/">Privacy</a>
+<a href="/terms/">Terms</a>
+<a href="/guidelines/">Guidelines</a>
+<a href="/support/">Support</a>
+</nav>
+</header>
+
+<main>
+<!-- Plan a hit, web fallback (docs/specs/hits.md section 7). The site has no public
+     Supabase config, so this page loads nothing: it shows no court, time or name, only
+     how to open the link in the app. The code stays in this browser. -->
+<h1>You're invited to a hit</h1>
+<p class="lede">Someone planned a tennis hit on Paume and sent you this link. The court, the time and who is hosting are in the app.</p>
+
+<h2 id="open">Open it in Paume</h2>
+<ol>
+<li>Install Paume on your iPhone.</li>
+<li>Tap the link again from Messages or wherever it was sent. It opens in the app.</li>
+<li>Sign in, then tap I'm in or Can't make it.</li>
+</ol>
+<p id="open-app" hidden><a id="open-link" href="/">Open this hit in Paume</a></p>
+<p id="bad-code" hidden>This link looks incomplete. Ask the person who sent it to share it again.</p>
+
+<h2 id="about">What Paume is</h2>
+<p>Paume is a record of every tennis court you play in New York. Check in when you play, rate the courts, and rank them against each other.</p>
+<p>Only people with a hit's link can see it. Paume never shows a hit on the court page or in friends' activity, and links stop working a day after the hit. More in the <a href="/privacy/">privacy policy</a>.</p>
+</main>
+</div>
+<script>
+(function () {
+  // The code comes from /h/<code> (404.html sends those here as ?code=) or ?code=.
+  var CODE = /^[a-km-np-zA-HJ-NP-Z2-9]{12}$/;
+  var fromPath = location.pathname.replace(/^\/h\/?/, '').replace(/\/$/, '');
+  var fromQuery = new URLSearchParams(location.search).get('code') || '';
+  var code = CODE.test(fromPath) ? fromPath : fromQuery;
+  if (CODE.test(code)) {
+    document.getElementById('open-link').setAttribute('href', 'paume://h/' + code);
+    document.getElementById('open-app').hidden = false;
+  } else if (fromPath || fromQuery) {
+    document.getElementById('bad-code').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

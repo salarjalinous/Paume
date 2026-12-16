@@ -1,0 +1,165 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Share } from 'react-native';
+
+import type { HitView } from '@/lib/hits/api';
+
+const mockParams: { value: Record<string, string> } = { value: {} };
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useLocalSearchParams: () => mockParams.value,
+    router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockReplace(...a) },
+    Stack: { Screen: () => null },
+    Link: ({ children }: { children: unknown }) => children,
+    useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
+  };
+});
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
+const mockSession: { value: unknown } = { value: null };
+jest.mock('@/lib/auth/session', () => ({ useSession: () => mockSession.value }));
+const mockGate: { value: string | undefined } = { value: 'ready' };
+jest.mock('@/lib/social/api', () => ({
+  useSocialGate: () => ({ gate: mockGate.value, reload: jest.fn() }),
+  openSafetySheet: jest.fn(),
+}));
+const mockLoadHit = jest.fn();
+const mockAnswer = jest.fn();
+const mockCreate = jest.fn();
+jest.mock('@/lib/hits/api', () => {
+  const actual = jest.requireActual('@/lib/hits/api');
+  return {
+    ...actual,
+    loadHit: (...a: unknown[]) => mockLoadHit(...a),
+    answerHit: (...a: unknown[]) => mockAnswer(...a),
+    createHit: (...a: unknown[]) => mockCreate(...a),
+    loadPlanFacts: async () => ({ status: 'open', seasonOpenMd: null, seasonCloseMd: null, hours: null }),
+  };
+});
+jest.mock('@/lib/hits/calendar', () => ({ addHitToCalendar: jest.fn().mockResolvedValue(undefined) }));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const HitScreen = require('@/app/h/[code]').default as () => React.JSX.Element;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PlanScreen = require('@/app/hit/plan').default as () => React.JSX.Element;
+
+const hit: HitView = {
+  code: 'Xq7k2mWp9rTa',
+  status: 'open',
+  startsAt: new Date(Date.now() + 3 * 86_400_000),
+  durationMin: 90,
+  spots: 2,
+  spotsLeft: 1,
+  level: null,
+  courtId: 'sample-mccarren',
+  courtName: 'McCarren Park tennis courts',
+  venueName: null,
+  borough: 'Brooklyn',
+  hostUsername: 'salar',
+  role: null,
+  joinable: true,
+  note: null,
+  players: null,
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockParams.value = { code: 'Xq7k2mWp9rTa' };
+  mockSession.value = null;
+  mockGate.value = 'ready';
+});
+
+describe('/h/[code]', () => {
+  it('shows the preview signed out and asks for the public preview only', async () => {
+    mockLoadHit.mockResolvedValue(hit);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-details')).toBeTruthy());
+    expect(mockLoadHit).toHaveBeenCalledWith('Xq7k2mWp9rTa', false);
+    await fireEvent.press(screen.getByTestId('hit-sign-in'));
+    expect(mockPush).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('says a dead link has expired', async () => {
+    mockLoadHit.mockResolvedValue(null);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-dead')).toBeTruthy());
+    expect(screen.getByText('This link has expired')).toBeTruthy();
+  });
+
+  it('offers a retry when the network fails', async () => {
+    mockLoadHit.mockRejectedValueOnce(new Error('That did not go through.')).mockResolvedValue(hit);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-error')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('hit-retry'));
+    await waitFor(() => expect(screen.getByTestId('hit-details')).toBeTruthy());
+  });
+
+  it("joins when signed in, and reloads to show the answer", async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockLoadHit.mockResolvedValueOnce(hit).mockResolvedValue({ ...hit, role: 'in', players: [] });
+    mockAnswer.mockResolvedValue(undefined);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-in')).toBeTruthy());
+    expect(mockLoadHit).toHaveBeenCalledWith('Xq7k2mWp9rTa', true);
+    await fireEvent.press(screen.getByTestId('hit-in'));
+    await waitFor(() => expect(screen.getByTestId('hit-answer')).toHaveTextContent("You're in."));
+    expect(mockAnswer).toHaveBeenCalledWith('Xq7k2mWp9rTa', 'in');
+  });
+
+  it('sends a player without confirmed age to the age gate before joining', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockGate.value = 'needs_age';
+    mockLoadHit.mockResolvedValue(hit);
+    await render(<HitScreen />);
+    await waitFor(() => expect(screen.getByTestId('hit-in')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('hit-in'));
+    expect(mockPush).toHaveBeenCalledWith('/friends/age');
+    expect(mockAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe('/hit/plan', () => {
+  it('asks a signed-out player to sign in', async () => {
+    mockParams.value = { courtId: 'sample-mccarren' };
+    await render(<PlanScreen />);
+    expect(screen.getByTestId('plan-signed-out')).toBeTruthy();
+  });
+
+  it('plans at the court, opens the hit and the share sheet with the link', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockParams.value = { courtId: 'sample-mccarren' };
+    mockCreate.mockResolvedValue('Xq7k2mWp9rTa');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    await render(<PlanScreen />);
+    await waitFor(() => expect(screen.getByTestId('plan-form')).toBeTruthy());
+    // Tomorrow is always offered in full when hours are unknown: pick its 9:00 am.
+    const tomorrow = screen.getAllByRole('radio').find((n) => n.props.accessibilityLabel === 'Tomorrow');
+    await fireEvent.press(tomorrow!);
+    await fireEvent.press(screen.getByTestId('plan-time-540'));
+    await fireEvent.press(screen.getByTestId('plan-submit'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/h/[code]', params: { code: 'Xq7k2mWp9rTa' } }));
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ courtId: 'sample-mccarren', durationMin: 90, spots: 1 }));
+    expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('https://playpaume.com/h/Xq7k2mWp9rTa') });
+  });
+
+  it('starts with a court picker from Home', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockParams.value = {};
+    await render(<PlanScreen />);
+    expect(screen.getByTestId('plan-court-picker')).toBeTruthy();
+  });
+
+  it('explains the age gate before planning', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockGate.value = 'needs_terms';
+    mockParams.value = { courtId: 'sample-mccarren' };
+    await render(<PlanScreen />);
+    expect(screen.getByTestId('plan-gate')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Read the terms'));
+    expect(mockPush).toHaveBeenCalledWith('/friends/terms');
+  });
+});

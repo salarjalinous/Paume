@@ -37,6 +37,8 @@ const SAMPLES: { [E in keyof AnalyticsEvents]: AnalyticsEvents[E] } = {
   checkin_result: { status: 'verified', reason: null, points: 10, new_court: true },
   streak_extended: { weeks: 3 },
   account_deleted: {},
+  hit_planned: { spots: 1, duration_min: 90 },
+  hit_answered: { answer: 'in' },
 };
 
 const fake = { capture: jest.fn(), screen: jest.fn() };
@@ -136,7 +138,8 @@ describe('screen names', () => {
     trackScreen(`/court/${COURT_ID}`);
     trackScreen(`/rate/${CHECKIN_ID}?courtId=${COURT_ID}`);
     trackScreen('/checkin?courtId=sample-mccarren');
-    expect(fake.screen.mock.calls.map((c) => c[0])).toEqual(['court/[param]', 'rate/[param]', 'checkin']);
+    trackScreen('/h/Xq7k2mWp9rTa');
+    expect(fake.screen.mock.calls.map((c) => c[0])).toEqual(['court/[param]', 'rate/[param]', 'checkin', 'h/[param]']);
     const out = sent('$screen', { $screen_name: `rank/${COURT_ID}` });
     expect(out.properties?.$screen_name).toBe('rank/[param]');
     expect(leaks(fake.screen.mock.calls)).toEqual([]);

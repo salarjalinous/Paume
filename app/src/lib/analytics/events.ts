@@ -16,6 +16,9 @@ export type AnalyticsEvents = {
   checkin_result: { status: string; reason: string | null; points: number; new_court: boolean };
   streak_extended: { weeks: number };
   account_deleted: Record<string, never>;
+  /** Plan a hit: how many players and how long, never the court, time or link (docs/specs/hits.md). */
+  hit_planned: { spots: number; duration_min: number };
+  hit_answered: { answer: 'in' | 'out' };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;
