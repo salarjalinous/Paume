@@ -20,7 +20,7 @@ import { getSupabase } from '@/lib/supabase';
  * After sign-in, a new user picks a username for the stamp.
  */
 export default function SignInScreen() {
-  const { next, courtId } = useLocalSearchParams<{ next?: string; courtId?: string }>();
+  const { next, courtId, code } = useLocalSearchParams<{ next?: string; courtId?: string; code?: string }>();
   const theme = useTheme();
   const scheme = useColorScheme();
   const insets = useSafeAreaInsets();
@@ -35,8 +35,8 @@ export default function SignInScreen() {
       const user = (await getSupabase()!.auth.getUser()).data.user;
       const { data } = await getSupabase()!.from('profiles').select('username').eq('id', user!.id).maybeSingle();
       if (!data?.username)
-        router.replace({ pathname: '/choose-username', params: accountStepParams({ next, courtId }) });
-      else if (!resumeAfterAccountStep({ next, courtId })) router.back();
+        router.replace({ pathname: '/choose-username', params: accountStepParams({ next, courtId, code }) });
+      else if (!resumeAfterAccountStep({ next, courtId, code })) router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign-in failed. Try again.');
     } finally {

@@ -22,7 +22,8 @@ import { LUSI_HIC_GLOSS } from '@/lib/checkin/stamp';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
-import { checkinsHref, courtHref, pointsHref } from '@/lib/navigation';
+import { checkinsHref, courtHref, friendInviteHref, pointsHref, shareStampHref } from '@/lib/navigation';
+import { stampShareParams, stampShareProps } from '@/lib/share/stamp';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { useMyRanking } from '@/lib/ranking/use-my-ranking';
 import { streakWeeks } from '@/lib/streak/weekly';
@@ -63,6 +64,10 @@ export default function ProfileScreen() {
   const ranking = signedIn && myRanking ? myRanking : [];
   const topIds = ranking.slice(0, 5);
   const rankedCourts = useCourts(topIds);
+  // The newest confirmed check-in: its stamp is the one Stadium offers to share.
+  const lastStamp = verified[0]
+    ? stampShareProps({ username: profile?.username ?? null, ...verified[0] })
+    : null;
 
   return (
     <Screen
@@ -133,7 +138,17 @@ export default function ProfileScreen() {
         </ThemedText>
       ) : null}
       {signedIn ? (
-        <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="profile-points-help" />
+        <View style={styles.links}>
+          <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="profile-points-help" />
+          {lastStamp ? (
+            <TextButton
+              label="Share your last stamp"
+              onPress={() => router.push(shareStampHref(stampShareParams(lastStamp)))}
+              testID="profile-share-stamp"
+            />
+          ) : null}
+          <TextButton label="Invite a friend" onPress={() => router.push(friendInviteHref)} testID="profile-invite" />
+        </View>
       ) : null}
       {signedIn && record.mode === 'mine' && record.error ? (
         <ThemedText type="caption" themeColor="textSecondary">
@@ -250,5 +265,6 @@ const styles = StyleSheet.create({
   },
   rankNum: { width: 18, fontFamily: BrandFonts.display, fontSize: 18 },
   stats: { marginTop: Spacing.two },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four },
   rows: { gap: Spacing.three },
 });

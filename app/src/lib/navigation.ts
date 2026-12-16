@@ -6,22 +6,32 @@ export function openCheckin(courtId?: string): void {
 }
 
 /** Params for an account step (sign-in, username) that should come back to where it started. */
-export type AccountStepParams = { next?: string; courtId?: string };
+export type AccountStepParams = { next?: string; courtId?: string; code?: string };
 
-/** Only what an account step needs to carry on: `next`, and the court hint for a check-in. */
-export function accountStepParams({ next, courtId }: AccountStepParams): Record<string, string> {
+/**
+ * Only what an account step needs to carry on: `next`, the court hint for a check-in, and
+ * the invite code for `next=invite`, so a friend invite opened signed out survives sign-up.
+ */
+export function accountStepParams({ next, courtId, code }: AccountStepParams): Record<string, string> {
   const params: Record<string, string> = {};
   if (next) params.next = next;
   if (next === 'checkin' && courtId) params.courtId = courtId;
+  if (next === 'invite' && code) params.code = code;
   return params;
 }
 
 /**
  * After sign-in or username setup: `next=checkin` reopens the check-in flow (with its court
- * hint) in place of the account screen, so the tap that started it is not lost. Returns
- * false for any other `next`, and the caller closes the account screen as before.
+ * hint) in place of the account screen, and `next=invite` returns to the friend invite, so
+ * the tap that started it is not lost. Returns false for any other `next`, and the caller
+ * closes the account screen as before.
  */
-export function resumeAfterAccountStep({ next, courtId }: AccountStepParams): boolean {
+export function resumeAfterAccountStep({ next, courtId, code }: AccountStepParams): boolean {
+  if (next === 'invite' && code) {
+    // Back to the invite screen that sent the player to sign in (or onto it, if it is gone).
+    router.dismissTo(inviteHref(code));
+    return true;
+  }
   if (next !== 'checkin') return false;
   router.replace({ pathname: '/checkin', params: courtId ? { courtId } : {} } as unknown as Href);
   return true;
@@ -34,3 +44,13 @@ export const checkinsHref: Href = '/checkins' as Href;
 
 /** How points work, a sheet opened wherever points appear. */
 export const pointsHref: Href = '/points' as Href;
+
+/** A friend invite (playpaume.com/u/<code>). */
+export const inviteHref = (code: string): Href => ({ pathname: '/u/[code]', params: { code } }) as unknown as Href;
+
+/** Your own invite link, share sheet and QR code. */
+export const friendInviteHref: Href = '/friends/invite' as Href;
+
+/** The stamp share card for one verified check-in: the court's public name and the day only. */
+export const shareStampHref = (s: { date: string; court: string }): Href =>
+  ({ pathname: '/share-stamp', params: s }) as unknown as Href;

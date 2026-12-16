@@ -12,7 +12,24 @@ Status: v3, 2026-12-15. Tabs renamed and reordered with the founder's OK (Map, R
 | Friends | `(tabs)/social` | Friends activity (court and day), find friends, requests; can be hidden by a PostHog flag |
 | Stadium | `(tabs)/profile` | your figures (courts, boroughs, week streak), surfaces played drawn as courts, your top courts from your ranking, your courts by plays, points |
 
-Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*`, `moderation`.
+Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-username`, `account`, `friends/*` (including `friends/invite` and the full-screen `friends/qr`), `moderation`, `share-stamp` (modal), `u/[code]` (friend invite), `c/[id]` (redirects to `court/[id]`).
+
+## Links
+
+Universal links on playpaume.com (`app.json` `associatedDomains`, `site/.well-known/apple-app-site-association`), and the same paths on the `paume://` scheme. Parsing and building: `lib/share/links.ts`.
+
+| Link | Opens | Owner |
+| --- | --- | --- |
+| `https://playpaume.com/u/<code>` | Friend invite (`u/[code]`), see `docs/specs/social-safety.md` "Invite links" | share |
+| `https://playpaume.com/c/<court id>` | The court page (`c/[id]` redirects to `court/[id]`; private or unknown courts say "not in the public catalog") | share |
+| `https://playpaume.com/h/<code>` | A planned hit | hits |
+
+Without the app, each path opens a static page on playpaume.com that says what Paume is (the same page for every code or id). A link carries a random code or a public court id, never a username or a location. Analytics name these screens by route pattern and drop the code. New associated domains need a new binary, and the file must be live on playpaume.com before testing (check `https://app-site-association.cdn-apple.com/a/v1/playpaume.com`, Apple's cached copy).
+
+## Share
+
+- Friend invite: "Invite a friend" on the Friends tab, the requests screen and Stadium opens `friends/invite`: the link, Share link (the system share sheet with one line saying what Paume is), Show QR code (full screen, black on white), Make a new link.
+- Stamp: "Share stamp" on a verified check-in's result, and "Share your last stamp" on Stadium, open `share-stamp`, which shows the exact image first: the existing stamp (still), the wordmark and playpaume.com. Only Share makes the image (`react-native-view-shot`) and opens the share sheet (`expo-sharing`). It holds the username, the day and the court's public name, never a time or a location, and pending check-ins have none.
 
 ## Rules
 
@@ -24,7 +41,7 @@ Pushed screens: `court/[id]`, `checkin` (modal), `checkins`, `sign-in`, `choose-
 - A court page for a court the app has not loaded fetches it by id (`courts_by_id`) and shows a spinner, then the page. A failed fetch says so and offers Try again; "not in the public catalog" is only for a court the server answered without (private, removed, unknown).
 - Data stays fresh though native tabs stay mounted (`lib/data/refresh.ts`): a check-in refreshes your record and the court summary, a rating the court summary, a rank your list and the court summary, a username the profile, and sign-in or sign-out everything. Home, Map, Stadium, Ranked, the check-ins list and the court page also reload data older than 30 seconds when they come back into view, and the whole app does on returning to the foreground. Location is read again then too (never watched; a move under 50 m keeps the old center).
 - Signed out, nothing personal shows: Stadium, Ranked's own list and the court page's "You rank it" are gated on the session, and sign-out clears this phone's profile and ranking copies.
-- Sign-in and username setup carry `next`. With `next=checkin` (and the court hint), finishing either goes straight back to the check-in; a signed-in player without a username who taps Check in is sent to username setup this way. Stadium's "Choose a username" title and Settings both open username setup.
+- Sign-in and username setup carry `next`. With `next=invite` (and the code), finishing either goes back to the friend invite. With `next=checkin` (and the court hint), finishing either goes straight back to the check-in; a signed-in player without a username who taps Check in is sent to username setup this way. Stadium's "Choose a username" title and Settings both open username setup.
 - "lusi hic" is glossed in plain words where a new player first meets it: under the stamp on the check-in result, and on Stadium ("Latin for “played here”").
 
 ## Stadium

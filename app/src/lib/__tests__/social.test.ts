@@ -75,3 +75,16 @@ describe('social tab kill switch', () => {
     expect(readSocialTabVisible()).toBe(true);
   });
 });
+
+describe('invite link requests', () => {
+  it('lists requests from your invite link apart, for one-tap follow back', () => {
+    const { groupConnections } = jest.requireActual('@/lib/social/api');
+    const g = groupConnections([
+      { username: 'ben', kind: 'request', since: '', via: 'invite_link' },
+      { username: 'cat', kind: 'request', since: '', via: null },
+      { username: 'dee', kind: 'follower', since: '', via: 'invite_link' },
+    ]);
+    expect(g.requests).toEqual(['ben', 'cat']);
+    expect(g.invited).toEqual(['ben']);
+  });
+});

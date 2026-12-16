@@ -112,6 +112,11 @@ export default function RootLayout() {
           <Stack.Screen name="friends/find" options={{ title: 'Find friends', headerBackTitle: 'Back' }} />
           <Stack.Screen name="friends/age" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="friends/terms" options={{ title: '', presentation: 'modal' }} />
+          <Stack.Screen name="friends/invite" options={{ title: 'Invite a friend', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="friends/qr" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+          <Stack.Screen name="u/[code]" options={{ title: '', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="c/[id]" options={{ headerShown: false, animation: 'none' }} />
+          <Stack.Screen name="share-stamp" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="checkins" options={{ title: 'Check-ins', headerBackTitle: 'Back' }} />
           <Stack.Screen name="points" options={{ title: 'How points work', presentation: 'modal' }} />
           <Stack.Screen name="moderation" options={{ title: 'Moderation', headerBackTitle: 'Back' }} />
