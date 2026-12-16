@@ -27,7 +27,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 const mockRate = jest.fn();
-jest.mock('@/lib/ratings/api', () => ({ rateCourt: (...a: unknown[]) => mockRate(...a) }));
+const mockForm = jest.fn();
+jest.mock('@/lib/ratings/api', () => ({
+  rateCourt: (...a: unknown[]) => mockRate(...a),
+  loadRatingForm: (...a: unknown[]) => mockForm(...a),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -106,6 +110,8 @@ describe('rating screen', () => {
     mockRate.mockReset();
     mockBack.mockReset();
     mockReplace.mockReset();
+    mockForm.mockReset();
+    mockForm.mockResolvedValue(null);
   });
 
   it('asks only the meters that fit the court and saves the answers', async () => {
@@ -125,6 +131,43 @@ describe('rating screen', () => {
       expect(mockReplace).toHaveBeenCalledWith({ pathname: '/rank/[courtId]', params: { courtId: 'sample-mccarren' } }),
     );
     expect(mockRate).toHaveBeenCalledWith('ck1', { wait: 'under_15', surface: 4, amenities: { water: true } });
+  });
+
+  it('asks a bubble about air and temperature, a paid court about lead time, and never wind', async () => {
+    mockParams.value = { checkinId: 'ck2', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
+    mockForm.mockResolvedValue({ kind: 'bubble', access: 'pay_and_play', lit: true, surfaces: [] });
+    mockRate.mockResolvedValue({ ok: true });
+    await render(<RateScreen />);
+    expect(await screen.findByTestId('meter-Air-3')).toBeTruthy();
+    expect(mockForm).toHaveBeenCalledWith('ck2');
+    expect(screen.getByTestId('meter-Temperature-3')).toBeTruthy();
+    expect(screen.getByTestId('rate-lead')).toBeTruthy();
+    expect(screen.queryByTestId('meter-Wind-3')).toBeNull();
+    expect(screen.queryByTestId('rate-wait')).toBeNull();
+    await fireEvent.press(screen.getByTestId('rate-lead-1_2_days'));
+    await fireEvent.press(screen.getByTestId('meter-Air-2'));
+    await fireEvent.press(screen.getByTestId('rate-save'));
+    await waitFor(() => expect(mockRate).toHaveBeenCalledWith('ck2', { lead_time: '1_2_days', air: 2 }));
+  });
+
+  it('asks members-club guests whether they paid before booking and value', async () => {
+    mockParams.value = { checkinId: 'ck3', courtId: 'sample-mccarren', at: '2026-06-13T14:00:00-04:00' };
+    mockForm.mockResolvedValue({ kind: 'outdoor', access: 'members', lit: false, surfaces: ['hard', 'clay'] });
+    mockRate.mockResolvedValue({ ok: true });
+    await render(<RateScreen />);
+    expect(await screen.findByTestId('rate-paid')).toBeTruthy();
+    expect(screen.queryByTestId('meter-Value-3')).toBeNull();
+    await fireEvent.press(screen.getByTestId('rate-paid-yes'));
+    expect(screen.getByTestId('meter-Value-3')).toBeTruthy();
+    expect(screen.getByTestId('rate-lead')).toBeTruthy();
+    // Two surfaces at this venue: which one did you play?
+    await fireEvent.press(screen.getByTestId('rate-surface-played-clay'));
+    await fireEvent.press(screen.getByTestId('meter-Surface-5'));
+    await fireEvent.press(screen.getByTestId('meter-Value-4'));
+    await fireEvent.press(screen.getByTestId('rate-save'));
+    await waitFor(() =>
+      expect(mockRate).toHaveBeenCalledWith('ck3', { surface: 5, value: 4, paid: true, surface_played: 'clay' }),
+    );
   });
 
   it('says so when ratings are not open yet', async () => {

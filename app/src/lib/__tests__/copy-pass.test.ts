@@ -42,10 +42,12 @@ describe('how points work', () => {
   it('states the same numbers the server awards', () => {
     // The server alone awards points; this guards the explainer against drifting from it.
     const migration = (f: string) => readFileSync(join(__dirname, '../../../../supabase/migrations', f), 'utf8');
-    const sql = migration('20261214020000_checkins.sql');
+    // The latest award_checkin_points: venue-aware since ratings v2 (a venue counts once).
+    const sql = migration('20261225000000_ratings_v2.sql');
     expect(sql).toMatch(new RegExp(`'played', ${POINTS_PER_COURT_DAY}\\)`));
     expect(sql).toMatch(new RegExp(`'new_court', ${NEW_COURT_BONUS}\\)`));
-    expect(sql).toMatch(new RegExp(`v_courts_today >= ${SCORING_COURTS_PER_DAY} then`));
+    expect(sql).toMatch(new RegExp(`v_venues_today >= ${SCORING_COURTS_PER_DAY} then`));
+    expect(sql).toMatch(/interval '12 hours'/);
     // No points at private, closed or out-of-season courts (Rule 4).
     expect(migration('20261214000000_courts_catalog.sql')).toMatch(
       /court_scores_points[\s\S]*c\.status = 'open'[\s\S]*court_in_season/,
@@ -57,6 +59,7 @@ describe('how points work', () => {
     expect(text).toMatch(/10 points a day at each court/);
     expect(text).toMatch(/\+25 for a court new to you/);
     expect(text).toMatch(/a new court earns 35 points/);
+    expect(text).toMatch(/the bubble over them count as one court/);
     expect(text).toMatch(/Only 2 courts earn points on the same day/);
     expect(text).toMatch(/private, closed, or out of season earn no points/);
     expect(text).not.toMatch(/\u2014/);

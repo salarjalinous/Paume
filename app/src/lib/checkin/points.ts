@@ -1,8 +1,9 @@
 /**
  * How points work, in plain words (docs/specs/checkin.md section 5). The numbers mirror the
- * server's `award_checkin_points` and `court_scores_points`
- * (supabase/migrations/20261214020000_checkins.sql); the server alone awards points, and a
- * test reads the migration so this copy cannot drift from it.
+ * server's `award_checkin_points` (latest: supabase/migrations/20261225000000_ratings_v2.sql)
+ * and `court_scores_points`; the server alone awards points, and a test reads the migration
+ * so this copy cannot drift from it. A venue counts once: a park's courts and the bubble
+ * over them are one court here.
  */
 
 /** The first scoring check-in at a court on a day. */
@@ -25,7 +26,7 @@ export const POINTS_RULES: readonly PointsRule[] = [
     title: `+${NEW_COURT_BONUS} for a court new to you`,
     body: `The first time you check in at a court, you get ${NEW_COURT_BONUS} more, so a new court earns ${
       POINTS_PER_COURT_DAY + NEW_COURT_BONUS
-    } points.`,
+    } points. A park's courts and the bubble over them count as one court.`,
   },
   {
     id: 'cap',
