@@ -40,3 +40,12 @@ it('labels the target without exposing anything beyond username and court', () =
   expect(targetLabel(r({ preview: 'McCarren Park tennis courts' }))).toBe('Check-in by bob at McCarren Park tennis courts');
   expect(targetLabel(r({ target_kind: 'user', target_user: null }))).toBe('Account a deleted account');
 });
+
+it('labels a tip report with its words and court, and photo and brief reports plainly', () => {
+  expect(targetLabel(r({ target_kind: 'tip', preview: '"Net on 3 sags" at CR Parks' }))).toBe(
+    'Tip by bob: "Net on 3 sags" at CR Parks',
+  );
+  expect(targetLabel(r({ target_kind: 'photo', preview: 'CR Parks' }))).toBe('Photo by bob at CR Parks');
+  expect(targetLabel(r({ target_kind: 'brief', target_user: null }))).toBe('A court brief');
+  expect(actionsFor(r({ target_kind: 'tip' }))).toEqual(['dismiss', 'remove_content', 'suspend']);
+});

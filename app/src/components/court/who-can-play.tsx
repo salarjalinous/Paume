@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -20,6 +21,8 @@ type Props = {
   info: CourtAccessInfo;
   /** False while the details load: the headline shows, prices and links wait. */
   loaded: boolean;
+  /** What players say they paid (CrowdPrices), under the published prices. */
+  children?: ReactNode;
 };
 
 /**
@@ -28,7 +31,7 @@ type Props = {
  * left, the figure on the right, and where the prices came from and when at the foot
  * (docs/specs/court-access.md).
  */
-export function WhoCanPlay({ court, info, loaded }: Props) {
+export function WhoCanPlay({ court, info, loaded, children }: Props) {
   const links = accessLinks(court, info);
   const source = pricesSourceLine(info.prices);
 
@@ -90,6 +93,8 @@ export function WhoCanPlay({ court, info, loaded }: Props) {
           No published prices yet. Ask the venue.
         </ThemedText>
       ) : null}
+
+      {children}
 
       {links.length ? (
         <View style={styles.links}>

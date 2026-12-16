@@ -1,6 +1,6 @@
 # Social and safety
 
-Status: v1.2, 2026-12-16 (friends on courts and the grouped feed). v1.1 2026-12-16 (invite links added, founder decision 2026-12-16). v1 2026-12-14, ported from Fuit's approved Social v1 and adapted for courts. Owner: security-trust-lead.
+Status: v1.3, 2026-12-16 (tips on court pages: reports, holds, blocks; `court-reports.md`). v1.2, 2026-12-16 (friends on courts and the grouped feed). v1.1 2026-12-16 (invite links added, founder decision 2026-12-16). v1 2026-12-14, ported from Fuit's approved Social v1 and adapted for courts. Owner: security-trust-lead.
 
 ## Rules
 
@@ -9,8 +9,8 @@ Status: v1.2, 2026-12-16 (friends on courts and the grouped feed). v1.1 2026-12-
 3. Never shown: members clubs and schools (club membership is member data), courts a player muted ("home courts", `activity_court_mutes`; muting any row of a venue mutes the whole venue), hidden check-ins, removed check-ins, suspended or blocked accounts. A player mutes or unmutes a court from the check-ins list (Stadium, "Your courts", See all), with a confirmation; every check-in at a muted court reads "Court muted for friends".
 4. 18+ only: age band is one-way (Declared Age Range on iOS, birth year fallback); terms version `2026-12-14` accepted before any follow.
 5. Usernames and bios pass a text filter; reserved names cover Paume, tours, federations, and NYC Parks.
-6. Report any user or check-in; moderators get an in-app inbox and an email; suspension removes Social.
-7. Rate limits on find, follow, activity, the feed, court friends, reports, username checks, invite links and invite rotation.
+6. Report any user, check-in or tip; moderators get an in-app inbox and an email; suspension removes Social and hides the person's tips.
+7. Rate limits on find, follow, activity, the feed, court friends, reports, username checks, invite links and invite rotation, tips, condition and price reports, and usernames on court reports.
 
 ## Invite links
 
@@ -31,9 +31,17 @@ Every read below goes through `checkin_visible_to_friend`, the same predicate as
 3. Friends tab feed (`friends_feed`): one line per friend and day, "ben played McCarren Park and Central Park, Dec 12" (a venue once, by its name), each court a link, the last 30 days, 20 at a time with "Show earlier". With nothing to show, the empty state links to the invite screen. Report and block stay on every line (one check-in that day reports it, several report the person).
 4. Home keeps its short list from `friends_activity`.
 
+## Tips (public content, `docs/specs/court-reports.md`)
+
+1. Only players past the Social gate (18+, current terms, username, not suspended) leave tips, from their own verified check-in at that court in the last 7 days; one live tip per player per court; 140 characters, one line.
+2. Tips show with the month and, only to signed-in viewers past the Social gate, the username (others see "A player"), so usernames cannot be collected signed out; the username read is rate limited (300 an hour, 2000 a day, after which the page loads without names). A tip shows no sooner than its check-in would reach friends (rule 2 above), never at members clubs or schools, and never from a blocked person either way, a suspended account, or a check-in that is no longer verified.
+3. The word filter holds a matching tip instead of refusing it: the tip waits as `held`, and a report with no reporter ("word filter" in the inbox) files it for a moderator.
+4. Reports: sexual, stalking, privacy, harassment, hate and child safety hold a tip at once; any other reason holds it once 2 different people reported it. Dismissing the last open report on a held tip puts it back; "Take it down" removes it for good (the author sees "A moderator took this down"). Authors can delete their tip; the row stays hidden until the purge so an open report can still be reviewed.
+5. Nets, clay and price reports carry no text and never name anyone, so they need a verified check-in but not the Social gate (like ratings).
+
 ## Functions (all `security definer`, signed-in user only)
 
-`set_age_band`, `accept_terms`, `find_user`, `request_follow`, `respond_follow`, `end_follow`, `block_user`, `unblock_user`, `my_connections` (with `via`), `friends_activity`, `friends_feed`, `court_friends`, `report_content`, `report_user`, `my_invite_code`, `rotate_invite_code`, `invite_preview`, `redeem_invite`; moderators: `is_moderator`, `mod_reports`, `mod_act`. The tables themselves are closed to clients except own-row access to `activity_court_mutes` and own-row read of `friend_invites`.
+`set_age_band`, `accept_terms`, `find_user`, `request_follow`, `respond_follow`, `end_follow`, `block_user`, `unblock_user`, `my_connections` (with `via`), `friends_activity`, `friends_feed`, `court_friends`, `report_content`, `report_user`, `post_court_tip`, `delete_court_tip`, `report_court_condition`, `report_court_price`, `court_reports` (also signed out), `my_invite_code`, `rotate_invite_code`, `invite_preview`, `redeem_invite`; moderators: `is_moderator`, `mod_reports`, `mod_act`. The tables themselves are closed to clients except own-row access to `activity_court_mutes` and own-row read of `friend_invites`.
 
 ## Before public ratings ship
 

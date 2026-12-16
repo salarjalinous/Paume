@@ -66,6 +66,8 @@ export type AnalyticsEvents = {
   rank_compared: { verdict: Verdict; asked: number };
   /** A winter guide was opened. The guide, never a court in it. */
   guide_opened: { guide: GuideId };
+  /** A tip, a nets or clay report, or a price went through (docs/specs/court-reports.md). The kind only, never the court, words or price. */
+  court_report_sent: { kind: 'tip' | 'nets' | 'clay' | 'price' };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;

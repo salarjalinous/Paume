@@ -51,6 +51,7 @@ const SAMPLES: { [E in keyof AnalyticsEvents]: AnalyticsEvents[E] } = {
   rating_submitted: { kind: 'bubble', answered: 4 },
   rank_compared: { verdict: 'better', asked: 2 },
   guide_opened: { guide: 'bubbles' },
+  court_report_sent: { kind: 'nets' },
 };
 
 /**

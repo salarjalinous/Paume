@@ -12,7 +12,7 @@ export type ModReport = {
   id: string;
   created_at: string;
   status: ReportStatus;
-  target_kind: 'user' | 'checkin';
+  target_kind: 'user' | 'checkin' | 'photo' | 'brief' | 'tip';
   target_id: string;
   reason: string;
   details: string | null;
@@ -51,6 +51,10 @@ export const ACTION_LABELS: Record<ModAction, string> = {
 export function targetLabel(r: ModReport): string {
   const who = r.target_user ?? 'a deleted account';
   if (r.target_kind === 'checkin') return `Check-in by ${who}${r.preview ? ` at ${r.preview}` : ''}`;
+  // Tips preview their words and court; a tip the word filter held has "word filter" as the reporter.
+  if (r.target_kind === 'tip') return `Tip by ${who}${r.preview ? `: ${r.preview}` : ''}`;
+  if (r.target_kind === 'photo') return `Photo by ${who}${r.preview ? ` at ${r.preview}` : ''}`;
+  if (r.target_kind === 'brief') return 'A court brief';
   return `Account ${who}`;
 }
 
