@@ -52,7 +52,7 @@ import { rankLaterCourts } from '@/lib/ranking/rank-later';
 import { setAsideForLater } from '@/lib/ranking/set-aside';
 import { useMyRanking } from '@/lib/ranking/use-my-ranking';
 import { useSetAside } from '@/lib/ranking/use-set-aside';
-import { streakWeeks } from '@/lib/streak/weekly';
+import { streakDates, streakWeeks } from '@/lib/streak/weekly';
 
 const TILE_SURFACE: Record<SurfaceFamily, CourtSurface> = {
   clay: 'clay',
@@ -89,10 +89,7 @@ export default function ProfileScreen() {
   // NYC goals from verified check-ins only, computed on the phone and shown to nobody else.
   const goals = computeGoals(checkins, now);
   const firstTime = signedIn && record.mode === 'mine' && !checkins.length && !record.error;
-  const weeks = streakWeeks(
-    verified.map((c) => c.checkedInAt),
-    now,
-  );
+  const weeks = streakWeeks(streakDates(checkins), now);
   const points = record.mode === 'mine' ? record.points : 0;
   const theme = useTheme();
   const counts = surfaceCourtCounts(stadium.favorites);

@@ -20,12 +20,34 @@
 // account_deletions_due names: requests a hold delayed, runs that failed halfway, and accounts
 // whose owner said they are under 13. Deployed with --no-verify-jwt: this handler checks the
 // caller itself, a signed-in account (its own deletion only) or the cron secret.
+//
+// Sign in with Apple (apple.ts, Apple TN3194): for an account with an Apple identity, the app
+// signs in with Apple again and sends the fresh authorization code as apple_authorization_code.
+// The code is exchanged and the token revoked before the account is deleted, also when a hold
+// delays the deletion (the code expires in minutes, so it cannot wait). Revocation never blocks
+// a deletion: a missing secret, a missing code or an Apple error is counted in ops_counts
+// (apple_revoke_<outcome>) and the deletion goes on. The answer says apple_revoked: false, so the
+// app can tell the person how to remove Paume in their Apple ID settings. Queued deletions run
+// by pg_cron have no code and skip revocation.
+
+import type { RevokeOutcome } from './apple.ts';
+import { parseAuthorizationCode } from './apple.ts';
 
 /** The Vault secret is 32+ characters; anything shorter is refused before a database call. */
 const MIN_SECRET_LENGTH = 32;
 
+/** The caller; `apple` when the account has a Sign in with Apple identity (its Apple user id). */
+export interface Caller {
+  id: string;
+  apple?: { sub: string | null } | null;
+}
+
 export interface DeleteDeps {
-  userFromRequest(req: Request): Promise<{ id: string } | null>;
+  userFromRequest(req: Request): Promise<Caller | null>;
+  /** Exchanges the code and revokes Apple's token; never throws on Apple's errors (apple.ts). */
+  revokeApple(code: string | null, appleSub: string | null): Promise<RevokeOutcome>;
+  /** Adds one to a daily ops counter (bump_ops_count). */
+  count(name: string): Promise<void>;
   /** Records the request; 'held' while a legal hold runs (account_deletion_begin). */
   begin(userId: string): Promise<'ok' | 'held' | 'gone'>;
   /** Whether an x-cron-secret header matches the Vault secret (cron_secret_ok). */
@@ -44,6 +66,8 @@ export interface DeleteDeps {
 export const PAGE = 1000;
 // Accounts one cron run deletes at most.
 export const QUEUE_BATCH = 20;
+// The request body holds at most an authorization code.
+const MAX_BODY_BYTES = 4096;
 
 /** What the app shows when a hold stops a deletion. Plain, and true: the request is kept. */
 export const HELD_MESSAGE =
@@ -74,11 +98,42 @@ export async function handleDelete(req: Request, deps: DeleteDeps): Promise<Resp
 
   const user = await deps.userFromRequest(req);
   if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
-  if ((await deps.begin(user.id)) === 'held') {
-    return Response.json({ error: 'held', message: HELD_MESSAGE }, { status: 409 });
+  const code = await authorizationCode(req);
+  const held = (await deps.begin(user.id)) === 'held';
+  const apple = user.apple ? { apple_revoked: await revokeApple(user.apple.sub, code, deps) } : {};
+  if (held) {
+    return Response.json({ error: 'held', message: HELD_MESSAGE, ...apple }, { status: 409 });
   }
   await deleteAccount(user.id, deps);
-  return Response.json({ deleted: true });
+  return Response.json({ deleted: true, ...apple });
+}
+
+/** apple_authorization_code from a JSON body, or null (older apps send no body). */
+async function authorizationCode(req: Request): Promise<string | null> {
+  try {
+    const text = await req.text();
+    if (!text || text.length > MAX_BODY_BYTES) return null;
+    return parseAuthorizationCode(JSON.parse(text)?.apple_authorization_code);
+  } catch {
+    return null;
+  }
+}
+
+/** True when Apple confirmed the revocation. Never throws: deletion goes on whatever happens. */
+async function revokeApple(sub: string | null, code: string | null, deps: DeleteDeps): Promise<boolean> {
+  let outcome: RevokeOutcome;
+  try {
+    outcome = await deps.revokeApple(code, sub);
+  } catch {
+    outcome = 'failed';
+  }
+  if (outcome !== 'revoked') console.warn(`delete-account: Sign in with Apple not revoked (${outcome})`);
+  try {
+    await deps.count(`apple_revoke_${outcome}`);
+  } catch {
+    // A counter is never worth a failed deletion.
+  }
+  return outcome === 'revoked';
 }
 
 async function deleteAccount(userId: string, deps: DeleteDeps): Promise<void> {

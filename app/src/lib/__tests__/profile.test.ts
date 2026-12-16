@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import * as AppleAuthentication from 'expo-apple-authentication';
+
 import { AccountDeletionHeld, deleteAccount, loadProfile, signOut } from '@/lib/auth/profile';
 
 import { captureAnalytics, expectNoPlace } from '@/__tests__/support/analytics';
@@ -10,19 +12,32 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 const mockQuery: { result: { data: unknown; error: unknown } } = { result: { data: null, error: null } };
 const mockSignOut = jest.fn(async () => ({ error: null }));
-const mockInvoke = jest.fn(async () => ({ error: null }));
+const mockInvoke = jest.fn(async (..._args: unknown[]) => ({ data: null as unknown, error: null as unknown }));
+const mockSession: { user: unknown } = { user: null };
+jest.mock('expo-apple-authentication', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  signInAsync: jest.fn(async () => ({ authorizationCode: 'fresh-code', identityToken: 'id' })),
+}));
 jest.mock('@/lib/supabase', () => {
   const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => mockQuery.result };
   return {
     getSupabase: () => ({
       from: () => chain,
-      auth: { signOut: mockSignOut, getSession: async () => ({ data: { session: null } }) },
+      auth: {
+        signOut: mockSignOut,
+        getSession: async () => ({ data: { session: mockSession.user ? { user: mockSession.user } : null } }),
+      },
       functions: { invoke: mockInvoke },
     }),
   };
 });
 
-beforeEach(() => AsyncStorage.clear());
+beforeEach(() => {
+  mockSession.user = null;
+  mockInvoke.mockClear();
+  (AppleAuthentication.signInAsync as jest.Mock).mockClear();
+  return AsyncStorage.clear();
+});
 
 it('falls back to the last loaded profile for the same user when offline', async () => {
   mockQuery.result = { data: { id: 'u1', username: 'salar', created_at: '2026-12-13T20:00:00Z' }, error: null };
@@ -107,4 +122,43 @@ it('a legal hold stops the deletion with the server\'s message and keeps the pho
   } finally {
     analytics.restore();
   }
+});
+
+describe('Sign in with Apple revocation', () => {
+  const appleUser = { id: 'u1', identities: [{ provider: 'apple' }], app_metadata: { providers: ['apple'] } };
+
+  it('an Apple account signs in with Apple again and sends the fresh code with the request', async () => {
+    mockSession.user = appleUser;
+    mockInvoke.mockImplementationOnce(async () => ({ data: { deleted: true, apple_revoked: true }, error: null }));
+    expect(await deleteAccount({ revokeApple: true })).toEqual({ appleRevoked: true });
+    expect(AppleAuthentication.signInAsync).toHaveBeenCalledWith({ requestedScopes: [] });
+    expect(mockInvoke).toHaveBeenCalledWith('delete-account', {
+      method: 'POST',
+      body: { apple_authorization_code: 'fresh-code' },
+    });
+  });
+
+  it('canceling the Apple sheet still deletes, and the app learns Paume is still on the Apple ID', async () => {
+    mockSession.user = appleUser;
+    (AppleAuthentication.signInAsync as jest.Mock).mockImplementationOnce(async () => {
+      throw Object.assign(new Error('canceled'), { code: 'ERR_REQUEST_CANCELED' });
+    });
+    mockInvoke.mockImplementationOnce(async () => ({ data: { deleted: true, apple_revoked: false }, error: null }));
+    expect(await deleteAccount({ revokeApple: true })).toEqual({ appleRevoked: false });
+    expect(mockInvoke).toHaveBeenCalledWith('delete-account', { method: 'POST' });
+    expect(mockSignOut).toHaveBeenCalled();
+  });
+
+  it('a Google account never sees the Apple sheet', async () => {
+    mockSession.user = { id: 'u1', identities: [{ provider: 'google' }], app_metadata: { providers: ['google'] } };
+    expect(await deleteAccount({ revokeApple: true })).toEqual({ appleRevoked: null });
+    expect(AppleAuthentication.signInAsync).not.toHaveBeenCalled();
+    expect(mockInvoke).toHaveBeenCalledWith('delete-account', { method: 'POST' });
+  });
+
+  it('without revokeApple (the under-13 path) no sheet opens', async () => {
+    mockSession.user = appleUser;
+    await deleteAccount();
+    expect(AppleAuthentication.signInAsync).not.toHaveBeenCalled();
+  });
 });

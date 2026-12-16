@@ -5,6 +5,7 @@ import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import { useSession } from '@/lib/auth/session';
 import type { CourtSurface } from '@/lib/courts/types';
 import { reportHit } from '@/lib/hits/api';
+import { acceptCurrentTerms, currentTermsVersion } from '@/lib/legal/terms';
 import type { ActivityItem } from '@/lib/social/activity';
 import { getSupabase } from '@/lib/supabase';
 import { REPORT_PROMISE } from '@/lib/social/rules';
@@ -14,23 +15,36 @@ import { REPORT_PROMISE } from '@/lib/social/rules';
  * that acts only as the signed-in user; the tables are closed to clients.
  */
 
-/** Version of the community terms the user accepts before using Social. */
+/**
+ * The terms version this build was written against. The server's current_terms_version is the
+ * source of truth (lib/legal/terms.ts); this is only the fallback when it cannot be read.
+ */
 export const TERMS_VERSION = '2026-12-14';
 
 export type AgeBand = 'under_13' | '13_17' | '18_plus';
 export type SocialGate = 'suspended' | 'needs_username' | 'needs_age' | 'under_18' | 'needs_terms' | 'ready';
 
-export function socialGate(p: {
+type GateProfile = {
   username: string | null;
   age_band: AgeBand | null;
   terms_accepted_at: string | null;
+  terms_version?: string | null;
   suspended_at?: string | null;
-}): SocialGate {
+};
+
+/** Whether the profile agreed to the current terms version (recorded at sign-in since 2026-12-16). */
+export function termsCurrent(p: GateProfile, currentVersion: string = TERMS_VERSION): boolean {
+  if (!p.terms_accepted_at) return false;
+  // Rows read without the version column fall back to the date alone.
+  return p.terms_version === undefined || p.terms_version === currentVersion;
+}
+
+export function socialGate(p: GateProfile, currentVersion: string = TERMS_VERSION): SocialGate {
   if (p.suspended_at) return 'suspended';
   if (!p.username) return 'needs_username';
   if (!p.age_band) return 'needs_age';
   if (p.age_band !== '18_plus') return 'under_18';
-  if (!p.terms_accepted_at) return 'needs_terms';
+  if (!termsCurrent(p, currentVersion)) return 'needs_terms';
   return 'ready';
 }
 
@@ -134,25 +148,37 @@ export function friendlyError(message: string): string {
 }
 
 /** The signed-in user's social gate, refreshed whenever the screen regains focus. */
-export function useSocialGate(): { gate: SocialGate | undefined; reload: () => Promise<void> } {
+export function useSocialGate(): {
+  gate: SocialGate | undefined;
+  /** Whether the current terms are agreed (normally at sign-in); the gate then asks only the age. */
+  termsAccepted: boolean | undefined;
+  reload: () => Promise<void>;
+} {
   const session = useSession();
   const [gate, setGate] = useState<SocialGate | undefined>(undefined);
+  const [termsAccepted, setTermsAccepted] = useState<boolean | undefined>(undefined);
   const reload = useCallback(async () => {
     const supabase = getSupabase();
     if (!session || !supabase) return;
-    const { data } = await supabase
-      .from('profiles')
-      .select('username, age_band, terms_accepted_at, suspended_at')
-      .eq('id', session.user.id)
-      .maybeSingle();
-    if (data) setGate(socialGate(data as Parameters<typeof socialGate>[0]));
+    const [{ data }, current] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('username, age_band, terms_accepted_at, terms_version, suspended_at')
+        .eq('id', session.user.id)
+        .maybeSingle(),
+      currentTermsVersion().catch(() => TERMS_VERSION),
+    ]);
+    if (data) {
+      setGate(socialGate(data as GateProfile, current));
+      setTermsAccepted(termsCurrent(data as GateProfile, current));
+    }
   }, [session]);
   useFocusEffect(
     useCallback(() => {
       reload();
     }, [reload]),
   );
-  return { gate: session ? gate : undefined, reload };
+  return { gate: session ? gate : undefined, termsAccepted: session ? termsAccepted : undefined, reload };
 }
 
 /** Connections (requests, friends), loaded when the gate is ready. The feed is useFriendsFeed. */
@@ -239,7 +265,8 @@ export async function loadMutedCourts(): Promise<string[]> {
   return ((data ?? []) as { court_id: string }[]).map((r) => r.court_id);
 }
 
-export const acceptTerms = () => rpc<void>('accept_terms', { p_version: TERMS_VERSION });
+/** Agreement to the server's current terms version (lib/legal/terms.ts). */
+export const acceptTerms = () => acceptCurrentTerms();
 /** What a player who says they are under 13 is told as the account goes (the privacy policy's promise). */
 export const UNDER_13_MESSAGE = 'Paume is for people 13 and over. We have deleted this account.';
 

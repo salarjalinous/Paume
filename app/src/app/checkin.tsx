@@ -25,7 +25,7 @@ import { useMyRecord } from '@/lib/checkin/mine';
 import type { CheckinSignals } from '@/lib/checkin/types';
 import { computeGoals, goalCelebration, type Goal } from '@/lib/goals/goals';
 import { accountStepParams } from '@/lib/navigation';
-import { extendedStreak } from '@/lib/streak/weekly';
+import { extendedStreak, streakDates } from '@/lib/streak/weekly';
 import { formatDistance } from '@/lib/geo/format';
 import {
   checkinSwapNotice,
@@ -176,11 +176,8 @@ export default function CheckinScreen() {
         new_court: result.new_court,
       });
       // The first verified check-in of a week extends the streak: only the week count goes out.
-      if (result.status === 'verified' && recordBefore) {
-        const weeks = extendedStreak(
-          recordBefore.filter((c) => c.status === 'verified').map((c) => c.checkedInAt),
-          new Date(checkedInAt),
-        );
+      if (result.status === 'verified' && !result.reasons.includes('review_mode') && recordBefore) {
+        const weeks = extendedStreak(streakDates(recordBefore), new Date(checkedInAt));
         if (weeks !== null) track('streak_extended', { weeks });
       }
       setState({ kind: 'done', result });

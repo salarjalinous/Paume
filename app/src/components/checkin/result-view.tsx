@@ -110,7 +110,9 @@ export function ResultView({
 
   const status = statusLine(r.status, r.repeat, r.reasons);
   const points = pointsLine(r);
-  const canRate = r.status === 'verified' && r.checkin_id !== null && onRate !== undefined;
+  // Review-mode check-ins (App Review accounts) never open a rating (docs/specs/checkin.md 4.3).
+  const canRate =
+    r.status === 'verified' && !r.reasons.includes('review_mode') && r.checkin_id !== null && onRate !== undefined;
   const court = r.court;
   const elsewhere = recordedElsewhereLine(r, tappedName);
   const shareable = stampShareProps({ username, status: r.status, playedOn: r.played_on, courtName: court.name });

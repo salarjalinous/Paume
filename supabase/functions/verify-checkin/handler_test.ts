@@ -1,6 +1,15 @@
 import { assertEquals } from '@std/assert';
 
-import { type Deps, fixAgeSeconds, handleVerify, parseSignals, sha256Hex, type Signals } from './handler.ts';
+import {
+  type Deps,
+  fixAgeSeconds,
+  handleVerify,
+  MAX_REVIEW_ACCOUNTS,
+  parseSignals,
+  reviewAccountIds,
+  sha256Hex,
+  type Signals,
+} from './handler.ts';
 
 const A = '00000000-0000-4000-8000-0000000000aa';
 const B = '00000000-0000-4000-8000-0000000000bb';
@@ -21,6 +30,9 @@ interface World {
   pointsReason?: string | null;
   dbPoints?: number;
   lastCheckin?: { at: string; lat: number; lng: number };
+  review?: boolean;
+  /** What review_checkin_court answers: the tapped court when public and open today. */
+  reviewCourts?: Record<string, string>;
 }
 
 function fakeDeps(over: Partial<World> = {}): { deps: Deps; world: World } {
@@ -52,6 +64,12 @@ function fakeDeps(over: Partial<World> = {}): { deps: Deps; world: World } {
           account_created_at: '2026-12-01T00:00:00Z',
         }],
         checkin_candidates: world.candidates,
+        review_checkin_court: (() => {
+          const id = args.p_court_id as string;
+          const name = world.reviewCourts?.[id];
+          return name ? [{ court_id: id, court_name: name, venue_id: null }] : [];
+        })(),
+        bump_ops_count: null,
         record_checkin: [{
           checkin_id: 'k1',
           played_on: '2027-01-10',
@@ -66,6 +84,7 @@ function fakeDeps(over: Partial<World> = {}): { deps: Deps; world: World } {
       return Promise.resolve(out[fn] as T);
     },
     isTrustedTester: () => !!world.trusted,
+    isReviewAccount: () => !!world.review,
     verifyAttest: (input) => {
       world.attestSeen.push(input.clientData);
       return Promise.resolve(world.attest);
@@ -267,4 +286,97 @@ Deno.test('input validation', async () => {
   assertEquals(typeof parseSignals(JSON.stringify(signals({ court_id: 'nope' }))), 'string');
   assertEquals(fixAgeSeconds('2027-01-10T14:59:50Z', NOW), 10);
   assertEquals(fixAgeSeconds(undefined, NOW), null);
+});
+
+// App Review mode (docs/specs/checkin.md section 4.3) ------------------------------------------
+
+const FAR = {
+  lat: 37.3349,
+  lng: -122.009,
+  accuracy_m: 12,
+  at: new Date(NOW.getTime() - 8_000).toISOString(),
+  mocked: false,
+};
+const reviewWorld = (over: Partial<World> = {}) =>
+  fakeDeps({
+    review: true,
+    candidates: [],
+    attest: 'unavailable',
+    reviewCourts: { [A]: 'Central Park Tennis Center' },
+    dbPoints: 0,
+    pointsReason: 'review_mode',
+    ...over,
+  });
+
+Deno.test('review mode: a review account far from New York is checked in at the tapped open court, verified, no points', async () => {
+  const { deps, world } = reviewWorld();
+  const body = await (await handleVerify(request(signals({ fix: FAR }), null), deps)).json();
+  assertEquals(body.status, 'verified');
+  assertEquals(body.reasons, ['review_mode']);
+  assertEquals(body.court, { id: A, name: 'Central Park Tennis Center' });
+  assertEquals([body.points, body.points_reason, body.hint_used], [0, 'review_mode', true]);
+  const rec = world.calls.find(([fn]) => fn === 'record_checkin')![1];
+  assertEquals([rec.p_court_id, rec.p_status, rec.p_reasons, rec.p_score], [A, 'verified', ['review_mode'], 0]);
+  assertEquals((rec.p_signals as Record<string, unknown>).review_mode, true);
+  assertEquals(world.calls.find(([fn]) => fn === 'review_checkin_court')![1], { p_court_id: A });
+  assertEquals(world.calls.find(([fn]) => fn === 'bump_ops_count')![1], { p_name: 'review_mode_checkin' });
+});
+
+Deno.test('review mode: even at the court, a review account never takes the scoring path', async () => {
+  const { deps, world } = reviewWorld({ candidates: fakeDeps().world.candidates, attest: 'valid' });
+  const body = await (await handleVerify(request(signals()), deps)).json();
+  assertEquals([body.status, body.reasons], ['verified', ['review_mode']]);
+  assertEquals(world.calls.find(([fn]) => fn === 'record_checkin')![1].p_reasons, ['review_mode']);
+});
+
+Deno.test('review mode: a closed, private or unknown court is refused', async () => {
+  const { deps, world } = reviewWorld({ reviewCourts: {} });
+  const body = await (await handleVerify(request(signals({ fix: FAR }), null), deps)).json();
+  assertEquals([body.status, body.reasons, body.court], ['rejected', ['review_court_unavailable'], null]);
+  assertEquals(world.calls.find(([fn]) => fn === 'record_checkin')![1].p_status, 'rejected');
+  assertEquals(world.calls.some(([fn]) => fn === 'bump_ops_count'), false);
+});
+
+Deno.test('review mode: no tapped court and nothing nearby is refused without a court lookup', async () => {
+  const { deps, world } = reviewWorld();
+  const body = await (await handleVerify(request(signals({ fix: FAR, court_id: null }), null), deps)).json();
+  assertEquals([body.status, body.reasons], ['rejected', ['review_court_unavailable']]);
+  assertEquals(world.calls.some(([fn]) => fn === 'review_checkin_court'), false);
+});
+
+Deno.test('review mode: a simulated fix, a used session and a failing assertion still reject', async () => {
+  const mocked = reviewWorld();
+  assertEquals(
+    (await (await handleVerify(request(signals({ fix: { ...FAR, mocked: true } }), null), mocked.deps)).json())
+      .reasons,
+    ['mock_location'],
+  );
+  const used = reviewWorld({ session: 'used' });
+  assertEquals((await (await handleVerify(request(signals({ fix: FAR }), null), used.deps)).json()).reasons, [
+    'session_used',
+  ]);
+  const bad = reviewWorld({ attest: 'invalid' });
+  assertEquals((await (await handleVerify(request(signals({ fix: FAR })), bad.deps)).json()).reasons, [
+    'attest_invalid',
+  ]);
+});
+
+Deno.test('review mode: a player far from every court is still not at a court', async () => {
+  const { deps, world } = fakeDeps({ candidates: [], reviewCourts: { [A]: 'Central Park Tennis Center' } });
+  const body = await (await handleVerify(request(signals({ fix: FAR })), deps)).json();
+  assertEquals([body.status, body.reasons], ['rejected', ['not_at_court']]);
+  assertEquals(world.calls.some(([fn]) => fn === 'review_checkin_court'), false);
+});
+
+Deno.test('REVIEW_ACCOUNT_IDS: user ids only, and a long list turns review mode off', () => {
+  const ids = Array.from(
+    { length: MAX_REVIEW_ACCOUNTS + 1 },
+    (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+  );
+  assertEquals([...reviewAccountIds(` ${A.toUpperCase()} , not-an-id,,${B}`)], [A, B]);
+  assertEquals(reviewAccountIds(undefined).size, 0);
+  assertEquals(reviewAccountIds(ids.slice(0, MAX_REVIEW_ACCOUNTS).join(',')).size, MAX_REVIEW_ACCOUNTS);
+  const warned: string[] = [];
+  assertEquals(reviewAccountIds(ids.join(','), (m) => warned.push(m)).size, 0);
+  assertEquals(warned.length, 1);
 });

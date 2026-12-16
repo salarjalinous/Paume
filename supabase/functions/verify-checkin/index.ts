@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { attestConfig } from '../_shared/attest-config.ts';
 import { makeVerifyAttest } from './attest.ts';
-import { handleVerify } from './handler.ts';
+import { handleVerify, reviewAccountIds } from './handler.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -12,6 +12,9 @@ const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const trustedTesters = new Set(
   (Deno.env.get('TRUSTED_TESTER_IDS') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 );
+// App Review accounts (docs/specs/checkin.md section 4.3): comma-separated auth user ids, at most
+// five. Only the accounts named in the App Store review notes; never a player.
+const reviewAccounts = reviewAccountIds(Deno.env.get('REVIEW_ACCOUNT_IDS'), (msg) => console.error(msg));
 const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
 const verifyAttest = makeVerifyAttest(attestConfig((k) => Deno.env.get(k)), {
@@ -53,6 +56,7 @@ Deno.serve((req) =>
       return data;
     },
     isTrustedTester: (id) => trustedTesters.has(id),
+    isReviewAccount: (id) => reviewAccounts.has(id.toLowerCase()),
     verifyAttest,
   })
 );

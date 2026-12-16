@@ -60,6 +60,17 @@ Response:
 
 `status` and `reasons` are the database's final word: `record_checkin` may lower verified to pending (`fast_travel`) and adds a points reason code. `points_reason` says why a verified check-in earned 0 points (section 5); null when it scored, for repeats, and for pending or rejected check-ins.
 
+### 4.3 App Review mode (founder approval 2026-12-16 18:03Z)
+
+App Review tests from outside New York, so a normal check-in can never verify for a reviewer. For accounts named in the `REVIEW_ACCOUNT_IDS` function secret (comma-separated auth user ids of the review accounts given in the App Store review notes, at most 5; a longer list or a value that is not a user id turns it off), `verify-checkin` uses `scoreReviewCheckin` instead of the normal scoring:
+
+- The check-in lands on the court the reviewer tapped (or, with none tapped, the nearest candidate), whatever the distance, when `review_checkin_court` says it is listed in public, approved, open, in season, and public, permit or pay-and-play (never a members club, school or private court). Hours are not checked (review runs in other time zones). Otherwise it is rejected with `review_court_unavailable`.
+- It still needs a location fix and a live session: a simulated fix, a used or expired session, a failing App Attest assertion and the hourly cap still reject. App Attest is skipped the way `TRUSTED_TESTER_IDS` skips it. The travel speed check is skipped.
+- It is recorded as `verified` with the single reason `review_mode`, score 0, and `review_mode: true` in signals. The precise fix is kept and purged like any other (30 days).
+- It is the reviewer's own record only: the stamp, Stadium and the check-ins list. The database leaves it out through `checkin_counts(status, reasons)`: no points (`points_reason` `review_mode`), no rating, rating form or rate nudge, no ranking (so no top courts), no tips, condition, price or busyness reports, no gallery or friends photos, no friends activity, feed or court-page friends, no streak (server reminder and the app's streak count), and no typical busyness or court play count. `supabase/tests/review_mode_test.sql` lists every function that still compares a status to `'verified'` directly, so a new one has to choose.
+- Every use is logged by `verify-checkin` with the account id, and counted per day in `ops_counts` (`review_mode_checkin`).
+- Never for players: the secret holds only the review accounts, and the founder removes them after approval if they are not needed for later reviews.
+
 ## 5. Data and rules
 
 - `checkins`: one live (verified or pending) check-in per player, court, and New York day; a repeat returns the first.
@@ -73,6 +84,7 @@ Response:
 | `outside_hours` | Checked in outside the court's opening hours (below) | "No points outside the venue's opening hours." |
 | `points_cooldown` | A scoring check-in at the same venue (any of its rows) within 12 hours either side, which covers the midnight double (23:50 and 00:10 at one court) and queued check-ins that arrive out of order | "A court earns points once every 12 hours." |
 | `daily_court_cap` | Two venues already scored that New York day | "Points come from 2 courts a day." |
+| `review_mode` | An App Review account's check-in (section 4.3) | "App Review accounts earn no points." |
 
   A cooldown check-in does not use one of the day's two scoring courts. A reviewer confirming a pending check-in (`confirm_checkin`) runs the same rules.
 - Opening hours: `courts.hours` (jsonb, nullable), New York local time:
@@ -103,6 +115,8 @@ Response:
 | Account deleted | Check-ins, points, locations cascade |
 | Wrong court recorded | "Delete check-in" in the check-ins list, with one plain confirm; points come off, the rating is withdrawn |
 | Delete, then check in again at the same court within 12 hours | Allowed, verified, no points (`points_cooldown`) |
+| App Review account checks in from California | Verified at the tapped open court with `review_mode`, nothing public, no points (section 4.3) |
+| App Review account taps a closed outdoor Parks court in winter | Rejected `review_court_unavailable`: "Pick an open court, such as an indoor or bubble court in winter." |
 | Prospect Park Tennis Center (green clay and hard) | "Which surface did you play?" on the result; Stadium counts the answer only |
 
 ## 7. Follow-ups (agent-sized)

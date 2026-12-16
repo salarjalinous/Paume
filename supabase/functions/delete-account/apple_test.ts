@@ -1,0 +1,184 @@
+import { assertEquals } from '@std/assert';
+
+import {
+  APPLE_REVOKE_URL,
+  APPLE_TOKEN_URL,
+  type AppleConfig,
+  appleConfig,
+  clientSecret,
+  parseAuthorizationCode,
+  revokeAppleTokens,
+} from './apple.ts';
+
+const NOW = new Date('2027-01-05T15:00:00Z');
+const CODE = 'c1a2b3.0.abcd.EFGH';
+
+const b64 = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const fakeIdToken = (sub: string) => `x.${btoa(JSON.stringify({ iss: 'https://appleid.apple.com', sub }))}.y`;
+
+/** A fresh P-256 key in .p8 form (PKCS #8 PEM), like the one Apple lets you download once. */
+async function testKey(): Promise<{ cfg: AppleConfig; publicKey: CryptoKey }> {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const der = b64(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  const pem = `-----BEGIN PRIVATE KEY-----\n${der.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----`;
+  return {
+    cfg: { teamId: 'TEAM123456', keyId: 'KEY1234567', privateKeyPem: pem, clientId: 'app.paume.mobile' },
+    publicKey: pair.publicKey,
+  };
+}
+
+type Call = { url: string; form: Record<string, string> };
+
+function fakeApple(answers: Array<Response | Error>): { fetch: typeof fetch; calls: Call[] } {
+  const calls: Call[] = [];
+  const f = (input: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(input), form: Object.fromEntries(new URLSearchParams(String(init?.body))) });
+    const next = answers.shift();
+    if (!next) throw new Error('unexpected Apple call');
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+  };
+  return { fetch: f as typeof fetch, calls };
+}
+
+const tokens = (over: Record<string, unknown> = {}) =>
+  Response.json({
+    access_token: 'access-AAA',
+    refresh_token: 'refresh-RRR',
+    id_token: fakeIdToken('apple-sub-1'),
+    token_type: 'Bearer',
+    ...over,
+  });
+
+Deno.test('the client secret is an ES256 JWT Apple accepts: kid, iss, aud, sub, short exp, valid signature', async () => {
+  const { cfg, publicKey } = await testKey();
+  const jwt = await clientSecret(cfg, NOW);
+  const [h, p, sig] = jwt.split('.');
+  assertEquals(JSON.parse(new TextDecoder().decode(unb64url(h))), { alg: 'ES256', kid: 'KEY1234567' });
+  const iat = Math.floor(NOW.getTime() / 1000);
+  assertEquals(JSON.parse(new TextDecoder().decode(unb64url(p))), {
+    iss: 'TEAM123456',
+    iat,
+    exp: iat + 300,
+    aud: 'https://appleid.apple.com',
+    sub: 'app.paume.mobile',
+  });
+  const ok = await crypto.subtle.verify(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    publicKey,
+    unb64url(sig),
+    new TextEncoder().encode(`${h}.${p}`),
+  );
+  assertEquals(ok, true);
+});
+
+Deno.test('exchanges the code, then revokes the refresh token', async () => {
+  const { cfg } = await testKey();
+  const apple = fakeApple([tokens(), new Response(null, { status: 200 })]);
+  const out = await revokeAppleTokens({ cfg, code: CODE, appleSub: 'apple-sub-1', now: NOW, fetch: apple.fetch });
+  assertEquals(out, 'revoked');
+  assertEquals(apple.calls.map((c) => c.url), [APPLE_TOKEN_URL, APPLE_REVOKE_URL]);
+  const [exchange, revoke] = apple.calls.map((c) => c.form);
+  assertEquals(
+    [exchange.client_id, exchange.code, exchange.grant_type, exchange.client_secret.split('.').length],
+    ['app.paume.mobile', CODE, 'authorization_code', 3],
+  );
+  assertEquals('redirect_uri' in exchange, false);
+  assertEquals([revoke.client_id, revoke.token, revoke.token_type_hint], [
+    'app.paume.mobile',
+    'refresh-RRR',
+    'refresh_token',
+  ]);
+});
+
+Deno.test('with no refresh token, the access token is revoked', async () => {
+  const { cfg } = await testKey();
+  const apple = fakeApple([tokens({ refresh_token: undefined }), new Response(null, { status: 200 })]);
+  assertEquals(await revokeAppleTokens({ cfg, code: CODE, appleSub: null, now: NOW, fetch: apple.fetch }), 'revoked');
+  assertEquals([apple.calls[1].form.token, apple.calls[1].form.token_type_hint], ['access-AAA', 'access_token']);
+});
+
+Deno.test('a code for another Apple ID is not revoked', async () => {
+  const { cfg } = await testKey();
+  const apple = fakeApple([tokens({ id_token: fakeIdToken('someone-else') })]);
+  assertEquals(
+    await revokeAppleTokens({ cfg, code: CODE, appleSub: 'apple-sub-1', now: NOW, fetch: apple.fetch, log: () => {} }),
+    'mismatch',
+  );
+  assertEquals(apple.calls.length, 1);
+});
+
+Deno.test('Apple errors and network failures come back as failed, and the log never holds a code or token', async () => {
+  const { cfg } = await testKey();
+  const cases: Array<Array<Response | Error>> = [
+    [Response.json({ error: 'invalid_grant' }, { status: 400 })],
+    [tokens(), Response.json({ error: 'invalid_client' }, { status: 400 })],
+    [new TypeError(`network down near ${CODE}`)],
+    [Response.json({ token_type: 'Bearer' })],
+  ];
+  for (const answers of cases) {
+    const lines: string[] = [];
+    const apple = fakeApple(answers);
+    const out = await revokeAppleTokens({
+      cfg,
+      code: CODE,
+      appleSub: 'apple-sub-1',
+      now: NOW,
+      fetch: apple.fetch,
+      log: (m) => lines.push(m),
+    });
+    assertEquals(out, 'failed');
+    const text = lines.join('\n');
+    for (const secret of [CODE, 'refresh-RRR', 'access-AAA', apple.calls[0].form.client_secret]) {
+      assertEquals(text.includes(secret), false, `logged ${secret}`);
+    }
+  }
+});
+
+Deno.test('a bad key is a failure, not a crash', async () => {
+  const { cfg } = await testKey();
+  const apple = fakeApple([]);
+  const out = await revokeAppleTokens({
+    cfg: { ...cfg, privateKeyPem: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----' },
+    code: CODE,
+    appleSub: null,
+    now: NOW,
+    fetch: apple.fetch,
+    log: () => {},
+  });
+  assertEquals([out, apple.calls.length], ['failed', 0]);
+});
+
+Deno.test('missing secrets or a missing code never call Apple', async () => {
+  const { cfg } = await testKey();
+  const apple = fakeApple([]);
+  assertEquals(
+    await revokeAppleTokens({ cfg: null, code: CODE, appleSub: null, now: NOW, fetch: apple.fetch }),
+    'not_configured',
+  );
+  assertEquals(await revokeAppleTokens({ cfg, code: null, appleSub: null, now: NOW, fetch: apple.fetch }), 'no_code');
+  assertEquals(apple.calls.length, 0);
+});
+
+Deno.test('appleConfig needs all four secrets and accepts a p8 pasted with literal newlines', () => {
+  const env: Record<string, string> = {
+    APPLE_TEAM_ID: 'TEAM123456',
+    APPLE_SIGNIN_KEY_ID: 'KEY1234567',
+    APPLE_SIGNIN_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----\\nAAAA\\n-----END PRIVATE KEY-----',
+    APPLE_SIGNIN_CLIENT_ID: 'app.paume.mobile',
+  };
+  assertEquals(
+    appleConfig((k) => env[k])?.privateKeyPem,
+    '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----',
+  );
+  for (const k of Object.keys(env)) {
+    assertEquals(appleConfig((x) => (x === k ? undefined : env[x])), null, k);
+  }
+});
+
+Deno.test('only a plausible code is passed on', () => {
+  assertEquals(parseAuthorizationCode(` ${CODE} `), CODE);
+  for (const bad of [null, 42, '', 'a b', 'x'.repeat(1025), 'code;drop']) {
+    assertEquals(parseAuthorizationCode(bad), null);
+  }
+});

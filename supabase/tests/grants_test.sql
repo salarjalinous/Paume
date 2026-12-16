@@ -66,7 +66,7 @@ begin
                            'google_places_usage', 'area_weather_grid', 'brief_runs',
                            'notification_outbox', 'push_tickets',
                            'court_tips', 'court_conditions', 'court_price_reports', 'court_alert_state',
-                           'legal_holds', 'account_deletions'] loop
+                           'legal_holds', 'account_deletions', 'ops_counts'] loop
     assert not has_table_privilege('anon', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_table_privilege('authenticated', format('public.%I', t), 'select, insert, update, delete, truncate, references, trigger')
       and not has_any_column_privilege('anon', format('public.%I', t), 'select, insert, update, references')

@@ -28,7 +28,7 @@ import { seasonBrief, sunsetBrief, weatherArea, weatherBrief } from '@/lib/home/
 import { busyNowLine, closerCourtsLine, homeRatingLine, openness, playThisWeek } from '@/lib/home/courts';
 import { bookLink, cheapestPriceLine } from '@/lib/home/prices';
 import { openCheckin, openOpenTodayList } from '@/lib/navigation';
-import { streakLine } from '@/lib/streak/weekly';
+import { streakDates, streakLine } from '@/lib/streak/weekly';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { collapseByVenue, EMPTY_VENUES, pickInRange, venueOf, venueSeasonLine } from '@/lib/venues/venues';
 
@@ -77,10 +77,7 @@ export default function HomeScreen() {
   const season = data && !outside ? seasonBrief(all, within) : null;
   const streak =
     record.mode === 'mine' && !record.error
-      ? streakLine(
-          record.checkins.filter((c) => c.status === 'verified').map((c) => c.checkedInAt),
-          now,
-        )
+      ? streakLine(streakDates(record.checkins), now)
       : null;
   const briefRows: { label: string; testID?: string; body: ReactNode }[] = [];
   if (weather) {

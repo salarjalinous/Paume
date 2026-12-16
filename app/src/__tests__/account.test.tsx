@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
 import AccountScreen from '@/app/account';
-import { signOut } from '@/lib/auth/profile';
+import { deleteAccount, signOut } from '@/lib/auth/profile';
 import { getThemeName, resetThemeForTests } from '@/lib/theme/preference';
 
 jest.mock('expo-router', () => ({ router: { dismissAll: jest.fn(), push: jest.fn() } }));
@@ -17,6 +17,8 @@ jest.mock('@/lib/auth/profile', () => ({
   useProfile: () => ({ profile: mockAuth.profile, reload: () => {} }),
   signOut: jest.fn(async () => undefined),
   deleteAccount: jest.fn(),
+  APPLE_MANUAL_REVOKE: 'remove Paume by hand',
+  AccountDeletionHeld: class extends Error {},
 }));
 const mockMod = { is: false };
 jest.mock('@/lib/moderation/api', () => ({ isModerator: jest.fn(async () => mockMod.is) }));
@@ -53,6 +55,20 @@ it('warns before deleting, naming what goes', async () => {
   const [title, message] = alert.mock.calls[0];
   expect(title).toBe('Delete your account?');
   expect(message).toBe('This deletes your check-ins, points, ratings, rankings, saved courts, hits, friends, and photos. It cannot be undone.');
+});
+
+it('deleting asks to revoke Sign in with Apple, and explains the manual step when Apple did not confirm', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  for (const [appleRevoked, tip] of [[false, true], [true, false], [null, false]] as const) {
+    alert.mockClear();
+    (deleteAccount as jest.Mock).mockResolvedValueOnce({ appleRevoked });
+    await render(<AccountScreen />);
+    await fireEvent.press(screen.getByTestId('account-delete'));
+    const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => Promise<void> }[];
+    await buttons.find((b) => b.text === 'Delete')!.onPress!();
+    expect(deleteAccount).toHaveBeenLastCalledWith({ revokeApple: true });
+    expect(alert.mock.calls.some(([t, m]) => t === 'Your account is deleted' && m === 'remove Paume by hand')).toBe(tip);
+  }
 });
 
 it('has a Theme setting that changes the theme', async () => {

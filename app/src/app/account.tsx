@@ -7,7 +7,7 @@ import { ThemePicker } from '@/components/ui/theme-picker';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { analyticsOptedOut, setAnalyticsOptOut } from '@/lib/analytics';
-import { AccountDeletionHeld, deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
+import { AccountDeletionHeld, APPLE_MANUAL_REVOKE, deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
 import { isModerator } from '@/lib/moderation/api';
 import { getSupabase } from '@/lib/supabase';
 import { REPORT_PROMISE } from '@/lib/social/rules';
@@ -49,8 +49,9 @@ export default function AccountScreen() {
           onPress: async () => {
             setBusy(true);
             try {
-              await deleteAccount();
+              const { appleRevoked } = await deleteAccount({ revokeApple: true });
               router.dismissAll();
+              if (appleRevoked === false) Alert.alert('Your account is deleted', APPLE_MANUAL_REVOKE);
             } catch (e) {
               if (e instanceof AccountDeletionHeld) Alert.alert('Deletion is on hold', e.message);
               else Alert.alert('Could not delete', 'Check your connection and try again.');

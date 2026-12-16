@@ -85,6 +85,8 @@ Production builds use the `production` update channel. Until launch, the OTA wor
 3. **App Attest:** Edge Function secret `APPLE_TEAM_ID` = `ZKUZMVC2NY` (the Team ID, also in `app.json` `ios.appleTeamId` and `eas.json` submit; not secret). Without it every check-in stays pending. If the build complains about provisioning, turn on App Attest and Declared Age Range for `app.paume.mobile` in the Apple identifiers list.
 4. **Field testers** on simulators or Android: add their auth user ids to the function secret `TRUSTED_TESTER_IDS` (comma-separated).
 5. **Redirect URL:** `paume://auth/callback` is already added in Supabase > Authentication > URL Configuration.
+6. **Sign in with Apple revocation on account deletion** (`docs/specs/auth.md`, Deletion). In Apple Developer, Certificates, Identifiers & Profiles, Keys, add a key, tick Sign in with Apple, Configure, choose the primary App ID `app.paume.mobile`, save, register, and download the .p8 (Apple lets you download it once). Then add Edge Function secrets: `APPLE_SIGNIN_KEY_ID` = the key's 10-character Key ID, `APPLE_SIGNIN_PRIVATE_KEY` = the whole .p8 file (`supabase secrets set APPLE_SIGNIN_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"`), `APPLE_SIGNIN_CLIENT_ID` = `app.paume.mobile`. `APPLE_TEAM_ID` is already set. Without them deletion still works and `ops_counts` counts `apple_revoke_not_configured`.
+7. **App Review account:** before submitting, put the demo account's auth user id in the function secret `REVIEW_ACCOUNT_IDS` (comma-separated, at most 5). It can check in at any open court from anywhere, earns nothing, and stays out of everything public (`docs/specs/checkin.md` section 4.3). Never add a player.
 
 ## Playing weather (Home page)
 

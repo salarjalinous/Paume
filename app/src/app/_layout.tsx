@@ -14,6 +14,7 @@ import { PostHogProvider } from 'posthog-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Appearance, Platform } from 'react-native';
 
+import { TermsCheck } from '@/components/legal/terms-check';
 import { NotificationObserver } from '@/components/notifications/notification-observer';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
@@ -89,6 +90,7 @@ export default function RootLayout() {
       <ThemeProvider value={navigationTheme}>
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         <NotificationObserver />
+        <TermsCheck />
         {/* Root stack: the five tabs, plus screens pushed above them. */}
         <Stack
           screenOptions={{
@@ -109,6 +111,7 @@ export default function RootLayout() {
             options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }}
           />
           <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
+          <Stack.Screen name="terms-update" options={{ title: '', presentation: 'modal', gestureEnabled: false }} />
           <Stack.Screen name="account" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
           <Stack.Screen name="open-source" options={{ title: 'Open source notices', headerBackTitle: 'Back' }} />

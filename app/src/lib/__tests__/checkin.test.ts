@@ -56,6 +56,8 @@ describe('result copy', () => {
     expect(pointsLine({ ...base, points: 0, points_reason: 'outside_hours' })).toMatch(/opening hours/);
     expect(pointsLine({ ...base, points: 0, points_reason: 'points_cooldown' })).toMatch(/once every 12 hours/);
     expect(pointsLine({ ...base, points: 0, points_reason: 'daily_court_cap' })).toMatch(/2 courts a day/);
+    expect(pointsLine({ ...base, points: 0, points_reason: 'review_mode' })).toMatch(/App Review accounts earn no points/);
+    expect(rejectCopy(['review_court_unavailable']).title).toBe('This court is closed right now');
     // Unknown or absent reasons keep the old line; points always win over a stale reason.
     expect(pointsLine({ ...base, points: 0, points_reason: 'something_new' })).toMatch(/No points this time/);
     expect(pointsLine({ ...base, points: 10, points_reason: 'outside_hours' })).toBe('+10 points');
