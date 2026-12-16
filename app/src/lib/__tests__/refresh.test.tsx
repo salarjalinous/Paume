@@ -106,7 +106,7 @@ beforeEach(async () => {
 describe('the refresh bus', () => {
   it('bumps only the topics it is told about', () => {
     invalidate('checkins', 'profile');
-    expect(versions()).toEqual({ checkins: 1, profile: 1, 'court-summary': 0, location: 0, ranking: 0 });
+    expect(versions()).toEqual({ checkins: 1, profile: 1, 'court-summary': 0, location: 0, ranking: 0, saved: 0 });
   });
 
   it('re-renders a component reading a topic when it is invalidated', async () => {
@@ -140,7 +140,7 @@ describe('the refresh bus', () => {
     await act(async () => onChange('background'));
     expect(topicVersion('checkins')).toBe(0);
     await act(async () => onChange('active'));
-    expect(versions()).toEqual({ checkins: 1, profile: 1, 'court-summary': 1, location: 1, ranking: 1 });
+    expect(versions()).toEqual({ checkins: 1, profile: 1, 'court-summary': 1, location: 1, ranking: 1, saved: 1 });
     await unmount();
     expect(remove).toHaveBeenCalled();
   });
@@ -154,7 +154,7 @@ describe('the refresh bus', () => {
     await act(async () => emit('u1'));
     expect(topicVersion('profile')).toBe(0);
     await act(async () => emit(null));
-    expect(versions()).toEqual({ checkins: 1, profile: 1, 'court-summary': 1, location: 1, ranking: 1 });
+    expect(versions()).toEqual({ checkins: 1, profile: 1, 'court-summary': 1, location: 1, ranking: 1, saved: 1 });
     await act(async () => emit('u2'));
     expect(topicVersion('ranking')).toBe(2);
   });

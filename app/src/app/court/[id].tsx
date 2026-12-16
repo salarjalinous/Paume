@@ -8,6 +8,7 @@ import { BusyTicks } from '@/components/busyness/busy-ticks';
 import { CourtBrief } from '@/components/court/court-brief';
 import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
+import { SaveControl } from '@/components/court/save-control';
 import { ScoreFigure } from '@/components/court/score-figure';
 import { WhoCanPlay } from '@/components/court/who-can-play';
 import { VenueRows } from '@/components/venue/venue-rows';
@@ -25,6 +26,7 @@ import { useCourtBrief } from '@/hooks/use-court-brief';
 import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
+import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useVenues } from '@/hooks/use-venues';
 import { track } from '@/lib/analytics';
@@ -64,6 +66,8 @@ export default function CourtScreen() {
   // A Parks site and its bubble are one venue: the page names the venue and lists its rows.
   const venues = useVenues(court ? [court.id] : []);
   const venue = court ? venueOf(venues, court.id) : null;
+  // Want to play and Favorite: private to the player (docs/specs/saved-courts.md).
+  const saved = useSavedCourts();
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -172,6 +176,10 @@ export default function CourtScreen() {
               From open map data, not yet checked by Paume. Details may be out of date.
             </ThemedText>
           ) : null}
+
+          <View style={styles.block}>
+            <SaveControl courtId={court.id} venueId={venue?.id ?? null} saved={saved} />
+          </View>
 
           <View style={styles.block}>
             <ScoreFigure

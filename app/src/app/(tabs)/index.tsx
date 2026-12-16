@@ -208,6 +208,7 @@ export default function MapScreen() {
           camera={camera}
           showUser={origin === 'device'}
           courts={filtered}
+          venues={venues}
           selectedId={selectedId}
           onSelectCourt={(id) => {
             Keyboard.dismiss();

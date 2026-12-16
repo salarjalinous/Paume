@@ -160,7 +160,7 @@ describe('describing a court', () => {
     expect(markerSurface([])).toBe('unknown');
     const fc = courtsToGeoJSON([{ ...court(), distanceM: 5 } as NearbyCourt]);
     expect(fc.features[0].geometry.coordinates).toEqual([-73.95, 40.72]);
-    expect(Object.keys(fc.features[0].properties).sort()).toEqual(['count', 'id', 'scores', 'surface']);
+    expect(Object.keys(fc.features[0].properties).sort()).toEqual(['count', 'id', 'scores', 'surface', 'venue']);
   });
   it('sample courts are all visible and none are private', () => {
     expect(SAMPLE_COURTS.every(isVisibleCourt)).toBe(true);
