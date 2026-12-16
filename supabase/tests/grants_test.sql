@@ -26,8 +26,9 @@ begin
   -- can_view_photo_object and photo_upload_allowed are the court-photos storage policy checks.
   -- mod_photo_evidence and mod_evidence_decide check for a moderator inside.
   -- my_court_rating and rating_form return only the caller's own rating and check-ins.
-  assert got = 'accept_terms,block_user,can_view_photo_object,cancel_hit,court_busyness,court_gallery,court_summary,courts_live,'
-    'create_hit,delete_photo,end_follow,find_user,friends_activity,friends_photos,gallery_object_visible,hit_preview,'
+  -- court_friends and friends_feed read friends' released activity through checkin_visible_to_friend.
+  assert got = 'accept_terms,block_user,can_view_photo_object,cancel_hit,court_busyness,court_friends,court_gallery,court_summary,courts_live,'
+    'create_hit,delete_photo,end_follow,find_user,friends_activity,friends_feed,friends_photos,gallery_object_visible,hit_preview,'
     'hit_view,invite_preview,is_moderator,join_hit,leave_hit,mod_act,mod_evidence_decide,mod_photo_evidence,mod_reports,'
     'my_connections,my_court_rating,my_hits,my_invite_code,my_photos,photo_upload_allowed,played_with,rate_court,rating_form,'
     'redeem_invite,report_busyness,report_content,report_user,request_follow,respond_follow,rotate_invite_code,save_ranking,'

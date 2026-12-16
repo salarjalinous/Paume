@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { NetDrawing } from '@/components/illustrations/drawings';
@@ -11,26 +10,30 @@ import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { LinkRow } from '@/components/ui/link-row';
 import { Spacing } from '@/constants/theme';
-import { markerSurface } from '@/lib/courts/geojson';
 import { useSession } from '@/lib/auth/session';
 import { courtHref, friendInviteHref } from '@/lib/navigation';
 import { groupConnections, openSafetySheet, useSocialData, useSocialGate, type SocialGate } from '@/lib/social/api';
-import { activityDay, activityLine, visibleActivity, type ActivityItem } from '@/lib/social/activity';
+import { useFriendsFeed } from '@/hooks/use-friends-feed';
+import { feedLine, type FeedDay } from '@/lib/social/friends';
 
 /**
  * Social (docs/specs/social-safety.md): friends only. Approved followers see a
  * check-in after a delay, by court and day, never the time. Members clubs,
- * schools, muted courts, and hidden check-ins never appear (Rule 1). Every item
- * and profile can be reported or blocked.
+ * schools, muted courts, and hidden check-ins never appear (Rule 1). The feed
+ * groups a friend's day ("ben played McCarren Park and Central Park, Dec 12"),
+ * covers the last 30 days, and loads a page at a time. Every item and profile
+ * can be reported or blocked.
  */
 export default function SocialScreen() {
-  const now = useMemo(() => new Date(), []);
   const session = useSession();
   const { gate } = useSocialGate();
   const ready = gate === 'ready';
-  const { activity, connections, reload } = useSocialData(ready);
+  const { connections, reload } = useSocialData(ready);
+  const feed = useFriendsFeed(ready);
   const groups = groupConnections(connections);
-  const feed = useMemo(() => visibleActivity(activity ?? [], now), [activity, now]);
+  const reloadAll = async () => {
+    await Promise.all([reload(), feed.reload()]);
+  };
 
   if (session === null) {
     return (
@@ -79,30 +82,51 @@ export default function SocialScreen() {
       </View>
 
       <Section title="Where friends played" testID="social-feed">
-        {activity === undefined ? (
+        {feed.days === undefined ? (
           <ThemedText type="caption" themeColor="textSecondary">
             Opening
           </ThemedText>
-        ) : feed.length === 0 ? (
+        ) : feed.days.length === 0 ? (
           <EmptyState
             testID="social-empty"
             art={<NetDrawing width={220} />}
             body={
               groups.following.length
-                ? 'Nothing from your friends yet. Check-ins show up here two days after they happen.'
-                : 'Invite a friend, or find one by username, to see where they play.'
+                ? 'Nothing from your friends in the last 30 days. Check-ins show up here two days after they happen.'
+                : 'Invite the people you play with. When they check in, you see where, two days later.'
             }
+            action={{
+              label: groups.following.length ? 'Invite another friend' : 'Invite a friend',
+              testID: 'social-empty-invite',
+              onPress: () => router.push(friendInviteHref),
+            }}
           />
         ) : (
           <View style={styles.feed}>
-            {feed.map((item) => (
+            {feed.days.map((day) => (
               <FeedItem
-                key={item.id}
-                item={item}
-                now={now}
-                onMore={() => openSafetySheet({ username: item.username, checkinId: item.id }, reload)}
+                key={`${day.username}|${day.playedOn}`}
+                day={day}
+                onMore={() =>
+                  openSafetySheet(
+                    // One check-in that day: report it. Several: report the person.
+                    { username: day.username, checkinId: day.checkinIds.length === 1 ? day.checkinIds[0] : undefined },
+                    reloadAll,
+                  )
+                }
               />
             ))}
+            {feed.hasMore ? (
+              <TextButton
+                label={feed.loadingMore ? 'Loading' : 'Show earlier'}
+                testID="social-feed-more"
+                onPress={feed.loadMore}
+              />
+            ) : (
+              <ThemedText type="caption" themeColor="textSecondary" testID="social-feed-end">
+                That is the last 30 days.
+              </ThemedText>
+            )}
           </View>
         )}
       </Section>
@@ -190,32 +214,25 @@ function ActionRow({
   );
 }
 
-function FeedItem({ item, now, onMore }: { item: ActivityItem; now: Date; onMore: () => void }) {
+function FeedItem({ day, onMore }: { day: FeedDay; onMore: () => void }) {
+  const id = `feed-${day.username}-${day.playedOn}`;
   return (
-    <View testID={`feed-${item.id}`} style={{ gap: Spacing.three }}>
+    <View testID={id} style={{ gap: Spacing.two }}>
       <View style={styles.itemHead}>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">{item.username}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {activityLine(item)}, {activityDay(item.happenedAt, now)}
-          </ThemedText>
-        </View>
+        <ThemedText type="smallBold" style={{ flex: 1 }} testID={`${id}-line`}>
+          {feedLine(day)}
+        </ThemedText>
         <Pressable
           onPress={onMore}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel={`Report or block ${item.username}`}>
+          accessibilityLabel={`Report or block ${day.username}`}>
           <Icon name="ellipsis" size={16} />
         </Pressable>
       </View>
-      {item.courtId && item.courtName ? (
-        <LinkRow
-          href={courtHref(item.courtId)}
-          surface={markerSurface(item.surfaces)}
-          title={item.courtName}
-          subtitle={item.borough}
-        />
-      ) : null}
+      {day.places.map((p) => (
+        <LinkRow key={p.courtId} href={courtHref(p.courtId)} title={p.name} testID={`${id}-court-${p.courtId}`} />
+      ))}
     </View>
   );
 }
@@ -227,6 +244,6 @@ const styles = StyleSheet.create({
   actions: { marginTop: Spacing.four },
   actionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actionRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  feed: { gap: 36 },
+  feed: { gap: Spacing.five },
   itemHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
 });

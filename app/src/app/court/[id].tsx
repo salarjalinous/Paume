@@ -8,6 +8,7 @@ import { BusyTicks } from '@/components/busyness/busy-ticks';
 import { CourtBrief } from '@/components/court/court-brief';
 import { CourtFactsRow } from '@/components/court/court-facts';
 import { CourtGlyph } from '@/components/court/court-glyph';
+import { FriendsHere } from '@/components/court/friends-here';
 import { SaveControl } from '@/components/court/save-control';
 import { ScoreFigure } from '@/components/court/score-figure';
 import { WhoCanPlay } from '@/components/court/who-can-play';
@@ -28,6 +29,7 @@ import { useCourtBrief } from '@/hooks/use-court-brief';
 import { useCourtSummaryState } from '@/hooks/use-court-summary';
 import { useGooglePlace } from '@/hooks/use-google-place';
 import { useCourt } from '@/hooks/use-courts';
+import { useCourtFriends } from '@/hooks/use-court-friends';
 import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useMyCourtRating } from '@/hooks/use-my-court-rating';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,6 +48,7 @@ import { googleMapsSearchUrl, wantsGoogle } from '@/lib/google/places';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { openCheckin, openRank, openRate } from '@/lib/navigation';
 import { loadMyCourtRating } from '@/lib/ratings/api';
+import { loadCourtFriends } from '@/lib/social/friends';
 import { LEAD_SUMMARY, WAIT_LABELS } from '@/lib/ratings/meters';
 import { venueOf } from '@/lib/venues/venues';
 
@@ -75,6 +78,8 @@ export default function CourtScreen() {
   const saved = useSavedCourts();
   // The player's own rating (private to them) and the Rate and Rank entries.
   const mine = useMyCourtRating(court?.id ?? null, loadMyCourtRating);
+  // Friends who played here, released two days on, and how many rank it (Rule 1).
+  const friends = useCourtFriends(court?.id ?? null, loadCourtFriends);
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -260,6 +265,8 @@ export default function CourtScreen() {
           </Section>
 
           <YourRating mine={mine} onRate={openRate} onRank={openRank} />
+
+          <FriendsHere friends={friends} />
 
           <CourtBrief brief={brief.data} />
 

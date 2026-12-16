@@ -128,7 +128,7 @@ jest.mock('@/lib/checkin/mine', () => ({
     auth.session ? { mode: 'mine', checkins: mine.checkins, points: mine.points, error: null } : { mode: 'signed-out' },
 }));
 
-const social: { gate: string | undefined; rows: unknown[]; connections: unknown[] } = {
+const social: { gate: string | undefined; rows: Record<string, unknown>[]; connections: unknown[] } = {
   gate: 'ready',
   rows: [],
   connections: [],
@@ -138,12 +138,29 @@ jest.mock('@/lib/social/api', () => {
   return {
     ...actual,
     useSocialGate: () => ({ gate: auth.session ? social.gate : undefined, reload: async () => {} }),
-    useSocialData: (ready: boolean) => ({
-      activity: ready ? social.rows.map(actual.rowToActivity) : undefined,
-      connections: social.connections,
+    useSocialData: () => ({ connections: social.connections, reload: async () => {} }),
+    loadConnections: () => Promise.resolve(social.connections),
+  };
+});
+
+const mockCourtFriends: { value: unknown } = { value: null };
+jest.mock('@/lib/social/friends', () => {
+  const actual = jest.requireActual('@/lib/social/friends');
+  return {
+    ...actual,
+    loadCourtFriends: async () => (mockCourtFriends.value ? actual.parseCourtFriends(mockCourtFriends.value) : actual.EMPTY_COURT_FRIENDS),
+  };
+});
+jest.mock('@/hooks/use-friends-feed', () => {
+  const { parseFeed } = jest.requireActual('@/lib/social/friends');
+  return {
+    useFriendsFeed: (ready: boolean) => ({
+      days: ready ? parseFeed(social.rows) : undefined,
+      hasMore: false,
+      loadingMore: false,
+      loadMore: async () => {},
       reload: async () => {},
     }),
-    loadConnections: () => Promise.resolve(social.connections),
   };
 });
 
@@ -168,19 +185,17 @@ const checkin = (
 
 beforeEach(() => {
   perm.value = null;
+  mockCourtFriends.value = null;
   clearCourtCacheForTests();
   mockServerCourts.value = [uncachedCourt];
   mockServerCourts.fail = false;
   social.gate = 'ready';
   social.rows = [
     {
-      checkin_id: 'a1',
       username: 'ben',
       played_on: '2026-12-10',
-      court_id: 'sample-mccarren',
-      court_name: 'McCarren Park tennis courts',
-      borough: 'Brooklyn',
-      surfaces: ['hard'],
+      places: [{ court_id: 'sample-mccarren', name: 'McCarren Park tennis courts' }],
+      checkin_ids: ['a1'],
     },
   ];
   social.connections = [{ username: 'cat', kind: 'request', since: '2026-12-13T10:00:00Z' }];
@@ -621,10 +636,24 @@ it('with precise location, the check-in flow shows one button', async () => {
   expect(screen.getByTestId('checkin-submit')).toHaveTextContent('I played here');
 });
 
+it('the court page shows friends who played here and the friends ranking count, nothing when empty', async () => {
+  await open('/court/sample-mccarren');
+  expect(screen.queryByTestId('court-friends')).toBeNull();
+  mockCourtFriends.value = {
+    played: [{ username: 'ben', last_played_on: '2026-12-10', days: 2 }],
+    more: 3,
+    ranked_top10: 4,
+  };
+  await open('/court/sample-mccarren');
+  expect(await screen.findByTestId('court-friend-ben')).toHaveTextContent(/Dec 10, 2 days here/);
+  expect(screen.getByTestId('court-friends-more')).toHaveTextContent('and 3 more');
+  expect(screen.getByTestId('court-friends-rank')).toHaveTextContent('4 friends have it in their top 10');
+});
+
 it('Social shows friends by court and day, never a time, with report and block', async () => {
   await open('/social');
   expect(screen.getByText(/Only people you approve/)).toBeTruthy();
-  expect(screen.getByTestId('feed-a1')).toHaveTextContent(/lusi hic at McCarren Park tennis courts/);
+  expect(screen.getByTestId('feed-ben-2026-12-10-line')).toHaveTextContent('ben played McCarren Park tennis courts, Dec 10');
   expect(screen.queryByText(/\d{1,2}:\d{2}/)).toBeNull();
   expect(screen.getByLabelText('Report or block ben')).toBeTruthy();
   expect(screen.getByTestId('social-connections')).toHaveTextContent(/1 waiting/);

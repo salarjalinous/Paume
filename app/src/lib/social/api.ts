@@ -114,7 +114,7 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
 
 export function friendlyError(message: string): string {
   if (/no such user/.test(message)) return 'No one by that username.';
-  if (/too many (find_user|request_follow|friends_activity|username_check|invite_link|invite_rotate) attempts/.test(message))
+  if (/too many (find_user|request_follow|friends_activity|friends_feed|court_friends|username_check|invite_link|invite_rotate) attempts/.test(message))
     return 'That is a lot for now. Try again later.';
   if (/too many report attempts/.test(message))
     return 'You have sent a lot of reports today. Email hello@playpaume.com if it is urgent.';
@@ -147,21 +147,15 @@ export function useSocialGate(): { gate: SocialGate | undefined; reload: () => P
   return { gate: session ? gate : undefined, reload };
 }
 
-/** Friends' activity and connections, loaded when the gate is ready. */
+/** Connections (requests, friends), loaded when the gate is ready. The feed is useFriendsFeed. */
 export function useSocialData(ready: boolean) {
-  const [activity, setActivity] = useState<ActivityItem[] | undefined>(undefined);
   const [connections, setConnections] = useState<Connection[]>([]);
   const reload = useCallback(async () => {
     if (!ready) return;
     try {
-      const [rows, conns] = await Promise.all([
-        rpc<ActivityRow[]>('friends_activity', { p_limit: 50 }),
-        rpc<Connection[]>('my_connections'),
-      ]);
-      setActivity((rows ?? []).map(rowToActivity));
-      setConnections(conns ?? []);
+      setConnections((await rpc<Connection[]>('my_connections')) ?? []);
     } catch {
-      setActivity([]);
+      setConnections([]);
     }
   }, [ready]);
   useFocusEffect(
@@ -169,7 +163,7 @@ export function useSocialData(ready: boolean) {
       reload();
     }, [reload]),
   );
-  return { activity, connections, reload };
+  return { connections, reload };
 }
 
 export async function loadConnections(): Promise<Connection[]> {
