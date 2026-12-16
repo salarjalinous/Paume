@@ -4,10 +4,11 @@ import { StyleSheet } from 'react-native';
 
 import { MARKER_IMAGES } from '@/components/map/marker-images';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { courtsToGeoJSON } from '@/lib/courts/geojson';
+import { courtsToGeoJSON, pinIdFor } from '@/lib/courts/geojson';
 import type { NearbyCourt } from '@/lib/courts/nearby';
 import type { LatLng } from '@/lib/courts/types';
 import { viewportFromMapState, type Viewport } from '@/lib/courts/viewport';
+import { EMPTY_VENUES, type VenueIndex } from '@/lib/venues/venues';
 
 const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
 if (token) Mapbox.setAccessToken(token);
@@ -28,6 +29,8 @@ type Props = {
   camera: CameraTarget;
   showUser: boolean;
   courts: readonly NearbyCourt[];
+  /** Venues of the courts: one pin per venue (lib/courts/geojson.ts). */
+  venues?: VenueIndex;
   selectedId?: string | null;
   onSelectCourt: (id: string) => void;
   /** Tap on the map away from a court. */
@@ -37,12 +40,26 @@ type Props = {
 };
 
 /**
- * Courts as small line-drawn courts in their surface color. Courts that earn no
- * points today (closed, out of season) are drawn faint. The selected court is larger.
+ * Courts as small line-drawn courts in their surface color, one pin per venue drawn like
+ * the venue's row open today. Courts that earn no points today (closed, out of season) are
+ * drawn faint. The selected court's pin (its venue's pin) is larger.
  */
-export function CourtsMap({ camera, showUser, courts, selectedId, onSelectCourt, onPressMap, onViewport }: Props) {
+export function CourtsMap({
+  camera,
+  showUser,
+  courts,
+  venues = EMPTY_VENUES,
+  selectedId,
+  onSelectCourt,
+  onPressMap,
+  onViewport,
+}: Props) {
   const scheme = useColorScheme();
-  const shape = useMemo(() => courtsToGeoJSON(courts), [courts]);
+  const shape = useMemo(() => courtsToGeoJSON(courts, venues), [courts, venues]);
+  const selectedPin = useMemo(
+    () => pinIdFor(selectedId, shape.features.map((f) => f.properties), venues) ?? '',
+    [selectedId, shape, venues],
+  );
   const ref = useRef<Camera>(null);
   const firstKey = useRef(camera.key);
 
@@ -92,11 +109,11 @@ export function CourtsMap({ camera, showUser, courts, selectedId, onSelectCourt,
           id="courts-glyph"
           style={{
             iconImage: ['concat', 'court-', ['get', 'surface']],
-            iconSize: ['case', ['==', ['get', 'id'], selectedId ?? ''], 1.7, 1],
+            iconSize: ['case', ['==', ['get', 'id'], selectedPin], 1.7, 1],
             iconOpacity: ['case', ['get', 'scores'], 1, 0.5],
             iconAllowOverlap: true,
             iconIgnorePlacement: true,
-            symbolSortKey: ['case', ['==', ['get', 'id'], selectedId ?? ''], 1, 0],
+            symbolSortKey: ['case', ['==', ['get', 'id'], selectedPin], 1, 0],
           }}
         />
       </ShapeSource>

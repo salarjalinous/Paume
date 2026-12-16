@@ -11,11 +11,11 @@ Turn the six mockup screens (map, court page, check-in result, rating, pairwise 
 | Mockup | Route | Exists today | Change |
 | --- | --- | --- | --- |
 | Map | `(tabs)/index` | yes, map plus list | Search field, surface and "Free now" filters, court glyph markers, selected-court sheet with score, busyness and two actions |
-| Court page | `court/[id]` | facts only | Court drawing, players' score with count and recency, busy now plus typical day, meters with counts, sticky Check in |
+| Court page | `court/[id]` | facts only | Court drawing, Save (Want to play, Favorite), players' score with count and recency, busy now plus typical day, meters with counts, sticky Check in |
 | Check-in result | `checkin` (modal) | stamp and result | Verified line, points, week marks, "how many courts were free?" quick report, Rate this court |
 | Rating | `rate/[checkinId]` (new modal) | no | Wait choice, five meters, amenities, all optional |
 | Pairwise ranking | `rank/[courtId]` (new modal) | no | Progress, two court cards, too close to call, skip, list so far |
-| Stadium | `(tabs)/profile` | partial | Title, three figures, surfaces played, top courts, cities |
+| Stadium | `(tabs)/profile` | partial | Title, three figures, surfaces played, top courts, cities, Want to play and Favorites (docs/specs/saved-courts.md) |
 
 Tab bar stays native (`NativeTabs`, system look on iOS); only the tint follows the theme. Tabs, approved by the founder 2026-12-15: Map (the index route, so the app opens on it), Ranked, Check in, Friends, Stadium. Update 2026-12-15, pending founder confirmation: Home replaces Check in and comes first (Home, Map, Ranked, Friends, Stadium), and the app opens on it (section 2a). The arrangement lives in `TAB_ORDER` in `components/app-tabs.tsx`.
 

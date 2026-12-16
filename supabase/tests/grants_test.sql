@@ -135,6 +135,16 @@ begin
     and not has_function_privilege('authenticated', 'public.request_area_weather_refresh()', 'execute'),
     'clients can trigger a weather refresh';
 
+  -- Saved courts: private to their owner. Signed-out clients get nothing; signed-in clients
+  -- may change only the note (saved_courts_test checks the own-row policies).
+  assert not has_any_column_privilege('anon', 'public.saved_courts', 'select, insert, update, references')
+    and not has_table_privilege('anon', 'public.saved_courts', 'select, insert, update, delete, truncate'),
+    'anon can touch saved courts';
+  assert not has_column_privilege('authenticated', 'public.saved_courts', 'court_id', 'update')
+    and not has_column_privilege('authenticated', 'public.saved_courts', 'kind', 'update')
+    and not has_table_privilege('authenticated', 'public.saved_courts', 'truncate, references, trigger'),
+    'clients can rewrite saved courts';
+
   -- Points ledger: read own only, never write.
   assert not has_table_privilege('authenticated', 'public.points_ledger', 'insert, update, delete, truncate'),
     'clients can write points';
