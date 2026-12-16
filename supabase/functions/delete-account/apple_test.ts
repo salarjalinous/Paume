@@ -94,8 +94,34 @@ Deno.test('exchanges the code, then revokes the refresh token', async () => {
 Deno.test('with no refresh token, the access token is revoked', async () => {
   const { cfg } = await testKey();
   const apple = fakeApple([tokens({ refresh_token: undefined }), new Response(null, { status: 200 })]);
-  assertEquals(await revokeAppleTokens({ cfg, code: CODE, appleSub: null, now: NOW, fetch: apple.fetch }), 'revoked');
+  assertEquals(
+    await revokeAppleTokens({ cfg, code: CODE, appleSub: 'apple-sub-1', now: NOW, fetch: apple.fetch }),
+    'revoked',
+  );
   assertEquals([apple.calls[1].form.token, apple.calls[1].form.token_type_hint], ['access-AAA', 'access_token']);
+});
+
+Deno.test('without the account Apple user id, or without an id_token, nothing is revoked', async () => {
+  const { cfg } = await testKey();
+  const noSub = fakeApple([tokens()]);
+  assertEquals(
+    await revokeAppleTokens({ cfg, code: CODE, appleSub: null, now: NOW, fetch: noSub.fetch, log: () => {} }),
+    'mismatch',
+  );
+  assertEquals(noSub.calls.length, 1);
+  const noIdToken = fakeApple([tokens({ id_token: undefined })]);
+  assertEquals(
+    await revokeAppleTokens({
+      cfg,
+      code: CODE,
+      appleSub: 'apple-sub-1',
+      now: NOW,
+      fetch: noIdToken.fetch,
+      log: () => {},
+    }),
+    'mismatch',
+  );
+  assertEquals(noIdToken.calls.length, 1);
 });
 
 Deno.test('a code for another Apple ID is not revoked', async () => {

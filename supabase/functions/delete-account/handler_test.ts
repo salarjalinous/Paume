@@ -172,7 +172,27 @@ Deno.test('a failing counter never stops the deletion', async () => {
 });
 
 Deno.test('an Apple account with no body or a bad code is deleted without a code', async () => {
-  for (const req of [post(), post(true, 'not json'), withCode('has spaces and !'), withCode('x'.repeat(2000))]) {
+  const huge = post(true, JSON.stringify({ apple_authorization_code: 'c0de', pad: 'x'.repeat(10_000) }));
+  const streamed = new Request('http://x', {
+    method: 'POST',
+    headers: { authorization: 'Bearer t' },
+    body: new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(`{"apple_authorization_code":"c0de","pad":"${'x'.repeat(5000)}"}`));
+        c.close();
+      },
+    }),
+  });
+  for (
+    const req of [
+      post(),
+      post(true, 'not json'),
+      withCode('has spaces and !'),
+      withCode('x'.repeat(2000)),
+      huge,
+      streamed,
+    ]
+  ) {
     const t = deps([], [], { apple: true, revoke: 'no_code' });
     assertEquals(await (await handleDelete(req, t.d)).json(), { deleted: true, apple_revoked: false });
     assertEquals(t.log.slice(0, 2), ['revoke null apple-sub-1', 'count apple_revoke_no_code']);

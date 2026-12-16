@@ -108,11 +108,35 @@ export async function handleDelete(req: Request, deps: DeleteDeps): Promise<Resp
   return Response.json({ deleted: true, ...apple });
 }
 
-/** apple_authorization_code from a JSON body, or null (older apps send no body). */
+/**
+ * apple_authorization_code from a JSON body, or null (older apps send no body). Reads at most
+ * MAX_BODY_BYTES: a larger body (by content-length or as streamed) is dropped unread.
+ */
 async function authorizationCode(req: Request): Promise<string | null> {
   try {
-    const text = await req.text();
-    if (!text || text.length > MAX_BODY_BYTES) return null;
+    const declared = Number(req.headers.get('content-length') ?? '0');
+    if (!Number.isFinite(declared) || declared > MAX_BODY_BYTES || !req.body) return null;
+    const reader = req.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) {
+      bytes.set(c, at);
+      at += c.byteLength;
+    }
+    const text = new TextDecoder().decode(bytes);
+    if (!text) return null;
     return parseAuthorizationCode(JSON.parse(text)?.apple_authorization_code);
   } catch {
     return null;

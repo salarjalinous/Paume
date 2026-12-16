@@ -119,7 +119,8 @@ export interface RevokeInput {
 
 /**
  * Exchanges the code and revokes the refresh token (or the access token when Apple sends no
- * refresh token). A code for a different Apple ID than the account's is not revoked.
+ * refresh token). A code for a different Apple ID than the account's, or any code when the
+ * account's Apple user id is unknown, is not revoked.
  */
 export async function revokeAppleTokens(input: RevokeInput): Promise<RevokeOutcome> {
   const log = input.log ?? ((m: string) => console.warn(m));
@@ -152,8 +153,10 @@ export async function revokeAppleTokens(input: RevokeInput): Promise<RevokeOutco
       log('apple revoke: no token in the exchange');
       return 'failed';
     }
+    // Fail closed: without the account's Apple user id there is nothing to match, so nothing is
+    // revoked. Otherwise a code for any Apple ID would be revoked under this account.
     const claims = jwtPayload(tokens.id_token);
-    if (input.appleSub && claims?.sub !== input.appleSub) {
+    if (!input.appleSub || typeof claims?.sub !== 'string' || claims.sub !== input.appleSub) {
       log('apple revoke: the code belongs to a different Apple ID; not revoked');
       return 'mismatch';
     }
