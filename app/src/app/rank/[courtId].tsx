@@ -27,6 +27,7 @@ import {
   type Insertion,
   type Verdict,
 } from '@/lib/ranking/insertion';
+import { questionLine } from '@/lib/ranking/progress';
 import { loadRanking, saveRanking } from '@/lib/ranking/store';
 
 const UNNAMED = 'A court you played';
@@ -102,7 +103,7 @@ export default function RankScreen() {
       testID="rank-screen">
       <View style={styles.topRow}>
         <ThemedText type="caption" themeColor="textSecondary" style={styles.flex} numberOfLines={1}>
-          {done ? '' : `Question ${asked + 1} of about ${Math.max(about, 1)}`}
+          {done ? '' : questionLine(asked, about)}
         </ThemedText>
         <Pressable
           onPress={() => router.back()}

@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
+import { TextButton } from '@/components/ui/button';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
@@ -21,7 +22,7 @@ import { LUSI_HIC_GLOSS } from '@/lib/checkin/stamp';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
-import { checkinsHref, courtHref } from '@/lib/navigation';
+import { checkinsHref, courtHref, pointsHref } from '@/lib/navigation';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { useMyRanking } from '@/lib/ranking/use-my-ranking';
 import { streakWeeks } from '@/lib/streak/weekly';
@@ -130,6 +131,9 @@ export default function ProfileScreen() {
           {weeks}-week streak, {verified.length} {verified.length === 1 ? 'check-in' : 'check-ins'},{' '}
           {points.toLocaleString('en-US')} points
         </ThemedText>
+      ) : null}
+      {signedIn ? (
+        <TextButton label="How points work" onPress={() => router.push(pointsHref)} testID="profile-points-help" />
       ) : null}
       {signedIn && record.mode === 'mine' && record.error ? (
         <ThemedText type="caption" themeColor="textSecondary">

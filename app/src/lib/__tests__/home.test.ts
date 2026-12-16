@@ -95,11 +95,23 @@ describe('courts near you', () => {
     const list = homeCourtList(courts, 4);
     expect(list.courts.map((c) => c.id)).toEqual(['indoor', 'bubble', 'osm', 'parks-a']);
     // parks-b and the closed court are nearer than the bubble; the far Parks court is not.
-    expect(list.closer).toEqual({ closed: 1, outOfSeason: 1 });
-    expect(closerCourtsLine(list.closer)).toBe('2 closer courts are closed or out of season');
-    expect(closerCourtsLine({ closed: 0, outOfSeason: 6 })).toBe('6 closer courts are closed for the season');
-    expect(closerCourtsLine({ closed: 1, outOfSeason: 0 })).toBe('1 closer court is closed');
-    expect(closerCourtsLine({ closed: 0, outOfSeason: 0 })).toBeNull();
+    expect(list.closer).toEqual({ closed: 1, outOfSeason: 1, withinM: 600 });
+    // A real distance, never a vague "closer" (blind testers read it as closer than them).
+    const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
+    expect(closerCourtsLine(list.closer, km)).toBe(
+      '2 courts within 0.6 km are closed or out of season, so they are not listed',
+    );
+    expect(closerCourtsLine({ closed: 0, outOfSeason: 6, withinM: 1200 }, km)).toBe(
+      '6 courts within 1.2 km are closed for the season, so they are not listed',
+    );
+    expect(closerCourtsLine({ closed: 1, outOfSeason: 0, withinM: 300 }, km)).toBe(
+      '1 court within 0.3 km is closed, so it is not listed',
+    );
+    // Location off: no distance from the player to give.
+    expect(closerCourtsLine({ closed: 0, outOfSeason: 2, withinM: 300 })).toBe(
+      '2 courts near here are closed for the season, so they are not listed',
+    );
+    expect(closerCourtsLine({ closed: 0, outOfSeason: 0, withinM: 0 })).toBeNull();
   });
 
   it('with nothing open, lists the nearest courts and says nothing about closer ones', () => {

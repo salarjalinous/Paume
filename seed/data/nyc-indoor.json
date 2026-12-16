@@ -638,14 +638,14 @@
       "indoor": true,
       "surfaces": ["hard"],
       "court_count": null,
-      "access": "pay_and_play",
+      "access": "members",
       "season_open_md": null,
       "season_close_md": null,
       "lit": true,
       "operator": "Court 16",
       "website_url": "https://www.court16.com/tennis-clubs/downtown-brooklyn",
-      "booking_url": "https://www.court16.com/book-adult-dtbk",
-      "access_note": "No membership needed: adults book classes and private lessons at non-member rates, and members get discounts. Open court rental for non-members is not confirmed.",
+      "booking_url": null,
+      "access_note": "Court rental is listed under Court 16 membership pricing; whether non-members can rent a court is not published. Anyone can book classes and private lessons at non-member rates without joining.",
       "prices": [
         {"kind": "membership", "label": "Adult tennis membership", "amount_cents": 68500, "max_cents": null, "unit": "year", "note": "Partner membership $343.", "url": null, "source_url": "https://www.court16.com/s/PricingV2Brooklyn-5pem.pdf", "checked_on": "2026-12-15"}
       ],
@@ -653,7 +653,7 @@
       "source_license": "ODbL-1.0",
       "confirmed": true,
       "confirmed_on": "2026-12-15",
-      "notes": "Indoor club with 44, 60 and 78 ft courts (Premier Court acrylic surfacing) on the 4th floor of City Point; adult membership. Court 16 Long Island City and FiDi were left out: their pages list only kid-size courts. Dec 15, 2026: Court 16 says an adult membership is not required to play, so access is pay_and_play.",
+      "notes": "Indoor club with 44, 60 and 78 ft courts (Premier Court acrylic surfacing) on the 4th floor of City Point; adult membership. Court 16 Long Island City and FiDi were left out: their pages list only kid-size courts. Dec 15, 2026: Court 16 says an adult membership is not required to play, so access was pay_and_play. Dec 16, 2026: the Brooklyn pricing PDF lists court rental (peak and non-peak, up to 6 players) under the Court 16 Membership heading and never says non-members can rent, so access is members until the club confirms otherwise (testers read \"Anyone can book and pay\" as wrong). Booking link removed: it booked classes, not courts.",
       "geocode_match": {
         "query": "445 Albee Square West, Brooklyn, NY 11201",
         "osm_type": "",

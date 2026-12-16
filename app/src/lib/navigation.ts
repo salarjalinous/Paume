@@ -31,3 +31,6 @@ export const courtHref = (id: string): Href => ({ pathname: '/court/[id]', param
 
 /** Your check-ins, newest first. */
 export const checkinsHref: Href = '/checkins' as Href;
+
+/** How points work, a sheet opened wherever points appear. */
+export const pointsHref: Href = '/points' as Href;

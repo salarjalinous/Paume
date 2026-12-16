@@ -42,8 +42,10 @@ export function ChoiceRow<T extends string>({
               style={{
                 color: on ? theme.background : theme.text,
                 fontSize: 13,
+                textAlign: 'center',
               }}
-              numberOfLines={1}>
+              // Two lines, so "Under 15 min" fits a 390 pt screen instead of cutting off.
+              numberOfLines={2}>
               {o.label}
             </ThemedText>
           </Pressable>

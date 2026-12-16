@@ -1,0 +1,82 @@
+{
+  "about": "Where to walk in at NYC's big multi-entrance parks, so Directions lands at the gate nearest the tennis courts, not the middle of the park. Facts only, read on the cited first-party page (NYC Parks, the park's conservancy or the venue) on checked_on; never Google. A court matches an entry when its name matches `name` (a regular expression) and, when given, its latitude falls inside `latitude`. `directions_to` is a street address or corner for Apple Maps; null means the court's own pin already sits on the courts. See docs/specs/court-access.md, Getting in.",
+  "entrances": [
+    {
+      "id": "central-park-tennis-center",
+      "park": "Central Park",
+      "name": "^Central Park\\b",
+      "latitude": null,
+      "courts_at": "Central Park Tennis Center, mid-park between 94th and 96th Streets, near West Drive",
+      "enter": "Enter at Central Park West and West 96th Street, then walk south to the tennis house by West Drive.",
+      "directions_to": "Central Park West & W 96th St, New York, NY 10025",
+      "source_url": "https://www.centralparknyc.org/locations/tennis-courts",
+      "checked_on": "2026-12-16"
+    },
+    {
+      "id": "riverside-park-96th",
+      "park": "Riverside Park",
+      "name": "^Riverside Park(?! South)\\b",
+      "latitude": [40.78, 40.804],
+      "courts_at": "Clay courts at Riverside Drive and West 96th Street",
+      "enter": "Enter at Riverside Drive and West 96th Street and head toward the river.",
+      "directions_to": "Riverside Dr & W 96th St, New York, NY 10025",
+      "source_url": "https://www.nycgovparks.org/facilities/tennis",
+      "checked_on": "2026-12-16"
+    },
+    {
+      "id": "riverside-park-119th",
+      "park": "Riverside Park",
+      "name": "^Riverside Park(?! South)\\b",
+      "latitude": [40.804, 40.83],
+      "courts_at": "Hard courts at Riverside Drive and West 119th Street",
+      "enter": "Enter at Riverside Drive and West 119th Street.",
+      "directions_to": "Riverside Dr & W 119th St, New York, NY 10027",
+      "source_url": "https://www.nycgovparks.org/facilities/tennis",
+      "checked_on": "2026-12-16"
+    },
+    {
+      "id": "mccarren-park",
+      "park": "McCarren Park",
+      "name": "^McCarren (Park|Tennis Center)\\b",
+      "latitude": null,
+      "courts_at": "North 13th Street between Berry Street and Bedford Avenue",
+      "enter": "Enter from North 13th Street, between Berry Street and Bedford Avenue.",
+      "directions_to": "N 13th St & Bedford Ave, Brooklyn, NY 11249",
+      "source_url": "https://www.nycgovparks.org/parks/mccarren-park/facilities/tennis",
+      "checked_on": "2026-12-16"
+    },
+    {
+      "id": "prospect-park-parade-ground",
+      "park": "Prospect Park",
+      "name": "^(Prospect Park Tennis Center|Parade Ground)\\b",
+      "latitude": null,
+      "courts_at": "Parkside Avenue at the Parade Ground",
+      "enter": "Enter from Parkside Avenue at the Parade Ground, across the avenue from Prospect Park itself.",
+      "directions_to": null,
+      "source_url": "https://www.nycgovparks.org/facilities/tennis",
+      "checked_on": "2026-12-16"
+    },
+    {
+      "id": "randalls-island",
+      "park": "Randall's Island Park",
+      "name": "^(SPORTIME Randall's Island|Randall'?s Island)\\b",
+      "latitude": null,
+      "courts_at": "1 Randall's Island, New York, NY 10035",
+      "enter": "On foot or by bike, cross the 103rd Street footbridge from the East River Esplanade at East 103rd Street. The M35 bus runs from 125th Street and Lexington Avenue. Cars come in over the RFK Bridge.",
+      "directions_to": null,
+      "source_url": "https://randallsisland.org/visit/directions",
+      "checked_on": "2026-12-16"
+    },
+    {
+      "id": "flushing-meadows-ntc",
+      "park": "Flushing Meadows Corona Park",
+      "name": "^USTA Billie Jean King National Tennis Center\\b",
+      "latitude": null,
+      "courts_at": "Flushing Meadows Corona Park, Flushing, NY 11368",
+      "enter": "Check in at the front desk in the Indoor Training Center lobby, next to Parking Lot B, where parking is free. Bring a photo ID.",
+      "directions_to": null,
+      "source_url": "https://ntc.usta.com/about/faq",
+      "checked_on": "2026-12-16"
+    }
+  ]
+}

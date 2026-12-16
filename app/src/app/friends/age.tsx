@@ -7,7 +7,7 @@ import { PrimaryButton, TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { BrandFonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askDeviceAgeBand, bandFromBirthYear, declaredAgeRangeSupported } from '@/lib/age/declared-range';
+import { askDeviceAgeBand, bandFromBirthYear, birthYearProblem, declaredAgeRangeSupported } from '@/lib/age/declared-range';
 import { setAgeBand, type AgeBand } from '@/lib/social/api';
 
 /**
@@ -92,7 +92,7 @@ function BirthYear() {
     if (busy) return;
     const result = bandFromBirthYear(Number(year), new Date(), hadBirthday);
     if (result === null) {
-      setProblem('Enter the four-digit year you were born.');
+      setProblem(birthYearProblem(year, new Date()));
       return;
     }
     if (result === 'ask_birthday') {

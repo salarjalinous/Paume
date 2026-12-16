@@ -30,6 +30,7 @@ import { courtType } from '@/lib/analytics/court-type';
 import { loadCourtAccess } from '@/lib/courts/access';
 import { loadCourtBrief } from '@/lib/courts/brief';
 import { courtOpenLine, sourceCredit } from '@/lib/courts/describe';
+import { directionsUrl, entranceFor } from '@/lib/courts/entrances';
 import { markerSurface } from '@/lib/courts/geojson';
 import { ratingsLine, shownMeters } from '@/lib/courts/summary';
 import { loadCourtSummary } from '@/lib/courts/summary-api';
@@ -91,7 +92,10 @@ export default function CourtScreen() {
 
   const closed = court.status === 'closed';
   const meters = shownMeters(summary.meters);
-  const directions = `https://maps.apple.com/?daddr=${court.location.latitude},${court.location.longitude}`;
+  // At the big parks, the courts' own spot and the gate nearest them (lib/courts/entrances.ts).
+  const entrance = entranceFor(court);
+  const directions = directionsUrl(court, entrance);
+  const place = entrance?.courtsAt ?? access.data.address ?? court.borough;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
@@ -131,9 +135,14 @@ export default function CourtScreen() {
             <ThemedText type="title" accessibilityRole="header">
               {court.name}
             </ThemedText>
-            {access.data.address || court.borough ? (
+            {place ? (
               <ThemedText type="small" themeColor="textSecondary" testID="court-place">
-                {access.data.address ?? court.borough}
+                {place}
+              </ThemedText>
+            ) : null}
+            {entrance ? (
+              <ThemedText type="small" testID="court-entrance">
+                {entrance.enter}
               </ThemedText>
             ) : null}
           </View>
@@ -241,6 +250,7 @@ export default function CourtScreen() {
         <Pressable
           onPress={() => Linking.openURL(directions)}
           accessibilityRole="button"
+          accessibilityHint={entrance?.directionsTo ? 'Opens directions to the park entrance nearest the courts' : undefined}
           testID="court-directions"
           style={({ pressed }) => [
             styles.secondary,

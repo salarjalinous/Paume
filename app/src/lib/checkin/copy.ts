@@ -30,7 +30,9 @@ export function rejectCopy(reasons: string[]): { title: string; tip: string } {
 }
 
 export function statusLine(status: CheckinStatus, repeat: boolean): string {
-  if (status === 'pending') return "We'll confirm this one soon.";
+  if (status === 'pending') {
+    return "We couldn't confirm this one right away, so we'll check it. You can rate the court once it is confirmed.";
+  }
   if (status === 'verified' && repeat) return 'Already on your record for today.';
   return '';
 }
@@ -42,10 +44,11 @@ export function statusLine(status: CheckinStatus, repeat: boolean): string {
  */
 export function pointsLine(r: Pick<VerifyResponse, 'status' | 'points' | 'new_court' | 'scores_points' | 'repeat'>): string {
   if (r.status !== 'verified' || r.repeat) return '';
-  if (!r.scores_points) return 'On your record. No points at this court right now.';
+  if (!r.scores_points) return 'On your record. This court earns no points right now.';
   if (r.points > 0 && r.new_court) return `+${r.points} points, a new court for you`;
   if (r.points > 0) return `+${r.points} points`;
-  return "On your record. You've earned today's points.";
+  // The daily limit (2 courts) or another server rule; the explainer says which rules exist.
+  return 'On your record. No points this time; your stamp and streak still count.';
 }
 
 /** Shown before the location prompt and when precise location is off. */

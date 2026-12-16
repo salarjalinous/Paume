@@ -26,19 +26,33 @@ export function openness(c: Pick<Court, 'status' | 'inSeason'>): Openness {
   return c.status === 'open' ? 'open' : 'unconfirmed';
 }
 
-const RANK: Record<Openness, number> = { open: 0, unconfirmed: 1, closed: 2 };
+/**
+ * Home's order: open courts anyone can use, then unconfirmed ones, then members clubs
+ * (open, then unconfirmed), then closed courts. Members clubs come last among the courts you
+ * can play: most players cannot get in, so they never push a public or pay-and-play court
+ * off the list (blind testers, 2026-12-16).
+ */
+export function homeTier(c: Pick<Court, 'status' | 'inSeason' | 'access'>): number {
+  const o = openness(c);
+  if (o === 'closed') return 4;
+  const members = c.access === 'members';
+  return (members ? 2 : 0) + (o === 'open' ? 0 : 1);
+}
 
 export type HomeCourtList = {
   courts: NearbyCourt[];
-  /** Courts nearer than the farthest open court listed, left out because they are closed. */
-  closer: { closed: number; outOfSeason: number };
+  /**
+   * Closed courts left out though they are nearer than the farthest open court listed, and
+   * the distance within which they all sit.
+   */
+  closer: { closed: number; outOfSeason: number; withinM: number };
 };
 
-/** Nearest open courts first, then unconfirmed, then closed; private, removed and rejected never. */
+/** Open public and pay-and-play courts first, members clubs after, closed last; private, removed and rejected never. */
 export function homeCourtList(courts: readonly NearbyCourt[], limit = HOME_COURT_LIMIT): HomeCourtList {
   const visible = courts.filter(isVisibleCourt);
   const sorted = [...visible].sort(
-    (a, b) => RANK[openness(a)] - RANK[openness(b)] || a.distanceM - b.distanceM || a.id.localeCompare(b.id),
+    (a, b) => homeTier(a) - homeTier(b) || a.distanceM - b.distanceM || a.id.localeCompare(b.id),
   );
   const shown = sorted.slice(0, limit);
   const open = shown.filter((c) => openness(c) !== 'closed');
@@ -50,18 +64,26 @@ export function homeCourtList(courts: readonly NearbyCourt[], limit = HOME_COURT
     closer: {
       closed: skipped.filter((c) => c.status === 'closed').length,
       outOfSeason: skipped.filter((c) => c.status !== 'closed').length,
+      withinM: skipped.length ? Math.max(...skipped.map((c) => c.distanceM)) : 0,
     },
   };
 }
 
-/** "6 closer courts are closed for the season", or null when none were left out. */
-export function closerCourtsLine({ closed, outOfSeason }: HomeCourtList['closer']): string | null {
+/**
+ * Why nearer courts are missing, with a real distance: "2 courts within 0.4 mi are closed
+ * for the season, so they are not listed". `distance` formats meters (miles or km); without
+ * one (location off) the line says "near here". Null when none were left out.
+ */
+export function closerCourtsLine(
+  { closed, outOfSeason, withinM }: HomeCourtList['closer'],
+  distance?: (m: number) => string,
+): string | null {
   const n = closed + outOfSeason;
   if (!n) return null;
-  const courts = n === 1 ? '1 closer court is' : `${n} closer courts are`;
-  if (!closed) return `${courts} closed for the season`;
-  if (!outOfSeason) return `${courts} closed`;
-  return `${courts} closed or out of season`;
+  const where = distance ? `within ${distance(withinM)}` : 'near here';
+  const courts = n === 1 ? `1 court ${where} is` : `${n} courts ${where} are`;
+  const why = !closed ? 'closed for the season' : !outOfSeason ? 'closed' : 'closed or out of season';
+  return `${courts} ${why}, so ${n === 1 ? 'it is' : 'they are'} not listed`;
 }
 
 const SKIP_SURFACES = new Set(['unknown', 'other']);

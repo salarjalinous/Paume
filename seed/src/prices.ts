@@ -108,19 +108,76 @@ const parks = (p: Omit<SeedPrice, 'source_url' | 'checked_on'>): SeedPrice => ({
   checked_on: NYC_PARKS_FEES_CHECKED_ON,
 });
 
-/**
- * Tennis fees for every NYC Parks outdoor court. A permit is needed from the first Saturday
- * in April to the Sunday before Thanksgiving; each player needs one.
- */
-export const NYC_PARKS_PRICES: SeedPrice[] = [
+/** Permit fees, the same at every NYC Parks outdoor court. */
+export const NYC_PARKS_PERMIT_PRICES: SeedPrice[] = [
   parks({ kind: 'permit', label: 'Season permit, adults 18 to 61', amount_cents: 10_000, max_cents: null, unit: 'season', note: '$90 with IDNYC', url: NYC_PARKS_PERMIT_URL }),
   parks({ kind: 'permit', label: 'Season permit, seniors 62 and up', amount_cents: 2_000, max_cents: null, unit: 'season', note: null, url: NYC_PARKS_PERMIT_URL }),
   parks({ kind: 'permit', label: 'Season permit, under 18', amount_cents: 1_000, max_cents: null, unit: 'season', note: null, url: NYC_PARKS_PERMIT_URL }),
   parks({ kind: 'permit', label: 'Single play permit', amount_cents: 1_500, max_cents: null, unit: 'visit', note: 'One hour of singles or two hours of doubles', url: null }),
-  parks({ kind: 'court_time', label: 'Reserve a court online', amount_cents: 1_500, max_cents: null, unit: 'hour', note: 'Per court, at the sites that take reservations, up to 7 days ahead', url: NYC_PARKS_RESERVE_URL }),
 ];
 
+/** The online reservation fee, listed only at the parks that take reservations. */
+export const NYC_PARKS_RESERVATION_PRICE: SeedPrice = parks({
+  kind: 'court_time',
+  label: 'Reserve a court online',
+  amount_cents: 1_500,
+  max_cents: null,
+  unit: 'hour',
+  note: 'Per court, up to 7 days ahead, never the same day; one reservation a day. Every player still needs a permit.',
+  url: NYC_PARKS_RESERVE_URL,
+});
+
+/**
+ * Tennis fees at a Parks site that takes reservations. A permit is needed from the first
+ * Saturday in April to the Sunday before Thanksgiving; each player needs one.
+ */
+export const NYC_PARKS_PRICES: SeedPrice[] = [...NYC_PARKS_PERMIT_PRICES, NYC_PARKS_RESERVATION_PRICE];
+
+/**
+ * The parks NYC Parks lists for online tennis reservations, as read on
+ * NYC_PARKS_RESERVE_URL on NYC_PARKS_RESERVATIONS_CHECKED_ON (Riverside Park has two
+ * reservation sites, 96th and 119th Streets). Compared as letters only, so "Randall's
+ * Island Park" and "Randalls Island Park" match. Re-check each February with the fees.
+ */
+export const NYC_PARKS_RESERVATIONS_CHECKED_ON = '2026-12-16';
+export const NYC_PARKS_RESERVATION_PARKS: readonly string[] = [
+  'Alley Pond Park',
+  'Central Park',
+  'Cunningham Park',
+  'East River Park',
+  'John V. Lindsay East River Park',
+  'McCarren Park',
+  'Mill Pond Park',
+  'Queensboro Oval',
+  "Randall's Island Park",
+  "Randall's Island",
+  'Riverside Park',
+];
+
+const letters = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
+const RESERVATION_KEYS = new Set(NYC_PARKS_RESERVATION_PARKS.map(letters));
+
+/** True when the park (its Parks sign name) takes online tennis reservations. */
+export function takesParksReservations(parkName: string | null | undefined): boolean {
+  return !!parkName && RESERVATION_KEYS.has(letters(parkName));
+}
+
+/** Prices for one Parks site: permits everywhere, the reservation fee only where it applies. */
+export function nycParksPrices(parkName: string | null | undefined): SeedPrice[] {
+  return takesParksReservations(parkName) ? NYC_PARKS_PRICES : NYC_PARKS_PERMIT_PRICES;
+}
+
 export const NYC_PARKS_OPERATOR = 'NYC Parks';
+const PERMIT_RULE =
+  'Each player needs a Parks permit, season or single play, from early April to the Sunday before Thanksgiving. ';
+/** Parks that take no reservations. */
 export const NYC_PARKS_ACCESS_NOTE =
-  'Each player needs a Parks permit from early April to the Sunday before Thanksgiving. ' +
-  'Courts are first come, first served; a player with a reservation for that hour goes first.';
+  PERMIT_RULE + 'Courts here are first come, first served; this park does not take online reservations.';
+/** Parks that take online reservations. */
+export const NYC_PARKS_RESERVATION_ACCESS_NOTE =
+  PERMIT_RULE +
+  'This park takes online reservations: a player with a reservation for that hour goes first, others play first come, first served.';
+
+export function nycParksAccessNote(parkName: string | null | undefined): string {
+  return takesParksReservations(parkName) ? NYC_PARKS_RESERVATION_ACCESS_NOTE : NYC_PARKS_ACCESS_NOTE;
+}
