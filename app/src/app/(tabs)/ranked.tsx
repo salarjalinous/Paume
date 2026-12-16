@@ -13,8 +13,9 @@ import { Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtHref } from '@/lib/navigation';
-import { loadRanking } from '@/lib/ranking/store';
+import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 import { loadTopCourts, type TopCourt } from '@/lib/ranking/top';
+import { useMyRanking } from '@/lib/ranking/use-my-ranking';
 
 /**
  * Ranked: your own list of courts, best first, and the players' top courts
@@ -22,14 +23,15 @@ import { loadTopCourts, type TopCourt } from '@/lib/ranking/top';
  * that count (Rule 2). Your list is private to you.
  */
 export default function RankedScreen() {
-  const [mine, setMine] = useState<string[] | null>(null);
+  // Your list follows saves and sign-out (topic `ranking`); signed out it is empty.
+  useRefreshOnFocus(['ranking']);
+  const mine = useMyRanking();
   const [top, setTop] = useState<TopCourt[] | null>(null);
   const courts = useCourts(mine ?? []);
 
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      loadRanking().then((list) => live && setMine(list));
       loadTopCourts().then((rows) => live && setTop(rows));
       return () => {
         live = false;

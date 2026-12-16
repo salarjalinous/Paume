@@ -21,6 +21,7 @@ import { seasonBrief, sunsetBrief, weatherArea, weatherBrief } from '@/lib/home/
 import { busyNowLine, closerCourtsLine, homeCourtList, homeRatingLine } from '@/lib/home/courts';
 import { openCheckin } from '@/lib/navigation';
 import { streakLine } from '@/lib/streak/weekly';
+import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 
 /**
  * Home, the first tab (docs/decisions.md, Home replaces the Check in tab): check in, the
@@ -30,6 +31,8 @@ import { streakLine } from '@/lib/streak/weekly';
  */
 export default function HomeScreen() {
   const now = useMemo(() => new Date(), []);
+  // Native tabs stay mounted: coming back to Home re-reads location and the player's record.
+  useRefreshOnFocus(['location', 'checkins', 'profile']);
   const location = useMapCenter();
   const located = location.origin === 'device';
   const { data, error } = useHomeCourts(location.center, !location.loading);

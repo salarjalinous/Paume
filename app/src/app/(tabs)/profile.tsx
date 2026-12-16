@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CourtGlyph } from '@/components/court/court-glyph';
@@ -14,13 +14,16 @@ import { BrandFonts, Spacing } from '@/constants/theme';
 import { useCourts } from '@/hooks/use-courts';
 import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '@/lib/auth/profile';
+import { useSession } from '@/lib/auth/session';
 import { FAMILY_LABELS, stadiumLine, surfaceCourtCounts, surfacesLine } from '@/lib/checkin/describe';
 import { buildStadium, useMyRecord } from '@/lib/checkin/mine';
+import { LUSI_HIC_GLOSS } from '@/lib/checkin/stamp';
 import { markerSurface } from '@/lib/courts/geojson';
 import type { CourtSurface, SurfaceFamily } from '@/lib/courts/types';
 import { memberSinceLabel } from '@/lib/dates';
 import { checkinsHref, courtHref } from '@/lib/navigation';
-import { loadRanking } from '@/lib/ranking/store';
+import { useRefreshOnFocus } from '@/lib/data/use-refresh';
+import { useMyRanking } from '@/lib/ranking/use-my-ranking';
 import { streakWeeks } from '@/lib/streak/weekly';
 
 const TILE_SURFACE: Record<SurfaceFamily, CourtSurface> = {
@@ -34,14 +37,18 @@ const TILE_ORDER: SurfaceFamily[] = ['clay', 'hard', 'grass', 'carpet'];
 /**
  * Stadium (docs/specs/ui-build.md): your figures, the surfaces you have played drawn as
  * courts, your ranked list, your courts by how often you play them, and a link to every
- * check-in. Only you see this page.
+ * check-in. Only you see this page, and only while signed in: every personal section is
+ * gated on the session, so nothing from the last account stays after sign-out.
  */
 export default function ProfileScreen() {
   const now = useMemo(() => new Date(), []);
+  useRefreshOnFocus(['checkins', 'profile', 'ranking']);
+  const session = useSession();
   const record = useMyRecord();
-  const { profile } = useProfile();
-  const signedIn = !!profile;
-  const checkins = record.mode === 'mine' ? record.checkins : [];
+  const { profile: loadedProfile } = useProfile();
+  const signedIn = !!session && !!loadedProfile;
+  const profile = signedIn ? loadedProfile : null;
+  const checkins = signedIn && record.mode === 'mine' ? record.checkins : [];
   const verified = checkins.filter((c) => c.status === 'verified');
   const stadium = buildStadium(checkins);
   const weeks = streakWeeks(
@@ -51,14 +58,8 @@ export default function ProfileScreen() {
   const points = record.mode === 'mine' ? record.points : 0;
   const theme = useTheme();
   const counts = surfaceCourtCounts(stadium.favorites);
-  const [ranking, setRanking] = useState<string[]>([]);
-  useEffect(() => {
-    let live = true;
-    loadRanking().then((l) => live && setRanking(l));
-    return () => {
-      live = false;
-    };
-  }, []);
+  const myRanking = useMyRanking();
+  const ranking = signedIn && myRanking ? myRanking : [];
   const topIds = ranking.slice(0, 5);
   const rankedCourts = useCourts(topIds);
 
@@ -78,11 +79,23 @@ export default function ProfileScreen() {
       }>
       {profile ? (
         <View testID="profile-header">
-          <ThemedText type="title" accessibilityRole="header">
-            {profile.username ? `${profile.username}'s Stadium` : 'Choose a username'}
-          </ThemedText>
+          {profile.username ? (
+            <ThemedText type="title" accessibilityRole="header">
+              {`${profile.username}'s Stadium`}
+            </ThemedText>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Opens username setup"
+              testID="profile-choose-username"
+              onPress={() => router.push({ pathname: '/choose-username', params: { next: 'profile' } })}>
+              <ThemedText type="title" themeColor="accent">
+                Choose a username
+              </ThemedText>
+            </Pressable>
+          )}
           <ThemedText type="small" themeColor="textSecondary">
-            lusi hic since {memberSinceLabel(profile.memberSince)}
+            lusi hic since {memberSinceLabel(profile.memberSince)} ({LUSI_HIC_GLOSS})
           </ThemedText>
         </View>
       ) : (
@@ -118,12 +131,12 @@ export default function ProfileScreen() {
           {points.toLocaleString('en-US')} points
         </ThemedText>
       ) : null}
-      {record.mode === 'mine' && record.error ? (
+      {signedIn && record.mode === 'mine' && record.error ? (
         <ThemedText type="caption" themeColor="textSecondary">
           Could not load your record: {record.error}
         </ThemedText>
       ) : null}
-      {record.mode === 'mine' && !checkins.length && !record.error ? (
+      {signedIn && record.mode === 'mine' && !checkins.length && !record.error ? (
         <View style={styles.emptyTop}>
           <EmptyState
             testID="profile-empty"

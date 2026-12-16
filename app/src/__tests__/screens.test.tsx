@@ -524,6 +524,16 @@ it('a court page says it could not load, not that the court is private, when off
   expect(screen.queryByText(/not in the public catalog/)).toBeNull();
 });
 
+it('a court page that failed to load offers Try again, and then shows the court', async () => {
+  mockServerCourts.fail = true;
+  await open(`/court/${UNCACHED_ID}`);
+  expect(await screen.findByText(/Could not load this court/)).toBeTruthy();
+  mockServerCourts.fail = false;
+  await fireEvent.press(screen.getByTestId('court-retry'));
+  expect(await screen.findByTestId('court-screen')).toBeTruthy();
+  expect(screen.getByText('Astoria Park tennis courts')).toBeTruthy();
+});
+
 it('Home explains location first and offers the check-in, no photo needed', async () => {
   jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
   await open('/home');
@@ -628,6 +638,8 @@ it('Profile shows the username, lusi hic since, counts from verified check-ins, 
   await open('/profile');
   expect(screen.getByTestId('profile-header')).toHaveTextContent(/salar/);
   expect(screen.getByTestId('profile-header')).toHaveTextContent(/lusi hic since December 2026/);
+  // Glossed where a new player first sees it.
+  expect(screen.getByTestId('profile-header')).toHaveTextContent(/Latin for .played here./);
   expect(screen.getByTestId('profile-stats')).toHaveTextContent(/3 check-ins, 95 points/);
 });
 
@@ -675,6 +687,36 @@ it('signed out, Stadium and Friends offer sign-in and show no feed', async () =>
   await open('/social');
   expect(screen.getByTestId('social-sign-in')).toBeTruthy();
   expect(screen.queryByTestId('social-feed')).toBeNull();
+});
+
+it('signed out, Stadium shows none of the last account: no top courts, figures, or courts (Rule 1)', async () => {
+  // The last account's list is still on hand (a mounted tab, a slow clear); signed out it never shows.
+  mockRanking.value = ['sample-riverside-96', 'sample-mccarren'];
+  auth.session = null;
+  auth.profile = null;
+  await open('/profile');
+  expect(screen.getByTestId('profile-signed-out')).toBeTruthy();
+  expect(screen.queryByTestId('profile-ranking')).toBeNull();
+  expect(screen.queryByTestId('profile-figures')).toBeNull();
+  expect(screen.queryByTestId('profile-stats')).toBeNull();
+  expect(screen.queryByTestId('profile-courts')).toBeNull();
+  expect(screen.queryByTestId('profile-stadium')).toBeNull();
+  mockRanking.value = [];
+});
+
+it('a session with a stale profile still counts as signed out on Stadium', async () => {
+  mockRanking.value = ['sample-mccarren'];
+  auth.session = null;
+  await open('/profile');
+  expect(screen.queryByTestId('profile-header')).toBeNull();
+  expect(screen.queryByTestId('profile-ranking')).toBeNull();
+  mockRanking.value = [];
+});
+
+it('Stadium title opens username setup when there is no username yet', async () => {
+  auth.profile = { id: 'u1', username: null, memberSince: '2026-12-13T20:00:00Z' };
+  await open('/profile');
+  expect(screen.getByTestId('profile-choose-username')).toHaveTextContent('Choose a username');
 });
 
 it('signed in with no check-ins, Stadium shows its empty state', async () => {

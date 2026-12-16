@@ -98,8 +98,9 @@ export function ResultView({ state, username, onDone, onRetry, onRate, onReportF
       <View style={styles.stamp}>
         <LusiHicStamp username={username} isoDate={r.played_on} court={court.name} pencil={r.status === 'pending'} />
       </View>
-      <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText}>
-        A name, a court, a date: “{username ? `${username} played here` : 'played here'}”
+      {/* The first time a new player meets the phrase, so it is glossed in plain words. */}
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.centerText} testID="checkin-gloss">
+        lusi hic is Latin: “{username ? `${username} played here` : 'played here'}”. A name, a court, a date.
       </ThemedText>
       {status ? (
         <ThemedText themeColor="textSecondary" style={styles.centerText}>

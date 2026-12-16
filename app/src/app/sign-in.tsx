@@ -11,6 +11,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { signInWithApple, type SignInResult } from '@/lib/auth/apple';
 import { signInWithGoogle } from '@/lib/auth/google';
+import { accountStepParams, resumeAfterAccountStep } from '@/lib/navigation';
 import { getSupabase } from '@/lib/supabase';
 
 /**
@@ -19,7 +20,7 @@ import { getSupabase } from '@/lib/supabase';
  * After sign-in, a new user picks a username for the stamp.
  */
 export default function SignInScreen() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, courtId } = useLocalSearchParams<{ next?: string; courtId?: string }>();
   const theme = useTheme();
   const scheme = useColorScheme();
   const insets = useSafeAreaInsets();
@@ -33,8 +34,9 @@ export default function SignInScreen() {
       if ((await signIn()) === 'canceled') return;
       const user = (await getSupabase()!.auth.getUser()).data.user;
       const { data } = await getSupabase()!.from('profiles').select('username').eq('id', user!.id).maybeSingle();
-      if (!data?.username) router.replace({ pathname: '/choose-username', params: next ? { next } : {} });
-      else router.back();
+      if (!data?.username)
+        router.replace({ pathname: '/choose-username', params: accountStepParams({ next, courtId }) });
+      else if (!resumeAfterAccountStep({ next, courtId })) router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign-in failed. Try again.');
     } finally {

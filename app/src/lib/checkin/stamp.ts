@@ -11,6 +11,9 @@ export function formatStampDate(isoDate: string): string {
  * The oath line, after the 1789 Tennis Court Oath: a name, one court, one date.
  * "salar lusi hic, 14 Jan 2027, Central Park Tennis Center" ("played here").
  */
+/** The plain gloss beside the brand phrase, wherever a new player first meets it. */
+export const LUSI_HIC_GLOSS = 'Latin for “played here”';
+
 export function formatStamp(username: string, isoDate: string, court: string): string {
   return `${username} lusi hic, ${formatStampDate(isoDate)}, ${court}`;
 }

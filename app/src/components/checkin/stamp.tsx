@@ -44,7 +44,7 @@ export function LusiHicStamp({ username, isoDate, court, pencil = false, animate
     <Animated.View
       style={[styles.outer, border, pressed]}
       accessible
-      accessibilityLabel={`${username ? `${username} ` : ''}lusi hic, ${formatStampDate(isoDate)}, ${court}`}
+      accessibilityLabel={`${username ? `${username} ` : ''}lusi hic, played here, ${formatStampDate(isoDate)}, ${court}`}
       testID="lusi-hic-stamp">
       <View style={[styles.inner, border]}>
         <Text style={[styles.motto, { color: ink }]}>lusi hic</Text>

@@ -61,6 +61,8 @@ describe('check-in result', () => {
       />,
     );
     expect(screen.getByText(/salar played here/)).toBeTruthy();
+    // A new player meets "lusi hic" here first, so it is glossed in plain words.
+    expect(screen.getByTestId('checkin-gloss')).toHaveTextContent(/lusi hic is Latin: .salar played here./);
     await fireEvent.press(screen.getByTestId('checkin-rate'));
     expect(onRate).toHaveBeenCalledWith('ck1', 'sample-mccarren');
   });

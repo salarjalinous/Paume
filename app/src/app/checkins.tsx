@@ -11,9 +11,11 @@ import { useMyRecord } from '@/lib/checkin/mine';
 import { setCheckinHidden } from '@/lib/social/api';
 import { markerSurface } from '@/lib/courts/geojson';
 import { courtHref } from '@/lib/navigation';
+import { useRefreshOnFocus } from '@/lib/data/use-refresh';
 
 /** Every check-in, newest first. Each can be hidden from friends' activity. Only you see this list. */
 export default function CheckinsScreen() {
+  useRefreshOnFocus(['checkins']);
   const record = useMyRecord();
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   if (record.mode !== 'mine') return <Screen underHeader>{null}</Screen>;
