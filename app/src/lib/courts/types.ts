@@ -5,6 +5,8 @@
  * (RLS); `isVisibleCourt` filters again before anything renders.
  */
 
+import type { CourtHours } from '@/lib/courts/hours';
+
 export type LatLng = { latitude: number; longitude: number };
 
 export type CourtSurface =
@@ -40,6 +42,11 @@ export type Court = {
    */
   seasonOpenMd?: number | null;
   seasonCloseMd?: number | null;
+  /**
+   * Weekly opening hours, New York time (`courts.hours`), null when unknown. Added by
+   * `withHours` (lib/courts/hours-api.ts) after a load; absent means not read.
+   */
+  hours?: CourtHours | null;
   borough: string | null;
   bookingUrl: string | null;
   sourceName: string;

@@ -1,3 +1,4 @@
+import { withHours } from '@/lib/courts/hours-api';
 import { filterNearby, MAX_RADIUS_M, type NearbyCourt } from '@/lib/courts/nearby';
 import { SAMPLE_COURTS } from '@/lib/courts/sample-courts';
 import { isVisibleCourt, type Court, type LatLng } from '@/lib/courts/types';
@@ -78,7 +79,7 @@ export async function getNearbyCourts(center: LatLng, radiusM: number): Promise<
   if (error) throw new Error(`nearby_courts failed: ${error.message}`);
   // Defense in depth: the database already filters, but never render a private court.
   const courts = ((data ?? []) as NearbyCourtRow[]).map(rowToCourt).filter(isVisibleCourt);
-  return { courts, source: 'supabase' };
+  return { courts: await withHours(courts), source: 'supabase' };
 }
 
 /** The most ids `courts_by_id` reads per call; longer lists are sent in chunks. */
@@ -106,5 +107,5 @@ export async function getCourtsByIds(ids: readonly string[]): Promise<Court[]> {
     // Defense in depth: the database already filters, but never render a private court.
     courts.push(...((data ?? []) as CourtRow[]).map(courtFromRow).filter(isVisibleCourt));
   }
-  return courts;
+  return withHours(courts);
 }

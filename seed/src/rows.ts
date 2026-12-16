@@ -1,3 +1,4 @@
+import { hoursErrors } from './hours.ts';
 import type { ReviewStatus, SeedCourt } from './types.ts';
 
 /** EWKT accepted by PostGIS geography columns through PostgREST. */
@@ -12,6 +13,9 @@ export function courtRow(c: SeedCourt) {
     throw new Error(`court ${c.sourceName}/${c.sourceId} has half a season`);
   }
   if (c.access === 'private') throw new Error(`court ${c.sourceName}/${c.sourceId} is private and must not be loaded`);
+  // The same rules as the courts_hours_valid check constraint, so a bad entry names its court.
+  const hoursProblems = hoursErrors(c.hours ?? null);
+  if (hoursProblems.length) throw new Error(`court ${c.sourceName}/${c.sourceId} has invalid hours: ${hoursProblems.join('; ')}`);
   return {
     source_name: c.sourceName,
     source_id: c.sourceId,
@@ -35,6 +39,7 @@ export function courtRow(c: SeedCourt) {
     website_url: c.websiteUrl ?? null,
     access_note: c.accessNote ?? null,
     access_checked_on: c.accessCheckedOn ?? null,
+    hours: c.hours ?? null,
     source_record: c.sourceRecord,
   };
 }
@@ -44,11 +49,11 @@ export type CourtRow = ReturnType<typeof courtRow>;
 /** Columns a re-seed may refresh on a court that already exists. */
 export const SOURCE_COLUMNS = ['source_url', 'source_license', 'court_count', 'surfaces', 'indoor', 'lit', 'address', 'source_record'] as const;
 /** Refreshed only when the seed has a value, so a person's entry on a Parks or OSM row survives. */
-export const OPTIONAL_SOURCE_COLUMNS = ['booking_url', 'operator', 'website_url', 'access_note', 'access_checked_on'] as const;
+export const OPTIONAL_SOURCE_COLUMNS = ['booking_url', 'operator', 'website_url', 'access_note', 'access_checked_on', 'hours'] as const;
 /**
  * Curated venues (seed/data/nyc-indoor.json) are reviewed in the committed file, not in the
  * database, so a re-seed also refreshes what a person decided there (access, status, season)
- * and clears optional columns the file no longer has.
+ * and clears optional columns the file no longer has (hours set back to null included).
  */
 export const CURATED_REVIEWED_COLUMNS = ['access', 'status', 'season_open_md', 'season_close_md'] as const;
 export const CURATED_SOURCE_NAME = 'paume_curated';

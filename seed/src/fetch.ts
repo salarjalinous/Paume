@@ -103,7 +103,7 @@ async function loadCurated(): Promise<SeedCourt[]> {
   }
   const { courts, skipped } = mapCurated(venues, { pendingPins: pending });
   if (skipped.length) console.warn(`curated: skipped ${skipped.length} venues without coordinates: ${skipped.join(', ')}`);
-  console.log(`curated: ${courts.length} venues (${courts.filter((c) => c.reviewStatus === 'approved').length} approved)`);
+  console.log(`curated: ${courts.length} venues (${courts.filter((c) => c.reviewStatus === 'approved').length} approved, ${courts.filter((c) => c.hours != null).length} with opening hours)`);
   return courts;
 }
 

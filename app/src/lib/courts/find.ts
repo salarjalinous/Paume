@@ -1,4 +1,5 @@
 import { matchesFilters, type CourtFilter, toFindFilters } from '@/lib/courts/filters';
+import { withHours } from '@/lib/courts/hours-api';
 import { MAX_RADIUS_M, type NearbyCourt } from '@/lib/courts/nearby';
 import { rowToCourt, type NearbyCourtRow } from '@/lib/courts/repository';
 import { SAMPLE_COURTS } from '@/lib/courts/sample-courts';
@@ -51,7 +52,7 @@ export async function findCourts(
   if (error) throw new Error(`find_courts failed: ${error.message}`);
   const rows = (data ?? []) as FindRow[];
   // Defense in depth: the database already filters, but never render a private court.
-  const courts = rows.map(rowToCourt).filter(isVisibleCourt);
+  const courts = await withHours(rows.map(rowToCourt).filter(isVisibleCourt));
   return { courts, beyond: rows.length > 0 && rows.every((r) => r.beyond_radius), source: 'supabase' };
 }
 

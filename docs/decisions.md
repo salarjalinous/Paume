@@ -244,6 +244,16 @@ Why: courts feel social once friends join, without new data, and every rule in A
 
 Reversibility: high. Drop the two functions and restore `checkin_visible_to_friend` from `20261217000000_photos.sql`; the app pieces are `components/court/friends-here.tsx`, `hooks/use-court-friends.ts`, `hooks/use-friends-feed.ts` and `lib/social/friends.ts`.
 
+## 2026-12-16 Opening hours data: posted hours only, null when unclear
+
+Decision: the seed fills `courts.hours` from `seed/data/nyc-indoor.json`, where each venue carries `hours` as posted on the venue's own page (or NYC Parks), with `hours_source_url` and `hours_checked_on`; null when the venue publishes no weekly hours or the page is unclear. 14 of 25 curated venues have hours; NYC Parks outdoor rows stay null because the posted rule is "8 a.m. to dusk" and dusk is not a fixed time. The seed validates hours with the same rules as `court_hours_valid` (`seed/src/hours.ts`) before load. A re-seed refreshes hours; a null in the curated file clears them, a null on Parks or OSM rows keeps a person's entry. The app reads `hours` by court id after each load (`withHours`, a column clients could already read; no migration) and the open line shows today's hours. Scoring is unchanged (the 30 minute grace after close stays in SQL). Table of venues and sources: `docs/specs/courts-catalog.md` section 3a.
+
+Alternatives: encoding dusk as a fixed time or the latest sunset (would punish dawn or dusk players on a wrong guess); a seasonal union for venues with summer hours (Queens College is stored with its widest, school-year schedule and flagged for a June re-check instead); reading OSM `opening_hours` (rarely tagged on NYC courts and hard to parse safely); adding `hours` to `nearby_courts`, `courts_by_id`, `find_courts` and `search_courts` (four large functions redefined in a batch where other tasks change the same functions; one extra read by id is cheap and isolated); third-party listings (Google, Yelp, booking aggregators; not first-party and, for Google, not storable).
+
+Why: a check-in outside hours earns no points and cannot rate, so a wrong close time hurts real players; a missing one only skips the check. Posted, dated, first-party hours are the only kind a reviewer can re-check.
+
+Reversibility: easy. Set `hours` back to null in the file (a re-seed clears curated rows), or drop the `withHours` call; no schema change.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |

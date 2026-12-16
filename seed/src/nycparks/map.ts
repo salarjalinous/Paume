@@ -10,6 +10,7 @@
 // park whose centers are within SITE_LINK_M of each other form one site.
 
 import { clusterByDistance } from '../geo.ts';
+import { NYC_PARKS_HOURS } from '../hours.ts';
 import { NYC_PARKS_FEES_CHECKED_ON, NYC_PARKS_OPERATOR, nycParksAccessNote, nycParksPrices } from '../prices.ts';
 import { mergeSurfaces } from '../surface.ts';
 import type { CourtSurface, SeedCourt } from '../types.ts';
@@ -156,6 +157,8 @@ export function mapParks(facilities: FacilityRecord[], properties: PropertyRecor
         accessNote: nycParksAccessNote(prop?.signname),
         accessCheckedOn: NYC_PARKS_FEES_CHECKED_ON,
         prices: nycParksPrices(prop?.signname),
+        // "8:00 a.m. to dusk" has no fixed close, so Parks hours stay unknown (src/hours.ts).
+        hours: NYC_PARKS_HOURS,
         sourceRecord: { gispropnum: park, systems, surfaceTypes: [...new Set(g.map((c) => c.rec.surface_type ?? null))] },
       });
     });

@@ -1,6 +1,6 @@
 # Courts catalog
 
-Status: v1.2, 2026-12-16 (venues). Owner: court-data-researcher with backend-engineer.
+Status: v1.3, 2026-12-16 (opening hours). Owner: court-data-researcher with backend-engineer.
 
 ## 1. Model
 
@@ -28,7 +28,7 @@ Clients read courts that are not private, removed, rejected, or opted out (RLS),
 
 | Function | Inputs | Returns |
 | --- | --- | --- |
-| `find_courts(lat, lng, radius_m = 10000, p_surfaces, p_indoor, p_lit, p_access, p_open_today, p_limit = 100)` | Null or empty filter means any. Surfaces match any listed (the app expands clay to `clay, green_clay`, grass to `grass, artificial_grass`). `p_indoor` true includes winter bubbles (indoor rows). `p_open_today`: status `open` and in season on the New York date; the catalog has no opening hours. | Matches within the radius (capped at 10 km), nearest first, at most `p_limit` (max 300). With none, the 3 nearest matches anywhere, `beyond_radius = true`. Columns of `nearby_courts` plus `season_open_md`, `season_close_md`, `beyond_radius` |
+| `find_courts(lat, lng, radius_m = 10000, p_surfaces, p_indoor, p_lit, p_access, p_open_today, p_limit = 100)` | Null or empty filter means any. Surfaces match any listed (the app expands clay to `clay, green_clay`, grass to `grass, artificial_grass`). `p_indoor` true includes winter bubbles (indoor rows). `p_open_today`: status `open` and in season on the New York date; it does not read `hours` (section 3a). | Matches within the radius (capped at 10 km), nearest first, at most `p_limit` (max 300). With none, the 3 nearest matches anywhere, `beyond_radius = true`. Columns of `nearby_courts` plus `season_open_md`, `season_close_md`, `beyond_radius` |
 | `search_courts(p_query, lat, lng)` | 2 to 60 characters; the optional point only orders results | At most 40 rows, columns of `nearby_courts` plus the season and `place_name`. Order: (1) the query is a whole word or phrase of the court name; (2) courts near a place whose name or alias equals the query, nearest to the place (within its radius, at least 1.2 km, or the 3 nearest when none is; a borough means its courts, OSM rows without a borough take the nearest neighborhood's); (3) the query inside the name, every word in the name, "indoor" or "bubble" for indoor courts; (4) every word somewhere in name, borough and address, pg_trgm typo matches on the name (word similarity 0.6) and, when no place matched exactly, on places (similarity 0.6, length within 3). Then nearest to the point, then name |
 
 The app's filters: Open today, Indoor, Clay, Hard, Grass, Lights, Public (`public` and `permit`: free or an NYC Parks permit, no hourly fee), Pay to play (`pay_and_play`), Clubs (`members`). Surfaces are alternatives, as are the three access filters; the rest narrow.
@@ -52,7 +52,7 @@ NYC Parks season: permits run "from the first Saturday in April to the Sunday be
 
 ## 3. Winter: indoor venues and Parks bubbles
 
-Outdoor Parks courts are out of season on Jan 10. The catalog adds NYC's indoor and seasonal-bubble venues from a hand-curated file, `seed/data/nyc-indoor.json` (25 venues at v1.1, 20 confirmed).
+Outdoor Parks courts are out of season on Jan 10. The catalog adds NYC's indoor and seasonal-bubble venues from a hand-curated file, `seed/data/nyc-indoor.json` (25 venues at v1.1, 20 confirmed; opening hours in section 3a).
 
 | Field | Rule |
 | --- | --- |
@@ -70,6 +70,33 @@ Pins: the seed workflow geocodes missing coordinates with Nominatim (one request
 Re-seeding: source fields always refresh; a row still `needs_review` also takes the seed's review decision and pin; a person's `approved` or `rejected`, and access, status and season, are never overwritten.
 
 Members clubs appear on the map as `members` and never in friends activity (founder decision still open from v1).
+
+### 3a. Opening hours
+
+`courts.hours` (format and check-in rules in `checkin.md` section 5) decides points: a check-in outside them earns none and cannot rate. A close time that is too early costs real players their points; one that is too late only lets a late check-in score. So the rule is: **hours only from the venue's own page or NYC Parks, copied as posted, with the page and the date read; when the page is not clear, null** (no hours check). In `nyc-indoor.json` each venue carries `hours`, `hours_source_url` and `hours_checked_on` (the last two stored in `source_record`); `venueErrors` and `courtRow` run the same rules as the `court_hours_valid` check constraint (`seed/src/hours.ts`). A re-seed refreshes hours; a null in the curated file clears them, a null on a Parks or OSM row keeps what a person entered. Holiday closures are not modeled (they only make the stored hours wider than the day's). Hours read 2026-12-16:
+
+| Venue | Hours (New York time) | Source |
+| --- | --- | --- |
+| Cunningham Tennis Center (bubble) | Daily 6 AM to midnight | [cunninghamtennis.com/contact-us](https://cunninghamtennis.com/contact-us/) ("Indoors 6AM to Midnight") |
+| Prospect Park Tennis Center (bubble) | Daily 6 AM to 11 PM | [prospectpark.org tennis center](https://www.prospectpark.org/visit-the-park/places-to-go/tennis-center/) |
+| Cary Leeds Center (bubble) | Mon to Fri 7 AM to 10 PM; Sat and Sun 6 AM to 10 PM | [nyjtl.org/caryleeds/play/rates](https://www.nyjtl.org/caryleeds/play/rates/) (indoor season court time table) |
+| Stadium Tennis Center at Mill Pond Park (bubble) | Daily 8 AM to 10 PM | [stadiumtennisnyc.com](https://www.stadiumtennisnyc.com/) ("Indoor Hours: 8am-10pm (October-April)") |
+| USTA Billie Jean King NTC | Daily 7 AM to 11 PM | [ntc.usta.com/book-a-court](https://ntc.usta.com/book-a-court) (hours and the court time table agree) |
+| Roosevelt Island Racquet Club | Daily 7 AM to 11:30 PM | [advantagetennisclubs.com](https://advantagetennisclubs.com/roosevelt-island-racquet-club/) |
+| Manhattan Plaza Racquet Club | Mon to Fri 6 AM to midnight; Sat and Sun 7 AM to midnight | [advantagetennisclubs.com](https://advantagetennisclubs.com/manhattan-plaza-racquet-club/) |
+| New York Tennis Club (bubble) | Daily 7 AM to 11 PM | [advantagetennisclubs.com](https://advantagetennisclubs.com/new-york-tennis-club/) |
+| Milstein Family Tennis Center (Columbia) | Daily 7 AM to 11:30 PM | [gocolumbialions.com](https://gocolumbialions.com/sports/2019/12/13/milstein-family-tennis-center-information-site) |
+| Queens College Tennis Center | Mon to Fri 9 AM to 10 PM; Sat and Sun 7 AM to 10 PM | [queensknights.com](https://queensknights.com/sports/2018/12/19/TennisCenter.aspx?id=23) (Aug 29 to May 31 schedule, the widest of the year; summer hours are shorter: re-check by June) |
+| Court 16 Downtown Brooklyn | Mon to Thu 7 AM to 10 PM; Fri 7 AM to 9:30 PM; Sat and Sun 7 AM to 7 PM | [court16.com](https://www.court16.com/tennis-clubs/downtown-brooklyn) |
+| MatchPoint NYC Bensonhurst (unconfirmed row) | Mon to Fri 7 AM to midnight; Sat and Sun 7 AM to 10 PM | [matchpoint.nyc/bensonhurst](https://matchpoint.nyc/bensonhurst/) |
+| MatchPoint NYC Shell Road (unconfirmed row) | Mon to Fri 6 AM to 11 PM; Sat and Sun 7 AM to 10 PM | [matchpoint.nyc/shell-rd](https://matchpoint.nyc/shell-rd/) |
+| TCR The Club of Riverdale | Mon to Thu 6 AM to 10 PM; Fri 8 AM to 10 PM; Sat 7:30 AM to 10 PM; Sun 7:30 AM to 6 PM | [tcr-nyc.com/hours](https://tcr-nyc.com/hours/) (club hours) |
+
+Left null (11): Alley Pond Tennis Center (the homepage shows only an "Open today" window, 8 AM to 10 PM on the day read, no weekly schedule), McCarren Tennis Center (no hours on the Parks page, no venue site), Sutton East ("open 7 days a week", no times), SPORTIME Randall's Island (times "change monthly"), Vanderbilt, West Side Tennis Club, CityView, Hudson River, Staten Island Tennis Center and Heights Casino (no hours published), Yorkville (closed).
+
+NYC Parks outdoor courts stay null. The posted rule ([nycgovparks.org/facilities/tennis](https://www.nycgovparks.org/facilities/tennis), read 2026-12-16) is "Most courts are open from 8:00 a.m. to dusk", Central Park from 7:00 a.m.; dusk is not a fixed time, the Parks pages give no separate rule for lit courts, and two Parks pages give Randall's Island different opening times (6:30 and 7:00 a.m., both to 11:00 p.m.). OSM `opening_hours` tags are not read.
+
+The app reads `hours` by court id after each court load (`app/src/lib/courts/hours-api.ts`, one request per 100 new ids a session, never a coordinate) and shows today's hours as the open line on Home, the courts list, search and the court page: "Open today 6 AM to midnight", "Closed today". Without hours the line stays the season line.
 
 ## 4. Review
 
