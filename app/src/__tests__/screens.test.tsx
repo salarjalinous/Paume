@@ -449,10 +449,19 @@ it("a court page shows players' meters with counts, and hides thin ones (Rule 2)
       { id: 'value', label: 'Value', mean: 5, n: 2 },
     ],
     wait: { top: 'walked_on', count: 120, n: 180 },
+    leadTime: { top: '1_2_days', count: 3, n: 4 },
+    surfaces: [
+      { surface: 'clay', mean: 3.8, n: 4 },
+      { surface: 'hard', mean: 3.1, n: 6 },
+    ],
     live: { free: 4, total: 26, reports: 9, minutes: 30 },
     typical: null,
   };
   await open('/court/sample-mccarren');
+  // Paid courts: typical lead time from 3 answers; multi-surface venues: surface per surface played.
+  expect(screen.getByTestId('court-lead-time')).toHaveTextContent(/Typical lead time: 1 to 2 days ahead, say 3 of 4 players/);
+  expect(screen.getByLabelText('Red clay surface 3.8 of 5 from 4 players')).toBeTruthy();
+  expect(screen.getByLabelText('Hard surface 3.1 of 5 from 6 players')).toBeTruthy();
   expect(screen.getByText('8.4')).toBeTruthy();
   expect(screen.getByLabelText('Surface 4.3 of 5 from 198 players')).toBeTruthy();
   expect(screen.queryByText('Value')).toBeNull();
