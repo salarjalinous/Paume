@@ -37,6 +37,16 @@ describe('planner', () => {
     });
   });
 
+  it('labels levels as self-rated on the NTRP scale, not USTA, and says who sees the link', async () => {
+    await render(<PlanHitForm courtName="McCarren Park" facts={null} now={NOW} onSubmit={jest.fn()} />);
+    expect(screen.getByTestId('plan-level-3.5')).toHaveTextContent('3.5 (self-rated, NTRP scale)');
+    expect(screen.getByTestId('plan-level-note')).toHaveTextContent('Not a USTA rating.');
+    expect(screen.getAllByText('Not a USTA rating.')).toHaveLength(1);
+    expect(screen.getByTestId('plan-safety')).toHaveTextContent(
+      'Anyone with this link sees when and where you will play. Send it only to people you know. Meet at the court, and report anyone who makes you feel unsafe.',
+    );
+  });
+
   it('sends the level, players, length and a trimmed note', async () => {
     const onSubmit = jest.fn();
     await render(<PlanHitForm courtName="McCarren Park" facts={null} now={NOW} onSubmit={onSubmit} />);

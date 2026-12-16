@@ -70,7 +70,7 @@ export function pointsLine(
 /** Shown before the location prompt and when precise location is off. */
 export const LOCATION_PRIMER = {
   location:
-    'Paume checks that you are at the court when you check in. Only the court and the day are kept after 30 days.',
+    'Paume checks that you are at the court when you check in. Your exact location is deleted after 30 days; the check-in (court, date and time) stays in your record.',
   precise:
     'Check-ins need Precise Location turned on for Paume, so we can tell which court you are on. Turn it on in Settings, under Location.',
 };

@@ -10,6 +10,7 @@ import { loadPrefs, registerThisDevice, savePrefs } from '@/lib/notifications/ap
 import { notificationPermission, requestNotificationPermission } from '@/lib/notifications/device';
 import {
   loadPrimerMemory,
+  PRIMER_BUTTON,
   PRIMER_COPY,
   recordPrimerDismissed,
   shouldOfferPrimer,
@@ -23,7 +24,7 @@ type Stage = 'hidden' | 'ask' | 'weekly' | 'done';
 /**
  * The notifications primer (Privacy item 4), shown inline right after the action it is for:
  * a hit planned or joined, or a friend invite sent. Explains the value first; the OS prompt
- * appears only after "Turn on notifications". Then asks once about the Friday note, which
+ * appears only after "Continue". Then asks once about the Friday note, which
  * is off by default. "Not now" waits a week; Paume works the same without notifications.
  */
 export function NotificationPrimer({ reason, now }: { reason: PrimerReason; now?: Date }) {
@@ -87,7 +88,7 @@ export function NotificationPrimer({ reason, now }: { reason: PrimerReason; now?
             {PRIMER_COPY[reason].body}
           </ThemedText>
           <View style={styles.actions}>
-            <TextButton label="Turn on notifications" onPress={turnOn} testID="notification-primer-on" />
+            <TextButton label={PRIMER_BUTTON} onPress={turnOn} testID="notification-primer-on" />
             <TextButton label="Not now" onPress={notNow} testID="notification-primer-not-now" />
           </View>
         </View>

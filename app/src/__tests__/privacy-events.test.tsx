@@ -134,7 +134,7 @@ describe('permission_location_result', () => {
     mockRequest.mockResolvedValueOnce({ status: 'granted', granted: true, ios: { accuracy: 'reduced' } });
     await renderRouter({ checkin: CheckinScreen }, { initialUrl: '/checkin' });
     await act(async () => {});
-    await fireEvent.press(screen.getByText('Allow location'));
+    await fireEvent.press(screen.getByText('Continue'));
     await waitFor(() =>
       expect(analytics.events('permission_location_result')).toEqual([
         { status: 'granted', purpose: 'checkin', precise: false },

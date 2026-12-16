@@ -20,15 +20,28 @@ export const DEFAULT_CLOSE = 22 * 60;
 /** A slot starting this soon is no longer offered. */
 export const LEAD_MIN = 15;
 
-/** NTRP-style bands (tennis-pro, spec section 8). Null means any level. */
+/**
+ * NTRP-style bands (tennis-pro, spec section 8). Null means any level. Labels say the level
+ * is the host's own guess on the NTRP scale, never a USTA rating (counsel review 2026-12-16).
+ */
 export const LEVELS = [
   { id: 'newer', label: 'Newer player' },
-  { id: '3.0', label: 'NTRP 3.0' },
-  { id: '3.5', label: 'NTRP 3.5' },
-  { id: '4.0', label: 'NTRP 4.0' },
-  { id: '4.5', label: 'NTRP 4.5' },
-  { id: '5.0+', label: 'NTRP 5.0+' },
+  { id: '3.0', label: '3.0 (self-rated, NTRP scale)' },
+  { id: '3.5', label: '3.5 (self-rated, NTRP scale)' },
+  { id: '4.0', label: '4.0 (self-rated, NTRP scale)' },
+  { id: '4.5', label: '4.5 (self-rated, NTRP scale)' },
+  { id: '5.0+', label: '5.0+ (self-rated, NTRP scale)' },
 ] as const;
+
+/** Said once under the level picker. */
+export const LEVEL_NOTE = 'Not a USTA rating.';
+
+/**
+ * Said wherever a hit link is shared or opened (counsel review 2026-12-16): the link is
+ * open to anyone who has it, so send it only to people you know.
+ */
+export const HIT_SAFETY_LINE =
+  'Anyone with this link sees when and where you will play. Send it only to people you know. Meet at the court, and report anyone who makes you feel unsafe.';
 export type HitLevel = (typeof LEVELS)[number]['id'];
 
 export function levelLabel(level: string | null | undefined): string | null {

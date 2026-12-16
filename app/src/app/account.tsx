@@ -10,6 +10,7 @@ import { analyticsOptedOut, setAnalyticsOptOut } from '@/lib/analytics';
 import { AccountDeletionHeld, deleteAccount, signOut, useProfile } from '@/lib/auth/profile';
 import { isModerator } from '@/lib/moderation/api';
 import { getSupabase } from '@/lib/supabase';
+import { REPORT_PROMISE } from '@/lib/social/rules';
 
 /**
  * Settings, linked from Stadium. Open to everyone: theme, analytics and links work signed out.
@@ -156,13 +157,20 @@ export default function AccountScreen() {
         <ThemedText>Privacy policy</ThemedText>
       </Pressable>
       <Pressable
+        accessibilityRole="button"
+        testID="account-open-source"
+        onPress={() => router.push('/open-source' as Href)}
+        style={styles.row}>
+        <ThemedText>Open source notices</ThemedText>
+      </Pressable>
+      <Pressable
         accessibilityRole="link"
         testID="account-contact"
         onPress={() => Linking.openURL('mailto:hello@playpaume.com?subject=Paume%20support')}
         style={styles.row}>
         <ThemedText>Contact and safety</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          hello@playpaume.com. We answer safety reports within a day.
+          hello@playpaume.com. {REPORT_PROMISE}
         </ThemedText>
       </Pressable>
       {moderator ? (

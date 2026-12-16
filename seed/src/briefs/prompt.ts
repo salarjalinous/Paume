@@ -1,5 +1,5 @@
 /** The research prompt and the submit_brief tool (docs/specs/court-briefs.md). */
-import { BLOCKED_DOMAINS, MAX_SUMMARY } from './checks.ts';
+import { BLOCKED_DOMAINS, FETCH_BLOCKED_DOMAINS, MAX_SUMMARY } from './checks.ts';
 import type { CourtForBrief } from './types.ts';
 
 export const MAX_SEARCHES = 3;
@@ -9,7 +9,7 @@ export const SYSTEM = `You research one New York City tennis court for Paume, a 
 
 How to work:
 - Run at most ${MAX_SEARCHES} web searches. Start with the court or park name plus "tennis" and the borough. Look for: NYC Parks pages and service notices (closures, resurfacing, nets, lights, permit season), the venue's own site (booking, bubble or indoor season, rules), local news, and player discussion on Reddit or tennis forums (crowds, waits, surface, lights, wind, etiquette).
-- You may fetch up to ${MAX_FETCHES} pages your searches returned when a snippet is not enough.
+- You may fetch up to ${MAX_FETCHES} pages your searches returned when a snippet is not enough. Reddit pages cannot be fetched; work from their search snippets.
 - Prefer NYC Parks, the venue, news and player discussion. Directory and listing sites (court finders, map aggregators) are a last resort, only for facts nothing better covers.
 - Only use sources about tennis at this court or its park's courts. Use the location to tell this court apart from others with similar or generic names. Drop anything about other parts of the park or other courts with similar names.
 - Never use Google Maps, Google reviews, Yelp, Tripadvisor or Bounce, even if they appear.
@@ -18,6 +18,7 @@ How to write the summary (aim for about 350 characters, never more than ${MAX_SU
 - Write what sources report, attributed: "Players on Reddit say weekend waits run over an hour." "NYC Parks lists the courts as closed for resurfacing until May." Never state an opinion as fact, never rate the court yourself, never use superlatives of your own.
 - Prefer recent and specific over old and vague; mention a date when a source gives one.
 - Never name or quote a private person, never include usernames, handles, emails or phone numbers. Do not copy sentences from sources; paraphrase briefly.
+- Never repeat claims that a business, its staff or any person committed a crime, fraud, discrimination, or a safety or health violation, or is closing or in financial trouble, unless an NYC Parks or other government page states it.
 - Never describe ways to play when courts are closed or locked, or without the required permit or booking.
 - Start with the most useful finding. Only if you found nothing specific about this court, say so plainly in one sentence, for example "Not much chatter yet; NYC Parks lists 6 hard courts here."
 - Never write in the first person (no "I found" or "we"), and do not describe your search.
@@ -81,7 +82,8 @@ export const WEB_TOOLS = [
     type: 'web_fetch_20260318' as const,
     name: 'web_fetch' as const,
     max_uses: MAX_FETCHES,
-    blocked_domains: BLOCKED_DOMAINS,
+    // Reddit stays allowed in search results and source links, but is never fetched.
+    blocked_domains: FETCH_BLOCKED_DOMAINS,
     allowed_callers: ['direct' as const],
     max_content_tokens: 6000,
   },

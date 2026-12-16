@@ -5,7 +5,10 @@ import { toPermissionState } from '@/lib/notifications/device';
 import { DEFAULT_PREFS, KIND_GROUPS, NOTIFICATION_KINDS, withDefaults } from '@/lib/notifications/kinds';
 import {
   loadPrimerMemory,
+  PRIMER_ALSO,
+  PRIMER_BUTTON,
   PRIMER_COOLDOWN_MS,
+  PRIMER_COPY,
   recordPrimerDismissed,
   shouldOfferPrimer,
   shouldOfferWeekly,
@@ -200,5 +203,17 @@ describe('device registration', () => {
     mockDb.updated = [];
     await savePrefs('u1', { weekly_open: true });
     expect(mockDb.calls[1]).toEqual({ table: 'notification_prefs', op: 'insert', arg: { user_id: 'u1', weekly_open: true } });
+  });
+});
+
+describe('primer copy (App Store 5.1.1(iv))', () => {
+  it('every primer names the reminders about your own play and says Continue', () => {
+    expect(PRIMER_BUTTON).toBe('Continue');
+    for (const c of Object.values(PRIMER_COPY)) {
+      expect(c.body.endsWith(` ${PRIMER_ALSO}`)).toBe(true);
+    }
+    expect(PRIMER_ALSO).toBe(
+      "Plus reminders about your own play, like your streak or rating yesterday's court. Turn any off in Settings.",
+    );
   });
 });

@@ -9,6 +9,9 @@
  * - The summary is short plain text (citation tags like `<cite index="20-10">` are dropped,
  *   their words kept) and carries no usernames, emails, phone numbers or handles.
  * - Nothing that rewards breaking venue rules, like getting in after hours (Rule 4).
+ * - No person named: a capitalized first and last name pair that is not part of the court,
+ *   venue, operator or address, and is not a place word, holds the brief (counsel review,
+ *   2026-12-16). Simple on purpose: a false hold only costs one week's brief.
  */
 import type { BriefSource, CatalogLead, CheckedBrief, ModelBrief, SourceKind } from './types.ts';
 
@@ -31,6 +34,12 @@ export const BLOCKED_DOMAINS = [
   'playbounce.com',
 ];
 
+/**
+ * Reddit pages may appear in search results and be linked as sources, but are never
+ * fetched in full (counsel review, 2026-12-16): the brief works from search snippets.
+ */
+export const FETCH_BLOCKED_DOMAINS = [...BLOCKED_DOMAINS, 'reddit.com'];
+
 const PERSONAL: Array<[RegExp, string]> = [
   [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i, 'email address'],
   [/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/, 'phone number'],
@@ -40,6 +49,52 @@ const PERSONAL: Array<[RegExp, string]> = [
 
 const RULE_BREAKING =
   /\b(after[- ]hours|after (the )?park closes|when (it'?s|they'?re) (locked|closed)|hop(ping)? (over )?the fence|climb(ing)? (over )?the (fence|gate)|sneak(ing)? in|without a permit (and|but) no one checks)\b/i;
+
+// Words that make a capitalized pair a place, an organization, a date or a sentence start,
+// not a person: "Central Park", "Forest Hills", "Saturday Morning", "Players Say".
+const NOT_A_NAME = new Set(
+  (
+    'park parks playground field fields center centre club clubs tennis court courts island river street st ' +
+    'avenue ave road boulevard blvd drive lane place square plaza terrace point bay harbor beach garden gardens ' +
+    'hill hills heights meadow meadows lake pond creek bridge village town city york new brooklyn queens bronx ' +
+    'manhattan staten east west north south upper lower central grand high school college university academy ' +
+    'stadium arena sports sport recreation department dept parks hall house bubble indoor outdoor national ' +
+    'open us usta nyc reddit gothamist times post news daily journal magazine instagram facebook twitter ' +
+    'january february march april may june july august september october november december ' +
+    'monday tuesday wednesday thursday friday saturday sunday weekend weekends morning mornings evening ' +
+    'evenings night nights spring summer fall autumn winter season ' +
+    'the a an and or but if in on at of to for from by with as this that these those there here it its ' +
+    'some most many few all every each players player people locals regulars members visitors staff ' +
+    'reviews review posts post users fans coaches lessons league leagues hard clay grass har tru ' +
+    'not much chatter yet no one free public permit permits courts lights nets'
+  ).split(/\s+/),
+);
+
+const NAME_PAIR = /\b([A-Z][a-z]+(?:['’]s)?)\s+([A-Z][a-z]+(?:['’]s)?)\b/g;
+
+/** Words of the court, venue, operator and address, lowercase, so their names never hold a brief. */
+function ownWords(names: readonly (string | null | undefined)[]): Set<string> {
+  const words = new Set<string>();
+  for (const n of names) for (const w of (n ?? '').toLowerCase().split(/[^a-z]+/)) if (w) words.add(w);
+  return words;
+}
+
+/**
+ * Capitalized first and last name pairs in a summary that look like a person: neither word
+ * is a place or common word, and neither appears in the court's own names. "Coach Maria
+ * Lopez" finds "Maria Lopez"; "Players at McCarren Park say" finds nothing.
+ */
+export function personNames(summary: string, names: readonly (string | null | undefined)[] = []): string[] {
+  const own = ownWords(names);
+  const found: string[] = [];
+  const bare = (w: string) => w.replace(/['’]s$/, '').toLowerCase();
+  for (const m of summary.matchAll(NAME_PAIR)) {
+    const [first, last] = [bare(m[1]), bare(m[2])];
+    if ([first, last].some((w) => NOT_A_NAME.has(w) || own.has(w))) continue;
+    found.push(`${m[1]} ${m[2]}`.replace(/['’]s$/, ''));
+  }
+  return found;
+}
 
 /** A URL in a comparable form: https, lowercase host, no fragment, no trailing slash. */
 export function normalizeUrl(raw: string): string | null {
@@ -112,7 +167,13 @@ function isoDate(s: string | null | undefined): string | undefined {
  * Checks one answer. `paumeRatings` decides thin versus published together with the
  * outside sources: fewer than 2 sources and fewer than 3 Paume ratings is thin.
  */
-export function checkBrief(model: ModelBrief, seen: ReadonlySet<string>, paumeRatings: number): CheckedBrief {
+export function checkBrief(
+  model: ModelBrief,
+  seen: ReadonlySet<string>,
+  paumeRatings: number,
+  /** The court's name, venue, operator and address: names in them never hold the brief. */
+  ownNames: readonly (string | null | undefined)[] = [],
+): CheckedBrief {
   const problems: string[] = [];
   const sources: BriefSource[] = [];
   const have = new Set<string>();
@@ -149,6 +210,8 @@ export function checkBrief(model: ModelBrief, seen: ReadonlySet<string>, paumeRa
   }
   for (const [re, what] of PERSONAL) if (re.test(summary)) problems.push(`summary has a ${what}`);
   if (RULE_BREAKING.test(summary)) problems.push('summary rewards breaking venue rules');
+  // Reasons never repeat the name: a held brief keeps only why it was held.
+  if (personNames(summary, ownNames).length) problems.push('summary may name a person');
 
   const catalogLeads: CatalogLead[] = [];
   for (const l of model.catalog_leads ?? []) {

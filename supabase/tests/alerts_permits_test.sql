@@ -274,7 +274,9 @@ begin
   assert public.enqueue_rate_nudges(pg_temp.sat() - interval '1 hour') = 0, 'nudged before 9 AM';
   assert public.enqueue_rate_nudges(pg_temp.sat()) = 1, 'nudge count';
   select * into r from public.notification_outbox where kind = 'rate_nudge';
-  assert r.user_id = 'b5a00000-0000-0000-0000-00000000000d' and r.title = 'Rate Alert Solo?'
+  -- Never the court on the lock screen (20261229100100_rate_nudge_copy.sql).
+  assert r.user_id = 'b5a00000-0000-0000-0000-00000000000d' and r.title = 'Rate yesterday''s court?'
+    and r.body not like '%Alert Solo%'
     and r.url = '/rate/b5a30000-0000-0000-0000-000000000001'
     and r.expires_at = v_yday + interval '48 hours', format('nudge row: %s', r);
   -- Reruns add nothing.

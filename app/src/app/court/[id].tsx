@@ -26,6 +26,7 @@ import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
+import { DataCredit } from '@/components/court/data-credit';
 import { BallYellow, BrandFonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { COURT_M } from '@/lib/courts/geometry';
 import { useCourtAccess } from '@/hooks/use-court-access';
@@ -322,9 +323,7 @@ export default function CourtScreen() {
             ) : null}
           </View>
 
-          <ThemedText type="caption" themeColor="textSecondary" style={styles.credit}>
-            {sourceCredit(court)}
-          </ThemedText>
+          <DataCredit text={sourceCredit(court)} style={styles.credit} testID="court-source-credit" />
         </View>
       </ScrollView>
 

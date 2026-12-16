@@ -19,6 +19,8 @@ export type CatalogLead = { name: string; url: string };
 export type CourtForBrief = {
   id: string;
   name: string;
+  /** The venue the court belongs to, if any: its name never counts as a person. */
+  venueName?: string | null;
   borough: string | null;
   address: string | null;
   /** The court's own pin, to tell apart courts with generic names. Never a player's location. */

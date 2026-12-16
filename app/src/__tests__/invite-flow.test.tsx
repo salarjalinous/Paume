@@ -8,7 +8,7 @@ import ChooseUsernameScreen from '@/app/choose-username';
 import ConnectionsScreen from '@/app/friends/index';
 import SignInScreen from '@/app/sign-in';
 import InviteScreen from '@/app/u/[code]';
-import { requestFollow, respondFollow, rpc, type SocialGate } from '@/lib/social/api';
+import { openSafetySheet, requestFollow, respondFollow, rpc, type SocialGate } from '@/lib/social/api';
 
 import { captureAnalytics, expectNoPlace } from './support/analytics';
 
@@ -82,6 +82,7 @@ jest.mock('@/lib/social/api', () => ({
   ]),
   respondFollow: jest.fn(async () => {}),
   requestFollow: jest.fn(async () => 'accepted'),
+  openSafetySheet: jest.fn(),
 }));
 
 const CODE = 'k7m2p9qrst4v';
@@ -145,6 +146,19 @@ describe('opening an invite link signed in', () => {
     analytics.restore();
   });
 
+  it('the inviter can be reported or blocked from the link (App Store 1.2), and a block reloads it', async () => {
+    await renderRouter(routes, { initialUrl: `/u/${CODE}` });
+    await waitFor(() => expect(screen.getByTestId('invite-ready')).toBeTruthy());
+    const button = screen.getByRole('button', { name: 'Report or block ann' });
+    expect(button).toHaveTextContent('Report or block');
+    await fireEvent.press(button);
+    expect(openSafetySheet).toHaveBeenCalledWith({ username: 'ann', details: 'From an invite link.' }, expect.any(Function));
+    const previews = () => (rpc as jest.Mock).mock.calls.filter(([fn]) => fn === 'invite_preview').length;
+    const before = previews();
+    await act(async () => (openSafetySheet as jest.Mock).mock.calls[0][1]());
+    await waitFor(() => expect(previews()).toBe(before + 1));
+  });
+
   it('a link that no longer works says so', async () => {
     const analytics = captureAnalytics();
     await renderRouter(routes, { initialUrl: '/u/zzzzzzzzzzzz' });
@@ -164,6 +178,7 @@ describe('opening an invite link signed in', () => {
     (rpc as jest.Mock).mockResolvedValueOnce([{ username: 'ben', relation: 'self' }]);
     await renderRouter(routes, { initialUrl: `/u/${CODE}` });
     await waitFor(() => expect(screen.getByTestId('invite-self')).toBeTruthy());
+    expect(screen.queryByTestId('invite-report')).toBeNull();
   });
 
   it('Social setup comes first: the one age and terms step before the invite', async () => {

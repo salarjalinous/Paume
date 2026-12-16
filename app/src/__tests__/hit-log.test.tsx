@@ -274,6 +274,8 @@ describe('year in review', () => {
     expect(screen.getByTestId('year-card')).toHaveTextContent(/2 weeks/);
     expect(screen.getByTestId('year-most-played')).toHaveTextContent('Most played: Astoria Park, 2 days');
     expect(screen.queryByTestId('year-card-court')).toBeNull();
+    // Said beside the switch, before the player turns it on (counsel review 2026-12-16).
+    expect(screen.getByTestId('year-court-warning')).toHaveTextContent('This shows where you play most.');
     await fireEvent.press(screen.getByTestId('year-toggle-court'));
     expect(screen.getByTestId('year-card-court')).toHaveTextContent(/Astoria Park/);
     // Never a time or a date on the card.
@@ -290,6 +292,7 @@ describe('year in review', () => {
     mockRecord.checkins = [checkin('a', { courtName: 'The Club', access: 'members', playedOn: '2026-05-05' })];
     await open('/year?year=2026');
     expect(screen.queryByTestId('year-toggle-court')).toBeNull();
+    expect(screen.queryByTestId('year-court-warning')).toBeNull();
     expect(screen.getByTestId('year-court-private')).toHaveTextContent(/never go on the card/);
     expect(screen.getByTestId('year-card')).not.toHaveTextContent(/The Club/);
   });

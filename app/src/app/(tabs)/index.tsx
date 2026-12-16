@@ -12,6 +12,7 @@ import { ThemedView } from '@/components/themed-view';
 import { TextButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { LinkRow } from '@/components/ui/link-row';
+import { DataCredit } from '@/components/court/data-credit';
 import { BottomTabInset, BrandFonts, Radius, Spacing, TopTabInset } from '@/constants/theme';
 import { useCourtSearch } from '@/hooks/use-court-search';
 import { useCourtSummary } from '@/hooks/use-court-summary';
@@ -288,9 +289,7 @@ export default function MapScreen() {
             </View>
           }
           ListFooterComponent={
-            <ThemedText type="caption" themeColor="textSecondary" style={{ marginTop: Spacing.four }}>
-              {CATALOG_CREDIT}
-            </ThemedText>
+            <DataCredit text={CATALOG_CREDIT} style={{ marginTop: Spacing.four }} testID="list-credit" />
           }
           renderItem={({ item }) => (
             <LinkRow
@@ -441,9 +440,7 @@ export default function MapScreen() {
           </View>
         ) : null}
         {showMap && !searchFocused ? (
-          <ThemedText type="caption" themeColor="textSecondary" style={styles.credit}>
-            {CATALOG_CREDIT}
-          </ThemedText>
+          <DataCredit text={CATALOG_CREDIT} style={styles.credit} testID="map-credit" />
         ) : null}
       </View>
 
