@@ -125,10 +125,11 @@ begin
   begin perform * from public.friends_activity(10); raise exception 'teen read friends'; exception when insufficient_privilege then null; end;
 end $$;
 
--- The unanswered account still reads the hit (the gate asks its age before it can join).
+-- The unanswered account does not read the hit either (the app asks its age first).
 set local request.jwt.claims = '{"sub": "e8000000-0000-0000-0000-000000000003"}';
 do $$ begin
-  assert public.hit_view(current_setting('age.code')) is not null, 'unanswered age lost the hit page';
+  assert public.hit_view(current_setting('age.code')) is null, 'unanswered age read the hit page';
+  assert public.hit_preview(current_setting('age.code')) is null, 'unanswered age read the hit preview';
   begin perform public.join_hit(current_setting('age.code')); raise exception 'unanswered age joined';
     exception when insufficient_privilege then null; end;
 end $$;
@@ -166,6 +167,21 @@ reset role;
 do $$ begin
   assert exists (select 1 from public.court_conditions where user_id = 'e8000000-0000-0000-0000-000000000002'),
     'teen condition report lost';
+end $$;
+
+-- Hit log tags between an adult and someone who becomes a minor are removed both ways.
+reset role;
+insert into public.checkins (id, user_id, court_id, checked_in_at, played_on, status, score) values
+  ('e8300000-0000-0000-0000-000000000001', 'e8000000-0000-0000-0000-000000000001', 'e8100000-0000-0000-0000-000000000001',
+   now() - interval '3 days', (now() at time zone 'America/New_York')::date - 3, 'verified', 0.9);
+insert into public.hit_logs (checkin_id, user_id)
+  values ('e8300000-0000-0000-0000-000000000001', 'e8000000-0000-0000-0000-000000000001');
+insert into public.hit_log_partners (checkin_id, user_id, partner_id)
+  values ('e8300000-0000-0000-0000-000000000001', 'e8000000-0000-0000-0000-000000000001', 'e8000000-0000-0000-0000-000000000002');
+do $$ begin
+  perform public.end_minor_social('e8000000-0000-0000-0000-000000000002');
+  assert not exists (select 1 from public.hit_log_partners where partner_id = 'e8000000-0000-0000-0000-000000000002'),
+    'adult hit log still tags a minor';
 end $$;
 
 \echo 'age_13_plus_test: all assertions passed'

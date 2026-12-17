@@ -76,7 +76,7 @@ Founder decision 2026-12-17: a 13+ app, 18+ for public and social features (`doc
 | Streak reminders, friend and hit pushes | Off | `notification_wanted` | switches hidden |
 | Saved court changes, rate nudges, permit reminders, weekly note | Yes | unchanged | unchanged |
 
-An account that has not answered its age (`age_band` null) is treated as not adult for social, analytics and streak reminders, but can still open a hit link: the Friends gate asks its age before it can join.
+An account that has not answered its age (`age_band` null) is treated as not adult for social, analytics and streak reminders, and for hit links: signed in, it sees nothing until it answers (the app asks the age first).
 
 ## Functions (all `security definer`, signed-in user only)
 

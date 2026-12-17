@@ -73,6 +73,8 @@ create or replace function public.end_minor_social(p_user uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.follows where follower_id = p_user or followee_id = p_user;
+  -- Friends tagged in hit logs, both ways: a minor is never shown to adults or adults to a minor.
+  delete from public.hit_log_partners where partner_id = p_user or user_id = p_user;
   update public.hit_players p set status = 'out', updated_at = now()
     from public.hits h
     where p.hit_id = h.id and p.user_id = p_user and p.status = 'in'
@@ -107,8 +109,9 @@ language plpgsql stable security definer set search_path = '' as $$
 declare h public.hits := public.hit_by_code(p_code); me uuid := auth.uid();
 begin
   if h.id is null then return null; end if;
-  -- A signed-in teen never sees who plans to play where and when.
-  if me is not null and public.age_band_minor(me) then return null; end if;
+  -- A signed-in account that is not a known adult (teen, or age not answered yet) never sees
+  -- who plans to play where and when; the app asks the age first.
+  if me is not null and not public.age_band_adult(me) then return null; end if;
   if me is not null and public.is_blocked_between(me, h.host_id) then return null; end if;
   return public.hit_preview_json(h);
 end;
@@ -124,7 +127,7 @@ declare
   v_removed boolean;
 begin
   if me is null then raise exception 'sign in first' using errcode = 'insufficient_privilege'; end if;
-  if public.age_band_minor(me) then return null; end if;
+  if not public.age_band_adult(me) then return null; end if;
   if h.id is null or public.is_blocked_between(me, h.host_id) then return null; end if;
   base := public.hit_preview_json(h);
   if base is null then return null; end if;
