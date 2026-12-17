@@ -10,7 +10,6 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { PostHogProvider } from 'posthog-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Appearance, Platform } from 'react-native';
 
@@ -18,7 +17,7 @@ import { TermsCheck } from '@/components/legal/terms-check';
 import { NotificationObserver } from '@/components/notifications/notification-observer';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-import { getAnalytics, POSTHOG_AUTOCAPTURE } from '@/lib/analytics';
+import { useAnalyticsAudience } from '@/lib/analytics/use-audience';
 import { useScreenTracking } from '@/lib/analytics/use-screen-tracking';
 import { useRefreshOnAccountChange, useRefreshOnForeground } from '@/lib/data/use-refresh';
 import { loadThemePreference } from '@/lib/theme/preference';
@@ -29,15 +28,16 @@ SplashScreen.preventAutoHideAsync();
 // Back leading to them rather than a page with no way out.
 export const unstable_settings = { anchor: '(tabs)' };
 
+/**
+ * Analytics follows the account's age (lib/analytics/audience.ts): PostHog starts only for an
+ * adult, or signed out on a phone no teen used, and never for a teen or an unanswered age. No
+ * PostHogProvider: nothing reads its context and autocapture stays off, so the client is started
+ * lazily by getAnalytics, only once the audience allows it.
+ */
 function Analytics({ children }: { children: ReactNode }) {
-  useScreenTracking();
-  const client = getAnalytics();
-  if (!client) return children;
-  return (
-    <PostHogProvider client={client} autocapture={POSTHOG_AUTOCAPTURE}>
-      {children}
-    </PostHogProvider>
-  );
+  const audience = useAnalyticsAudience();
+  useScreenTracking(audience === 'allowed');
+  return children;
 }
 
 export default function RootLayout() {
@@ -112,6 +112,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
           <Stack.Screen name="terms-update" options={{ title: '', presentation: 'modal', gestureEnabled: false }} />
+          <Stack.Screen name="age" options={{ title: '', presentation: 'modal', gestureEnabled: false }} />
           <Stack.Screen name="account" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
           <Stack.Screen name="open-source" options={{ title: 'Open source notices', headerBackTitle: 'Back' }} />

@@ -249,6 +249,16 @@ describe('/h/[code]', () => {
     expect(mockPush).toHaveBeenCalledWith('/friends/gate');
     expect(mockAnswer).not.toHaveBeenCalled();
   });
+
+  it('a teen sees that hits are for 18 and over, and nothing of the hit', async () => {
+    mockSession.value = { user: { id: 'u1' } };
+    mockGate.value = 'under_18';
+    mockLoadHit.mockResolvedValue(hit);
+    await render(<HitScreen />);
+    expect(await screen.findByTestId('hit-under-18')).toBeTruthy();
+    expect(screen.queryByTestId('hit-in')).toBeNull();
+    expect(screen.queryByText(hit.courtName)).toBeNull();
+  });
 });
 
 describe('/hit/plan', () => {

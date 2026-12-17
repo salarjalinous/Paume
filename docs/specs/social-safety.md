@@ -59,6 +59,25 @@ Risk review, not legal advice; an attorney confirms the periods (`docs/decisions
 4. Under 13: `set_age_band('under_13')` runs the same and queues the account for deletion. The app calls delete-account at once, signs out and says "Paume is for people 13 and over. We have deleted this account." If the call fails, the queue finishes within minutes.
 5. Blocks also take the blocked person out of upcoming hits either one hosts. Hosts can remove a player (`docs/specs/hits.md`).
 
+## Teens (13 to 17)
+
+Founder decision 2026-12-17: a 13+ app, 18+ for public and social features (`docs/decisions.md`). The age is asked once at sign-up (`docs/specs/auth.md`, Age). Every rule below is enforced on the server; the app also hides what does not apply (`lib/age/band.ts` `useIsMinor`).
+
+| Feature | Teen | Server | App |
+| --- | --- | --- | --- |
+| Friends, follow requests, find, friends' activity, court friends | No | `require_social` / `social_eligible` | Friends tab hidden (`components/app-tabs.tsx`) |
+| Invite links (code, rotate, preview, redeem) | No | `require_social` (`rotate_invite_code` since `20261231000000`) | invite screens show "18 and over" |
+| Hits (plan, join, see a hit link) | No | `require_social`; `hit_view` and `hit_preview` return nothing to a signed-in teen | Plan a hit hidden; the hit link says "Hits are for players 18 and over" |
+| Tips | No | `post_court_tip` needs `require_social`; teen tips never show (`court_tip_visible`) | a line says tips are for 18 and over |
+| Nets, clay and price reports | Yes | no username, players counted, prices from 3 players | as for adults |
+| Check-ins, ratings, rankings, Stadium, saved courts, permit wallet, passport, year in review | Yes | unchanged | unchanged |
+| Hit log | Yes, first names only | tagged partners need `require_social` | friend picker hidden |
+| Analytics | Off | no server-side sends exist | `lib/analytics/audience.ts` |
+| Streak reminders, friend and hit pushes | Off | `notification_wanted` | switches hidden |
+| Saved court changes, rate nudges, permit reminders, weekly note | Yes | unchanged | unchanged |
+
+An account that has not answered its age (`age_band` null) is treated as not adult for social, analytics and streak reminders, but can still open a hit link: the Friends gate asks its age before it can join.
+
 ## Functions (all `security definer`, signed-in user only)
 
 `set_age_band`, `accept_terms`, `find_user`, `request_follow`, `respond_follow`, `end_follow`, `block_user`, `unblock_user`, `my_connections` (with `via`), `follow_requests_context`, `friends_activity`, `friends_feed`, `court_friends`, `report_content`, `report_user`, `post_court_tip`, `delete_court_tip`, `report_court_condition`, `report_court_price`, `court_reports` (also signed out), `my_invite_code`, `rotate_invite_code`, `invite_preview`, `redeem_invite`, `report_hit`, `remove_hit_player`; moderators: `is_moderator`, `mod_reports`, `mod_act` (dismiss, remove_content, suspend, unsuspend, mark_under_18, hold_account). Service role only: `account_deletion_begin`, `account_deletions_due`, `cron_secret_ok`, `claim_report_alerts`, `release_report_alerts`. The tables themselves are closed to clients except own-row access to `activity_court_mutes` and own-row read of `friend_invites`.

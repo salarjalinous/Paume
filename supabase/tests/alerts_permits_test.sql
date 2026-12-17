@@ -23,6 +23,8 @@ insert into auth.users (id) values
   ('b5a00000-0000-0000-0000-00000000000c'), ('b5a00000-0000-0000-0000-00000000000d'),
   ('b5a00000-0000-0000-0000-00000000000e'), ('b5a00000-0000-0000-0000-00000000000f'),
   ('b5a00000-0000-0000-0000-000000000010'), ('b5a00000-0000-0000-0000-000000000011');
+-- Adults: streak reminders go only to an 18+ band (20261231000000_age_13_plus.sql).
+update public.profiles set age_band = '18_plus' where id::text like 'b5a00000-%';
 insert into public.push_tokens (token, user_id, platform) values
   ('ExponentPushToken[alr-ann]', 'b5a00000-0000-0000-0000-00000000000a', 'ios'),
   ('ExponentPushToken[alr-ben]', 'b5a00000-0000-0000-0000-00000000000b', 'ios'),
@@ -351,7 +353,7 @@ do $$ begin
   assert public.enqueue_permit_reminders(pg_temp.sat() + interval '1 day') = 0, 'reminded 30 days early';
   -- Retention: 60 days after expiry the row goes.
   set local session_replication_role = replica;
-  insert into public.permit_wallet (user_id, expires_on) values ('b5a00000-0000-0000-0000-000000000010', current_date - 61);
+  insert into public.permit_wallet (user_id, expires_on) values ('b5a00000-0000-0000-0000-000000000010', (now() at time zone 'America/New_York')::date - 61);
   set local session_replication_role = origin;
   assert public.purge_permit_wallet() = 1, 'purge count';
   assert exists (select 1 from public.permit_wallet where user_id = 'b5a00000-0000-0000-0000-000000000011'), 'purged a live permit';

@@ -9,10 +9,11 @@ import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAgeStatus } from '@/lib/age/band';
 import { useSession } from '@/lib/auth/session';
 import { loadPrefs, registerThisDevice, savePrefs } from '@/lib/notifications/api';
 import { notificationPermission, requestNotificationPermission, type PermissionState } from '@/lib/notifications/device';
-import { KIND_GROUPS, type NotificationKind, type NotificationPrefs } from '@/lib/notifications/kinds';
+import { kindGroupsFor, type NotificationKind, type NotificationPrefs } from '@/lib/notifications/kinds';
 
 /**
  * Settings, Notifications (docs/specs/notifications.md): one switch per kind and quiet
@@ -21,6 +22,9 @@ import { KIND_GROUPS, type NotificationKind, type NotificationPrefs } from '@/li
  */
 export default function NotificationsScreen() {
   const session = useSession();
+  // Teens, and accounts whose age is not answered, get no streak, friend or hit notifications.
+  const age = useAgeStatus();
+  const under18 = age === 'minor' || age === 'pending';
   const userId = session?.user?.id ?? null;
   const [prefs, setPrefs] = useState<NotificationPrefs | null | undefined>(undefined);
   const [permission, setPermission] = useState<PermissionState | undefined>(undefined);
@@ -85,7 +89,9 @@ export default function NotificationsScreen() {
       ) : permission === 'undetermined' ? (
         <View style={styles.block} testID="notifications-ask">
           <ThemedText type="default">
-            Turn them on to hear when friends accept and when players join, drop out of, or cancel a hit.
+            {under18
+              ? 'Turn them on to hear about your saved courts, your ratings and your permit.'
+              : 'Turn them on to hear when friends accept and when players join, drop out of, or cancel a hit.'}
           </ThemedText>
           <TextButton label="Turn on notifications" onPress={turnOn} testID="notifications-turn-on" />
         </View>
@@ -102,7 +108,7 @@ export default function NotificationsScreen() {
         </ThemedText>
       ) : (
         <>
-          {KIND_GROUPS.map((g) => (
+          {kindGroupsFor(!under18).map((g) => (
             <Section key={g.title} title={g.title} gap={Spacing.one}>
               {g.kinds.map((k) => (
                 <SwitchRow
@@ -116,6 +122,11 @@ export default function NotificationsScreen() {
               ))}
             </Section>
           ))}
+          {under18 ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.block} testID="notify-under-18">
+              Streak reminders and friend and hit notifications are for players 18 and over.
+            </ThemedText>
+          ) : null}
           <Section title="Quiet hours" gap={Spacing.one}>
             <SwitchRow
               label="10 PM to 8 AM"

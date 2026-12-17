@@ -1,6 +1,7 @@
 import type { PostHogOptions } from 'posthog-react-native';
 
-import { scrubEvent } from './scrub';
+import { analyticsAllowed } from './audience';
+import { scrubEvent, type CaptureEvent } from './scrub';
 
 export const POSTHOG_HOST = 'https://us.i.posthog.com';
 
@@ -14,8 +15,14 @@ export const POSTHOG_OPTIONS: PostHogOptions = {
   enableSessionReplay: false,
   captureAppLifecycleEvents: true,
   personProfiles: 'identified_only',
-  before_send: scrubEvent,
+  before_send: beforeSend,
 };
 
-/** Touches and automatic screen capture off; screens are sent by `useScreenTracking`. */
-export const POSTHOG_AUTOCAPTURE = { captureTouches: false, captureScreens: false } as const;
+/**
+ * The last step before anything leaves the phone: nothing at all unless the audience is allowed
+ * (no events for teens or unanswered ages, ./audience.ts), then the location scrubber.
+ */
+export function beforeSend(event: CaptureEvent): CaptureEvent | null {
+  if (!analyticsAllowed()) return null;
+  return scrubEvent(event);
+}

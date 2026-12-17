@@ -71,7 +71,7 @@ No tracking. No data sold. Privacy policy URL: https://playpaume.com/privacy. Su
 
 Apple replaced the 4+, 9+, 12+ and 17+ tiers in 2025. The current tiers are 4+, 9+, 13+, 16+ and 18+, and the questionnaire now asks about in-app controls, capabilities (user-generated content, messaging and chat) and age assurance ([Apple Developer news](https://developer.apple.com/news/?id=ks775ehf), [App Store Connect Help: age ratings](https://developer.apple.com/help/app-store-connect/reference/age-ratings), checked 2026-12-16). "12+" no longer exists.
 
-Target rating: 13+. Questionnaire answers counsel gave on 2026-12-16 for 13+:
+Rating: **13+** (founder decision 2026-12-17 00:03Z: keep 13+, adults-only social). Questionnaire answers counsel gave on 2026-12-16 for 13+:
 
 | Question | Answer | Why |
 | --- | --- | --- |
@@ -79,13 +79,13 @@ Target rating: 13+. Questionnaire answers counsel gave on 2026-12-16 for 13+:
 | Messaging and chat | Yes | Hit notes and friend requests reach other people (declared conservatively) |
 | Social features | Yes | Friends, invite links, hits |
 | Shared location | Yes | Friends see the court and day of a check-in, two days later; hit links name a court and time |
-| Age assurance | Yes | Declared Age Range on iOS 26 or later, birth year elsewhere; Friends, hits and tips need 18 and over (`require_social`) |
+| Age assurance | Yes | The age is asked once at sign-up: Declared Age Range on iOS 26 or later, birth year elsewhere. Under 13 deletes the account; Friends, hits and tips need 18 and over (`require_social`) |
 | Advertising | No | No ads, no ad SDK |
 | Gambling (simulated or real) | None | |
 
 Safeguards behind the answers: a word filter on usernames, bios, tips and hit notes; report and block on people, tips, check-ins and hits; a moderator queue with email alerts. Saved-court notes and hit logs are private to the player.
 
-Pending founder decision: whether to make the whole app 18+ (an age check at sign-up). If the founder chooses it, change the target rating to 18+ and re-answer the questionnaire. Until then every answer and every page says 13+ app, 18+ for Friends, hits and tips.
+Decided 2026-12-17: the app stays 13+ with an age question at sign-up (California AB 1043 and Texas SB 2420 age signal), and 18+ for Friends, hits and tips. For teens (13 to 17): no analytics (New York Child Data Protection Act) and no streak reminders (Connecticut). The whole-app 18+ option was declined; choosing it later means changing the rating to 18+ and re-answering the questionnaire (`docs/decisions.md`, 2026-12-17).
 
 ## 5. App Review notes (draft)
 
@@ -105,7 +105,7 @@ Paste into App Store Connect, Review Notes, once the bracketed items are decided
 >
 > User content: tips, usernames, bios and hit notes pass a word filter, and a match holds the content for a moderator. People, tips and hits can be reported and blocked from the menu beside them (on a hit screen, the host or a player). New reports are emailed to moderators, and we aim to review reports within 24 hours, with safety, stalking and anyone under 18 first. The community guidelines are at https://playpaume.com/guidelines.
 >
-> Age: the app is for 13 and over. Friends, planning or joining a hit and leaving tips need 18 and over, confirmed through Declared Age Range on iOS 26 or later and a birth year elsewhere.
+> Age: the app is for 13 and over and asks the age once, right after the first sign-in, through Declared Age Range on iOS 26 or later and a birth year elsewhere. An account under 13 is deleted. Friends, planning or joining a hit and leaving tips need 18 and over; for players 13 to 17 the Friends tab is hidden, analytics are off and no streak reminders are sent.
 >
 > Delete account: Stadium, then the settings button, then Delete account. Deletion is immediate. For an account that signed in with Apple, the app asks to sign in with Apple once more and then revokes Paume's Sign in with Apple tokens with Apple (Sign in with Apple REST API, revoke tokens), so Paume also leaves the person's Apple Account. If that step is canceled or Apple does not confirm it, the account is still deleted and the app explains how to remove Paume in the Apple Account settings.
 >

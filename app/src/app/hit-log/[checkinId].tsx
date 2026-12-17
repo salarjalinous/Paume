@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useHitLogs } from '@/hooks/use-hit-logs';
+import { useIsMinor } from '@/lib/age/band';
 import { useMyRecord } from '@/lib/checkin/mine';
 import { invalidate } from '@/lib/data/refresh';
 import { deleteHitLog, HitLogError, saveHitLog } from '@/lib/hitlog/api';
@@ -27,9 +28,11 @@ export default function HitLogScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const signedIn = record.mode === 'mine';
+  // Teens have no Friends, so no friend picker (founder decision 2026-12-17).
+  const minor = useIsMinor();
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || minor) return;
     let live = true;
     loadConnections()
       .then((rows) => live && setFriends(mutualFriends(rows)))
@@ -38,7 +41,7 @@ export default function HitLogScreen() {
     return () => {
       live = false;
     };
-  }, [signedIn]);
+  }, [signedIn, minor]);
 
   if (record.mode === 'loading' || (signedIn && logs.status === 'loading')) {
     return (
@@ -93,7 +96,8 @@ export default function HitLogScreen() {
         title={existing ? 'Hit log' : 'Add to your hit log'}
         courtLine={`${checkin.venueId && checkin.venueName ? checkin.venueName : checkin.courtName}, ${shortDay(checkin.playedOn)}`}
         initial={draftFromLog(existing)}
-        friends={friends}
+        friends={minor ? [] : friends}
+        friendsAllowed={!minor}
         busy={busy}
         canRemove={!!existing}
         onSubmit={submit}

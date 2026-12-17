@@ -34,6 +34,7 @@ export function HitLogForm({
   courtLine,
   initial,
   friends,
+  friendsAllowed = true,
   busy = false,
   canRemove = false,
   onSubmit,
@@ -45,6 +46,11 @@ export function HitLogForm({
   initial: HitLogDraft;
   /** Mutual friends who can be tagged; empty when there are none or social is not set up. */
   friends: readonly string[];
+  /**
+   * False for a teen: no friends to tag, so the friend picker is hidden and only first names can
+   * be added (founder decision 2026-12-17; save_hit_log refuses tagged partners without Friends).
+   */
+  friendsAllowed?: boolean;
   busy?: boolean;
   canRemove?: boolean;
   onSubmit: (d: HitLogDraft) => void;
@@ -106,7 +112,7 @@ export function HitLogForm({
       </Section>
 
       <Section title="Played with" gap={Spacing.two} testID="hit-log-partners">
-        {friendRows.length ? (
+        {!friendsAllowed ? null : friendRows.length ? (
           friendRows.map((u) => {
             const on = draft.partners.includes(u);
             return (

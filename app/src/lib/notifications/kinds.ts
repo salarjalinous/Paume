@@ -113,3 +113,27 @@ export function withDefaults(row: Partial<Record<string, unknown>> | null | unde
   if (typeof row.weekly_prompted_at === 'string') out.weekly_prompted_at = row.weekly_prompted_at;
   return out;
 }
+
+/**
+ * Sent only to an account known to be 18 or over (notification_wanted, 20261231000000_age_13_plus.sql;
+ * founder decision 2026-12-17): no streak reminders for teens (Connecticut) or before the age is
+ * answered, and no friend or hit notifications (teens have neither). Saved court changes, rating
+ * nudges, permit reminders and the weekly note stay: they are about the player's own play.
+ */
+export const ADULT_ONLY_KINDS: readonly NotificationKind[] = [
+  'friend_request',
+  'friend_accepted',
+  'hit_joined',
+  'hit_left',
+  'hit_cancelled',
+  'hit_reminder',
+  'streak_reminder',
+];
+
+/** The settings page for this account: without the adult-only switches unless it is 18 or over. */
+export function kindGroupsFor(adult: boolean): KindGroup[] {
+  if (adult) return KIND_GROUPS;
+  return KIND_GROUPS.map((g) => ({ ...g, kinds: g.kinds.filter((k) => !ADULT_ONLY_KINDS.includes(k.kind)) })).filter(
+    (g) => g.kinds.length > 0,
+  );
+}

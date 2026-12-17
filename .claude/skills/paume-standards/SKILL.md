@@ -36,7 +36,7 @@ Enforced in code and tests. Breaking one is a ship blocker.
 2. Ratings are opinions with counts and recency, never stated as fact. Businesses can respond but not remove ratings.
 3. Anti-gaming: no ratings without a verified check-in; rate limits; review-bomb detection.
 4. Respect venue rules: no rewards for private, closed, or out-of-season courts. `courts.opted_out` is honored everywhere.
-5. Moderation, reporting, blocking, and the 18+ age gate before any public content.
+5. Moderation, reporting, blocking, and age rules before any public content: a 13+ app, 18+ for public and social features (Friends, hits, tips, photos). Teens get no analytics and no streak reminders.
 
 **Privacy and platform**
 1. Foreground location only. Background location stays blocked in `app.json`.

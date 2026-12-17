@@ -47,7 +47,8 @@ jest.mock('@/lib/supabase', () => {
   const chain = {
     select: () => chain,
     eq: () => chain,
-    maybeSingle: async () => ({ data: { username: mockAccount.username }, error: null }),
+    // Age answered already (the age step: age-signup.test.tsx).
+    maybeSingle: async () => ({ data: { username: mockAccount.username, age_band: '18_plus' }, error: null }),
   };
   return {
     getSupabase: () => ({

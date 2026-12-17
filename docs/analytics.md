@@ -11,6 +11,8 @@ Status: v1.1, 2026-12-16 (launch events; the five declared events are now sent).
 5. **Screens are route patterns** (`court/[id]`, `guides/[id]`), never the filled path.
 6. Every event is in the leak test (`lib/__tests__/analytics-leaks.test.ts`, typed so a new event must be added) and has a call-site test that runs the real screen or hook and checks the payload (`src/__tests__/support/analytics.ts` `expectNoPlace`).
 
+7. **Adults only (founder decision 2026-12-17; New York Child Data Protection Act).** PostHog starts, and an event leaves the phone, only for an account known to be 18 or over, or signed out on a phone where no teen account has signed in (`lib/analytics/audience.ts`, set by `useAnalyticsAudience` in the root layout). A teen, an under-13 account, an account that has not answered its age, and the moments at launch before the account is read get nothing: `getAnalytics()` returns null and `before_send` drops every event, PostHog's own lifecycle events included. A teen account leaves a note on the phone that keeps analytics off signed out, until an adult account signs in. There are no server-side analytics sends. Tests: `lib/__tests__/analytics-age.test.tsx`.
+
 PostHog settings that go with this (`lib/analytics/config.ts`): GeoIP off, session replay off, touch autocapture off, automatic screen capture off, person profiles only when identified. In the PostHog project settings, "Discard client IP data" must stay on.
 
 ## Events

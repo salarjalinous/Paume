@@ -121,7 +121,7 @@ export default function InviteScreen() {
       </Notice>
     );
   } else if (gate === 'under_18') {
-    body = <Notice testID="invite-under-18" text="Friends are for people 18 and over for now. Everything else in Paume is yours." />;
+    body = <Notice testID="invite-under-18" text="Friends are for people 18 and over. Everything else in Paume is yours." />;
   } else if (gate === 'suspended') {
     body = <Notice testID="invite-suspended" text="Friends are paused on your account after a report. Email hello@playpaume.com to ask for a review." />;
   } else if (sent) {

@@ -2,7 +2,7 @@ import type PostHog from 'posthog-react-native';
 
 import * as analytics from '@/lib/analytics';
 import { setAnalyticsClientForTests, setAnalyticsOptOut, track } from '@/lib/analytics';
-import { POSTHOG_AUTOCAPTURE, POSTHOG_OPTIONS } from '@/lib/analytics/config';
+import { beforeSend, POSTHOG_OPTIONS } from '@/lib/analytics/config';
 import { isPreciseLocation, locationPermissionProps } from '@/lib/analytics/props';
 import { isLocationKey, scrubEvent } from '@/lib/analytics/scrub';
 
@@ -61,8 +61,21 @@ describe('PostHog options (PRD section 8)', () => {
       enableSessionReplay: false,
       personProfiles: 'identified_only',
     });
-    expect(POSTHOG_OPTIONS.before_send).toBe(scrubEvent);
-    expect(POSTHOG_AUTOCAPTURE).toEqual({ captureTouches: false, captureScreens: false });
+    expect(POSTHOG_OPTIONS.before_send).toBe(beforeSend);
+  });
+
+  it('runs the location scrubber on every event that may leave the phone', () => {
+    setAnalyticsClientForTests({} as PostHog, 'allowed');
+    const e = { event: 'x', properties: { lat: 40.7, status: 'ok' } };
+    expect(beforeSend(e)).toEqual(scrubEvent(e));
+    expect(beforeSend(e)?.properties).toEqual({ status: 'ok' });
+    setAnalyticsClientForTests(undefined);
+  });
+
+  it('mounts no PostHogProvider: autocapture cannot come back by a provider default', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const layout = require('fs').readFileSync(require('path').join(__dirname, '../../app/_layout.tsx'), 'utf8') as string;
+    expect(layout).not.toMatch(/<PostHogProvider|from 'posthog-react-native'/);
   });
 });
 

@@ -175,7 +175,7 @@ function GateNotice({ gate }: { gate: Exclude<SocialGate, 'ready' | 'needs_age' 
     return (
       <View style={styles.signedOut} testID="social-under-18">
         <ThemedText type="default">
-          Social is for people 18 and over for now. Everything else in Paume is yours: check-ins, your record, streaks,
+          Social is for people 18 and over. Everything else in Paume is yours: check-ins, your record, streaks,
           and Stadium.
         </ThemedText>
       </View>
