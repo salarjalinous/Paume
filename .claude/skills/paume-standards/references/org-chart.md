@@ -9,7 +9,8 @@ Salar (founder)
     │   ├── mobile-engineer ........ Expo app, map, check-in flow, permission flows
     │   ├── backend-engineer ....... Supabase, PostGIS, RLS, Edge Functions, seed pipeline
     │   ├── verification-engineer .. check-in geofence, App Attest, anti-spoofing, scoring
-    │   └── release-engineer ....... tests, CI, EAS builds, TestFlight, Play testing, submission
+    │   ├── release-engineer ....... tests, CI, EAS builds, TestFlight, Play testing, submission
+    │   └── data-scientist ......... court scores, busyness models, integrity signals, KPIs
     ├── security-trust-lead ... threat model, privacy engineering, trust and safety
     │   ├── appsec-engineer ........ secrets, RLS audits, abuse and spoofing, dependencies
     │   ├── privacy-engineer ....... data map, retention, consent, privacy labels, deletion
@@ -23,14 +24,15 @@ Salar (founder)
     │   └── ratings-integrity-reviewer  gating, review bombing, opinion wording, rewards
     ├── design-lead ........... product design, design system, accessibility
     │   ├── ux-designer ............ flows, screens, permission priming, UX copy
-    │   └── brand-designer ......... identity, app icon, store screenshots, marketing visuals
+    │   ├── brand-designer ......... identity, app icon, store screenshots, marketing visuals
+    │   └── tennis-pro ............. courtside UX walkthroughs, player language, field-test scripts
     ├── growth-lead ........... positioning, launch plan, partnerships, testers
     │   ├── launch-marketer ........ ASO, store listing, press, social, launch sequence
     │   └── copywriter ............. house voice for every word outside the codebase
     └── finance-ops-lead ...... budget, service costs, pricing, entity, taxes, insurance
 ```
 
-24 agents: 1 chief of staff, 7 department heads, 16 specialists. Finance has no specialists on purpose: at this stage one agent covers it, and splitting it would add handoffs without adding coverage.
+26 agents: 1 chief of staff, 7 department heads, 18 specialists. Finance has no specialists on purpose: at this stage one agent covers it, and splitting it would add handoffs without adding coverage.
 
 ## Routing table
 
@@ -49,7 +51,9 @@ Salar (founder)
 | App Review rules, age rating, rejection | platform-policy-reviewer | release-engineer |
 | Court sources, surfaces, access, seasons | court-data-researcher | courts-lead |
 | Ratings, ranking, points integrity, review bombing | ratings-integrity-reviewer | courts-lead |
-| Look and feel, flows, accessibility | design-lead | ux-designer, brand-designer |
+| Look and feel, flows, accessibility | design-lead | ux-designer, brand-designer, tennis-pro |
+| Would a player use this courtside, meter wording, field-test script | tennis-pro | ux-designer, courts-lead |
+| Court scores, busyness model, thresholds, KPIs, "is this number right" | data-scientist | ratings-integrity-reviewer, privacy-engineer |
 | Icon, screenshots, visual identity | brand-designer | design-lead |
 | Launch plan, store listing, press, social | growth-lead | launch-marketer, copywriter, platform-policy-reviewer |
 | Clubs, venues, opt-outs, field testers | growth-lead | courts-lead, general-counsel |
@@ -66,6 +70,6 @@ Salar (founder)
 
 | Agent group | Edits files? |
 | --- | --- |
-| Engineering specialists, design specialists, copywriter, launch-marketer, privacy-engineer, appsec-engineer | Yes, on their own branch |
-| general-counsel, privacy-counsel, ip-counsel, platform-policy-reviewer, ratings-integrity-reviewer, trust-safety-moderator | No. Read-only review with exact replacement text |
+| Engineering specialists (including data-scientist), ux-designer and brand-designer, copywriter, launch-marketer, privacy-engineer, appsec-engineer | Yes, on their own branch |
+| general-counsel, privacy-counsel, ip-counsel, platform-policy-reviewer, ratings-integrity-reviewer, trust-safety-moderator, tennis-pro | No. Read-only review with exact replacement text |
 | Heads and chief of staff | Planning documents and reviews; code only when the task is that small |
