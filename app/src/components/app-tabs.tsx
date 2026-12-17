@@ -1,7 +1,9 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useSyncExternalStore } from 'react';
 
 import { useTheme } from '@/hooks/use-theme';
+import { useIsMinor } from '@/lib/age/band';
+import { analyticsAudience, subscribeAnalyticsAudience } from '@/lib/analytics/audience';
 import { onSocialFlagChange, readSocialTabVisible } from '@/lib/flags/social';
 
 /** Every tab the app can show: its route in `app/(tabs)`, label and icons. */
@@ -30,9 +32,15 @@ export const FIRST_TAB: TabName = TAB_ORDER[0];
 export default function AppTabs() {
   // Follows the theme picked in settings, not the phone's appearance.
   const colors = useTheme();
-  // Friends can be hidden remotely.
-  const [socialVisible, setSocialVisible] = useState(readSocialTabVisible);
-  useEffect(() => onSocialFlagChange(setSocialVisible), []);
+  // Friends can be hidden remotely. The flag comes through analytics, which starts only once
+  // the account's age allows it, so the reader starts again when the audience changes.
+  const audience = useSyncExternalStore(subscribeAnalyticsAudience, analyticsAudience, analyticsAudience);
+  const [, flagsChanged] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => onSocialFlagChange(flagsChanged), [audience]);
+  // Read on every render: cheap, and current after an audience change or a flag load.
+  const socialVisible = readSocialTabVisible();
+  // Friends is for people 18 and over: never shown to a teen (founder decision 2026-12-17).
+  const minor = useIsMinor();
 
   return (
     // No pill behind the selected tab (Android's indicator, the web preview's highlight):
@@ -44,7 +52,7 @@ export default function AppTabs() {
       tintColor={colors.accent}
       labelStyle={{ selected: { color: colors.accent } }}>
       {TAB_ORDER.map((name) => (
-        <NativeTabs.Trigger key={name} name={name} hidden={name === 'social' && !socialVisible}>
+        <NativeTabs.Trigger key={name} name={name} hidden={name === 'social' && (!socialVisible || minor)}>
           <NativeTabs.Trigger.Label>{TABS[name].label}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={TABS[name].sf} md={TABS[name].md} />
         </NativeTabs.Trigger>

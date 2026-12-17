@@ -14,7 +14,19 @@ Sign in with Apple (iPhone) and Google (iPhone and Android), on `app/src/app/sig
 | Next launch, version changed | Once per launch, for an account signed in at launch whose `terms_version` is not current: a short modal, "We updated our terms", with both links, "I agree" (records the current version) and "Sign out". Swiping it away is off | `components/legal/terms-check.tsx`, `app/terms-update.tsx` |
 | Friends gate | Asks the age (unchanged rules); shows the community rules as a reminder; asks for agreement only when the current version is missing (an account from before this change) | `app/friends/gate.tsx` |
 
-The version is the server's (`current_terms_version`, a migration bumps it), so a new version needs no app release. `social_eligible` still requires the current version. Age rules are unchanged; the 13+ or 18+ decision is pending.
+The version is the server's (`current_terms_version`, a migration bumps it), so a new version needs no app release. `social_eligible` still requires the current version.
+
+## 2a. Age (founder decision 2026-12-17: 13+ app, 18+ for public and social features)
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Sign-in succeeds, no age band | Before the username: "Your age", asked once. iOS 26+: Declared Age Range only ("Share my age range", "Try again", "Not now" after a decline). Elsewhere: birth year, worked out on the phone; the year someone turns 13 or 18 asks about the birthday. Saved with `set_age_band` (only lowered later). Sign out is the other way out | `app/sign-in.tsx`, `app/age.tsx`, `components/age/age-question.tsx` |
+| Next launch, no age band | Once per launch, for an account signed in at launch: the same screen; it hands over to the terms screen when that is due too. Not asked again on a phone where the person chose "Not now" | `components/legal/terms-check.tsx`, `lib/age/asked.ts` |
+| Under 13 | `set_age_band('under_13')` queues the deletion; the app calls delete-account, signs out and says "Paume is for people 13 and over. We have deleted this account." | `lib/age/under-13.ts` |
+| 13 to 17 | The account stays. A short note: Friends, hits and tips are for 18 and over; no analytics, no streak reminders | `app/age.tsx` |
+| 18 and over | On to the username, the terms update, or where the person was going (`next`) | `app/age.tsx` |
+
+The band is read once per account and shared (`lib/age/band.ts`); `setAgeBand` updates it at once, so Friends hides and analytics stop without a reload. Sign-in providers and auth are unchanged. Teen rules: `docs/specs/social-safety.md`, Teens.
 
 ## 3. Deletion
 

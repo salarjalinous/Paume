@@ -38,6 +38,7 @@ The weekly note lists up to 3 venues, one per venue: courts on the player's Want
 | 4 | **Short-lived text.** Title and body are cleared once a message is sent, skipped, expired or failed. Outbox rows are purged after 30 days, tickets after a day. |
 | 5 | **Gone with the account and with sign-out.** Every table cascades from `auth.users`. Signing out deletes this phone's token. A token reported DeviceNotRegistered by Expo is deleted at once. |
 | 6 | **Blocks.** A block either way stops every notification between the two players. |
+| 6a | **Age (founder decision 2026-12-17).** `notification_wanted` sends streak reminders and every friend and hit notification only to an account whose band is `18_plus` (never to teens, or before the age is answered), and nothing to an under-13 account. Saved court changes, rate nudges, permit reminders and the weekly note stay for teens: they are about the player's own play and saved courts. The settings screen hides the switches that cannot apply (`kindGroupsFor`). |
 | 7 | **Processors.** Expo Push Service receives the token and the message and passes them to Apple (APNs) or Google (FCM). No new paid service: Expo push is free. |
 
 ## 4. Data model

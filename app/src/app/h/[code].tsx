@@ -190,7 +190,15 @@ export default function HitScreen() {
   return (
     <Screen underHeader testID="hit-screen">
       <Stack.Screen options={{ title: '' }} />
-      {state.kind === 'loading' ? (
+      {gate === 'under_18' ? (
+        // A teen never sees who plans to play where and when; the server returns nothing too (hit_view).
+        <View style={styles.block} testID="hit-under-18">
+          <ThemedText type="heading">Hits are for players 18 and over</ThemedText>
+          <ThemedText type="default" themeColor="textSecondary">
+            Everything else in Paume is yours: check-ins, ratings, your Stadium and your passport.
+          </ThemedText>
+        </View>
+      ) : state.kind === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator accessibilityLabel="Loading the hit" testID="hit-loading" />
         </View>

@@ -16,7 +16,7 @@ Read `README.md` for layout and `docs/decisions.md` before changing architecture
 2. Ratings are opinions with counts and recency, never stated as fact. Businesses can respond but not remove ratings.
 3. Anti-gaming: no ratings without a verified check-in; rate limits; review-bomb detection. Scores are computed server side.
 4. Respect venue rules: no points at private, closed, or out-of-season courts (`court_scores_points`). Private courts are never readable by clients (RLS), and the app filters again. Courts can opt out (`courts.opted_out`).
-5. Moderation, reporting, blocking, and the 18+ age gate before any public content.
+5. Moderation, reporting, blocking, and age rules before any public content: a 13+ app, 18+ for public and social features (Friends, hits, tips, photos). Teens get no analytics and no streak reminders.
 
 ## Location privacy defaults
 

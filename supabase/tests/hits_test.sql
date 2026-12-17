@@ -105,6 +105,8 @@ reset role;
 
 -- The preview: exactly the agreed fields, for anyone with the link. ------------------------
 set local role anon;
+-- Signed out: no account (a signed-in teen gets no preview, age_13_plus_test.sql).
+set local request.jwt.claims = '{}';
 do $$
 declare p jsonb := public.hit_preview(current_setting('hit.code'));
 begin

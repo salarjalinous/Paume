@@ -63,7 +63,7 @@
 </ul>
 
 <h3 id="age">Your age range</h3>
-<p>Friends is for people 18 and over, so we ask your age before you use it. On iPhones with iOS 26 or later, your iPhone shares an age range through Apple's Declared Age Range, never your birthday. On other devices you enter your birth year, the app works out the range on the device, and only the range is sent. We store one of three bands: under 13, 13 to 17, or 18 and over. You can lower your band in the app but not raise it. To correct a mistake, write to us.</p>
+<p>Paume is for people 13 and over, and Friends, hits and tips are for people 18 and over, so we ask your age once, right after you first sign in (and on the next launch if your account has not answered yet). On iPhones with iOS 26 or later, your iPhone shares an age range through Apple's Declared Age Range, never your birthday; if you decline, you can skip for now, and Friends, hits and tips stay closed, with no analytics and no streak reminders, until your iPhone shares a range. On other devices you enter your birth year, the app works out the range on the device, and only the range is sent. We store one of three bands: under 13, 13 to 17, or 18 and over. You can lower your band in the app but not raise it. To correct a mistake, write to us. If you are under 13, we delete the account (see <a href="#children">Children and teens</a>).</p>
 
 <h3 id="checkins">Check-ins and precise location</h3>
 <p>When you tap "I played here", the app sends:</p>
@@ -154,7 +154,7 @@
 <ul>
 <li><strong>Saved court changes:</strong> a court you saved, or another court at the same place, reopens, or its listed hours or prices change. At most once a week per place. We compare public court details each hour; your saved list stays private and nobody else learns which courts you saved.</li>
 <li><strong>Rate yesterday's court:</strong> the morning after a verified check-in you have not rated, while ratings are still open. It reads "Rate yesterday's court?" without the court's name, so the court never shows on your lock screen; the app opens to it, and only you receive it. Never for a check-in that is still being confirmed.</li>
-<li><strong>Saturday streak reminder:</strong> Saturday at 9 AM, only when your weekly streak of two weeks or more would end without a match that weekend.</li>
+<li><strong>Saturday streak reminder:</strong> Saturday at 9 AM, only when your weekly streak of two weeks or more would end without a match that weekend. Only for accounts 18 and over: never for teens, or before your age is answered.</li>
 <li><strong>Permit reminder:</strong> one note a week before the season permit in your permit wallet runs out.</li>
 </ul>
 <p>These four never arrive between 9 PM and 8 AM New York time, whatever your quiet hours setting, and at most three of them arrive in a day.</p>
@@ -170,6 +170,7 @@
 <li><strong>Not tied to your account.</strong> We never send your account identifier, username, name, or email to PostHog. Events carry a random identifier for the app on your device, plus basic device details such as model, operating system, app version, and language.</li>
 <li><strong>No recordings.</strong> Session replay and tap tracking are off.</li>
 <li><strong>Your choice.</strong> Turn it off any time: Stadium, then the settings button, then switch off "Share usage analytics". The switch applies to the device you set it on.</li>
+<li><strong>Never for teens.</strong> Analytics run only for accounts 18 and over, and for people using the app signed out on a phone where no teen account has signed in. For an account aged 13 to 17, or one that has not answered its age yet, the app never starts PostHog and sends no events. After a teen account signs in on a phone, analytics stay off on that phone, signed out too, until an account 18 or over signs in there.</li>
 </ul>
 
 <h3 id="email">Email to us</h3>
@@ -294,7 +295,14 @@
 <p>To make a request, email <a href="mailto:hello@playpaume.com">hello@playpaume.com</a> with your username. We will confirm the request comes from the account holder before acting, for example by asking about recent activity on the account. You may use an authorized agent. We answer within 45 days, and if we need more time we will tell you why. If we turn down a request, you can appeal by replying to our answer, and we will respond to the appeal within 45 days. Using these rights will not change how Paume treats you.</p>
 
 <h2 id="children">Children and teens</h2>
-<p>Paume is not directed to children under 13, and you must be 13 or older to use it. If someone tells the app they are under 13, or we otherwise learn that a child under 13 has an account, we delete it at once. If you are a parent and believe your child under 13 uses Paume, email us. People aged 13 to 17 can check in, rate, rank, and keep their Stadium and points, but cannot use Friends, plan or join hits, or leave tips.</p>
+<p>Paume is not directed to children under 13, and you must be 13 or older to use it. We ask your age once, at sign-up (see <a href="#age">Your age range</a>). If someone tells the app they are under 13, or we otherwise learn that a child under 13 has an account, we delete it at once and the app signs out. If you are a parent and believe your child under 13 uses Paume, email us.</p>
+<p>People aged 13 to 17 can use Paume with these limits:</p>
+<ul>
+<li><strong>What teens can do:</strong> check in, rate and rank courts, report nets, clay and prices (shown without a name), keep their Stadium, points, saved courts, hit log (first names only, no friends to add), permit wallet, Court Passport, and share their year in review.</li>
+<li><strong>What teens cannot do:</strong> use Friends (no follows, follow requests, friend invites or friends' activity), plan, join or see hits, or leave tips. The app hides these, and our servers refuse them too.</li>
+<li><strong>No analytics.</strong> The app never starts our analytics service for a teen account and sends no usage events (see <a href="#analytics">Analytics</a>). This follows the New York Child Data Protection Act.</li>
+<li><strong>No streak reminders.</strong> Teens get no Saturday streak reminder, and no friend or hit notifications. Saved court changes, rating reminders and permit reminders stay, each with its own switch.</li>
+</ul>
 
 <h2 id="where">Where your information is</h2>
 <p>Paume is offered in the United States. Our database and analytics are hosted in the United States.</p>

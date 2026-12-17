@@ -10,6 +10,7 @@ import GateScreen from '@/app/friends/gate';
 import SignInScreen from '@/app/sign-in';
 import TermsUpdateScreen from '@/app/terms-update';
 import { resetTermsCheck, TermsCheck } from '@/components/legal/terms-check';
+import { resetAgeBandForTests } from '@/lib/age/band';
 
 const mockRouter = { back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismissAll: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -51,7 +52,10 @@ jest.mock('@/lib/age/declared-range', () => ({
   ...jest.requireActual('@/lib/age/declared-range'),
   declaredAgeRangeSupported: () => false,
 }));
-const mockProfileRow = { data: { username: 'salar' } as { username: string | null } | null };
+// An adult who answered the age already (the age step has its own tests: age-signup.test.tsx).
+const mockProfileRow = {
+  data: { username: 'salar', age_band: '18_plus' } as { username: string | null; age_band?: string | null } | null,
+};
 jest.mock('@/lib/supabase', () => {
   const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => mockProfileRow };
   return {
@@ -68,6 +72,7 @@ const wrap = (node: React.ReactNode) => <SafeAreaProvider initialMetrics={metric
 beforeEach(() => {
   jest.clearAllMocks();
   resetTermsCheck();
+  resetAgeBandForTests();
   mockTerms.status = { current: '2027-02-01', accepted: '2026-12-14' };
 });
 

@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
+import { noteAgeBand } from '@/lib/age/band';
 import { useSession } from '@/lib/auth/session';
 import type { CourtSurface } from '@/lib/courts/types';
 import { reportHit } from '@/lib/hits/api';
@@ -270,7 +271,19 @@ export const acceptTerms = () => acceptCurrentTerms();
 /** What a player who says they are under 13 is told as the account goes (the privacy policy's promise). */
 export const UNDER_13_MESSAGE = 'Paume is for people 13 and over. We have deleted this account.';
 
-export const setAgeBand = (band: AgeBand) => rpc<void>('set_age_band', { p_band: band });
+/**
+ * Saves the age band (set_age_band: it can only go down from the app) and tells every screen at
+ * once (lib/age/band.ts), so Friends hides and analytics stops for a teen without a reload.
+ */
+export async function setAgeBand(band: AgeBand): Promise<void> {
+  await rpc<void>('set_age_band', { p_band: band });
+  try {
+    const userId = (await getSupabase()?.auth.getSession())?.data.session?.user.id;
+    if (userId) noteAgeBand(userId, band);
+  } catch {
+    // Saved on the server; the next read of the profile picks it up.
+  }
+}
 
 // Sheets ----------------------------------------------------------------------
 

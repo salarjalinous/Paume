@@ -8,6 +8,7 @@ import { ChoiceRow } from '@/components/ui/choice-row';
 import { Section } from '@/components/ui/section';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useIsMinor } from '@/lib/age/band';
 import { track } from '@/lib/analytics';
 import { useSession } from '@/lib/auth/session';
 import {
@@ -58,6 +59,8 @@ export function CourtReports({ reports, onChanged, now }: Props) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Tips are for people 18 and over (post_court_tip needs social_eligible); a teen is told plainly.
+  const minor = useIsMinor();
   if (!reports) return null;
 
   const mine = reports.mine;
@@ -234,6 +237,10 @@ export function CourtReports({ reports, onChanged, now }: Props) {
               <TextButton label="Post tip" onPress={post} testID="court-tip-post" />
             </View>
           </View>
+        ) : canTip && minor ? (
+          <ThemedText type="caption" themeColor="textSecondary" testID="court-tip-gate-minor">
+            Tips are for players 18 and over. Condition reports above stay open to you.
+          </ThemedText>
         ) : canTip ? (
           <ThemedText type="caption" themeColor="textSecondary" testID="court-tip-gate">
             Tips need Friends set up: a confirmed age of 18 or over and the community terms.

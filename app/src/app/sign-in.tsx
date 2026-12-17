@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import { ageSkipped } from '@/lib/age/asked';
 import { signInWithApple, type SignInResult } from '@/lib/auth/apple';
 import { signInWithGoogle } from '@/lib/auth/google';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/legal/links';
@@ -19,7 +20,8 @@ import { getSupabase } from '@/lib/supabase';
 /**
  * Sign in with Apple (iPhone) or Google (iPhone and Android). Decided
  * 2026-12-13 (Apple and Google only) and 2026-12-14 (Google on iPhone too).
- * After sign-in, a new user picks a username for the stamp. The line under the buttons links
+ * After sign-in, an account with no age band answers its age once (app/age.tsx, founder decision
+ * 2026-12-17), then a new user picks a username for the stamp. The line under the buttons links
  * the terms and privacy policy; after a successful sign-in the app records agreement to the
  * current terms version on the profile (recordTermsAtSignIn, founder approval 2026-12-16).
  */
@@ -39,9 +41,12 @@ export default function SignInScreen() {
       const user = (await getSupabase()!.auth.getUser()).data.user;
       // The person just tapped Continue under "By continuing, you agree to...".
       await recordTermsAtSignIn(user!.id);
-      const { data } = await getSupabase()!.from('profiles').select('username').eq('id', user!.id).maybeSingle();
-      if (!data?.username)
-        router.replace({ pathname: '/choose-username', params: accountStepParams({ next, courtId, code }) });
+      const { data } = await getSupabase()!.from('profiles').select('username, age_band').eq('id', user!.id).maybeSingle();
+      const step = accountStepParams({ next, courtId, code });
+      // The age comes first, once (app/age.tsx): an under-13 account goes before it picks a name.
+      if (data && !data.age_band && !(await ageSkipped(user!.id)))
+        router.replace({ pathname: '/age', params: { ...step, ...(data.username ? {} : { username: '1' }) } } as never);
+      else if (!data?.username) router.replace({ pathname: '/choose-username', params: step });
       else if (!resumeAfterAccountStep({ next, courtId, code })) router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign-in failed. Try again.');
