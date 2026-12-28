@@ -769,7 +769,7 @@ it('the one gate asks the birth year and shows the terms together, never a plain
   expect(screen.getByTestId('gate-terms')).toBeTruthy();
   expect(screen.getByText(/Never use Paume to follow, track or find someone/)).toBeTruthy();
   expect(screen.getByText(/no checking in at private or closed courts/)).toBeTruthy();
-  expect(screen.getByText(/Share only your own photos, and only of the court/)).toBeTruthy();
+  expect(screen.getByText(/Add only photos you took, of the court or of you there/)).toBeTruthy();
   expect(screen.getByTestId('gate-continue')).toHaveTextContent('Agree and continue');
   expect(screen.queryByText(/I am 18 or older/)).toBeNull();
   expect(screen.getByText(/never the year/)).toBeTruthy();

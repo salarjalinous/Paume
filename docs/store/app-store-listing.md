@@ -14,7 +14,7 @@ Status: draft 2026-12-14, legal copy updated 2026-12-16 from counsel's review. O
 
 Paume is a record of every tennis court you play.
 
-Check in when you are on court. No photo, one tap. Each check-in is stamped with your username, the date, and the court, after the 1789 Tennis Court Oath, signed on a real tennis court.
+Check in when you are on court. One tap, and a photo only if you want one. Each check-in is stamped with your username, the date, and the court, after the 1789 Tennis Court Oath, signed on a real tennis court.
 
 Find courts on a map of New York, colored by surface, with access, lights, and season.
 
@@ -23,6 +23,8 @@ Build your Stadium: the courts, boroughs, and surfaces you have played, and the 
 Keep a weekly streak and earn points for playing and for new courts.
 
 Follow friends if you want (18 and over). They see the court and the day, two days later. Never the time, never club or school courts, never courts you mute.
+
+Add a photo of the court, or of you there (18 and over). Friends see it two days later, and nothing in it says where or when it was taken.
 
 Private by design: location is used only while the app is open, precise location only to confirm a check-in and deleted after 30 days.
 
@@ -56,7 +58,8 @@ Updated 2026-12-16 from the data map, for saved courts, friend invites, hits and
 | Product interaction | Yes, unless opted out | Yes (conservative) | Analytics (PostHog, no location) | Screen paths no longer carry ids and no account id goes to PostHog (anonymous install id only), so this may be answered Not linked once privacy-counsel confirms. Events carry no court, hit or invite code, borough or words typed |
 | Other data types | Yes | Yes | App functionality | Age band for the 18+ Friends gate (never a birth date) |
 | Diagnostics (crash, performance) | No | | | No crash or performance SDK in the app |
-| Contacts, photos, health, financial, browsing, search history, purchases, sensitive info | No | | | |
+| Photos or videos | Yes | Yes | App functionality | Optional photos of a court, or of the player there, added to a check-in. Place, time and phone details are removed on the phone and on the server. Checked by Google Cloud Vision (picture only, not stored by Google). No video |
+| Contacts, health, financial, browsing, search history, purchases, sensitive info | No | | | |
 
 Not collected, for the record:
 
@@ -75,17 +78,18 @@ Rating: **13+** (founder decision 2026-12-17 00:03Z: keep 13+, adults-only socia
 
 | Question | Answer | Why |
 | --- | --- | --- |
-| User-generated content | Yes | Tips, usernames, bios, hit notes |
+| User-generated content | Yes | Tips, usernames, bios, hit notes, photos |
 | Messaging and chat | Yes | Hit notes and friend requests reach other people (declared conservatively) |
-| Social features | Yes | Friends, invite links, hits |
+| Social features | Yes | Friends, invite links, hits, friends' photos |
+| Social media | No (founder confirms) | Apple asks since September 2026 whether the app spreads user content to many people through a feed ([news](https://developer.apple.com/news/?id=tlur8uvi)). Friends shows only people the player approved, two days late, with no likes, comments, shares or suggestions, and court galleries are pages about a court without names. Answering Yes would keep the 13+ rating but add a Social Media label to the store page and put Paume in the Social Media group in Screen Time |
 | Shared location | Yes | Friends see the court and day of a check-in, two days later; hit links name a court and time |
-| Age assurance | Yes | The age is asked once at sign-up: Declared Age Range on iOS 26 or later, birth year elsewhere. Under 13 deletes the account; Friends, hits and tips need 18 and over (`require_social`) |
+| Age assurance | Yes | The age is asked once at sign-up: Declared Age Range on iOS 26 or later, birth year elsewhere. Under 13 deletes the account; Friends, hits, tips and photos need 18 and over (`require_social`) |
 | Advertising | No | No ads, no ad SDK |
 | Gambling (simulated or real) | None | |
 
-Safeguards behind the answers: a word filter on usernames, bios, tips and hit notes; report and block on people, tips, check-ins and hits; a moderator queue with email alerts. Saved-court notes and hit logs are private to the player.
+Safeguards behind the answers: a word filter on usernames, bios, tips and hit notes; an automatic check on every photo before anyone else sees it, and a person's approval before a court's gallery; report and block on people, tips, photos, check-ins and hits; a moderator queue with email alerts. Saved-court notes and hit logs are private to the player.
 
-Decided 2026-12-17: the app stays 13+ with an age question at sign-up (California AB 1043 and Texas SB 2420 age signal), and 18+ for Friends, hits and tips. For teens (13 to 17): no analytics (New York Child Data Protection Act) and no streak reminders (Connecticut). The whole-app 18+ option was declined; choosing it later means changing the rating to 18+ and re-answering the questionnaire (`docs/decisions.md`, 2026-12-17).
+Decided 2026-12-17: the app stays 13+ with an age question at sign-up (California AB 1043 and Texas SB 2420 age signal), and 18+ for Friends, hits, tips and photos. For teens (13 to 17): no analytics (New York Child Data Protection Act) and no streak reminders (Connecticut). The whole-app 18+ option was declined; choosing it later means changing the rating to 18+ and re-answering the questionnaire (`docs/decisions.md`, 2026-12-17).
 
 ## 5. App Review notes (draft)
 
@@ -103,9 +107,9 @@ Paste into App Store Connect, Review Notes, once the bracketed items are decided
 >
 > Location: asked for only while the app is in use, after an in-app explanation, never in the background. Browsing the map sends a point rounded to 3 decimals (about 110 m), which is not stored. A check-in sends the precise location once to confirm the player is at the court; that location is deleted after 30 days, and the check-in keeps the court, date and time. If location is denied, browsing still works.
 >
-> User content: tips, usernames, bios and hit notes pass a word filter, and a match holds the content for a moderator. People, tips and hits can be reported and blocked from the menu beside them (on a hit screen, the host or a player). New reports are emailed to moderators, and we aim to review reports within 24 hours, with safety, stalking and anyone under 18 first. The community guidelines are at https://playpaume.com/guidelines.
+> User content: tips, usernames, bios and hit notes pass a word filter, and a match holds the content for a moderator. People, tips, photos and hits can be reported and blocked from the menu beside them (on a hit screen, the host or a player). New reports are emailed to moderators, and we aim to review reports within 24 hours, with safety, stalking and anyone under 18 first. The community guidelines are at https://playpaume.com/guidelines.
 >
-> Age: the app is for 13 and over and asks the age once, right after the first sign-in, through Declared Age Range on iOS 26 or later and a birth year elsewhere. An account under 13 is deleted. Friends, planning or joining a hit and leaving tips need 18 and over; for players 13 to 17 the Friends tab is hidden, analytics are off and no streak reminders are sent.
+> Age: the app is for 13 and over and asks the age once, right after the first sign-in, through Declared Age Range on iOS 26 or later and a birth year elsewhere. An account under 13 is deleted. Friends, planning or joining a hit, leaving tips and adding photos need 18 and over; for players 13 to 17 the Friends tab is hidden, analytics are off and no streak reminders are sent.
 >
 > Delete account: Stadium, then the settings button, then Delete account. Deletion is immediate. For an account that signed in with Apple, the app asks to sign in with Apple once more and then revokes Paume's Sign in with Apple tokens with Apple (Sign in with Apple REST API, revoke tokens), so Paume also leaves the person's Apple Account. If that step is canceled or Apple does not confirm it, the account is still deleted and the app explains how to remove Paume in the Apple Account settings.
 >
@@ -117,7 +121,7 @@ Paste into App Store Connect, Review Notes, once the bracketed items are decided
 >
 > AI content: "Word on the court" on a court page is an automated summary of public pages, labelled as such, with its sources linked.
 >
-> Photos: court photo upload is built but switched off in this version. It will be turned on only in a version submitted for review, with the privacy policy updated first.
+> Photos: optional, for players 18 and over who accepted the community terms. After a check-in, tap Add a photo to add one of the court or of yourself there. The camera is asked for only then, after an in-app explanation, and the library uses the system picker. Every photo is checked automatically (Google Cloud Vision) before anyone else can see it; one the check is unsure about stays private until a moderator decides. Friends see a photo two days after the player played, in Friends. A court's public gallery takes only photos of the court, without names, each approved by a person, and new ones join once a month, so galleries are empty at launch. Any photo can be reported from the photo itself, a report about privacy, sexual content or a child hides a friend's photo at once, and blocking hides photos both ways. Players can delete their photos at any time.
 >
 > Contact: hello@playpaume.com
 

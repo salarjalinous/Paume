@@ -105,10 +105,11 @@ fi
 # Add an id here when the data map gains a feature.
 PRIVACY="$SITE/privacy/index.html"
 if [ -f "$PRIVACY" ]; then
-  for id in checkins map ratings tips rankings saved hits sharing friends invites reports notifications \
+  for id in checkins map ratings tips photos rankings saved hits sharing friends invites reports notifications \
     planning-notifications permit-wallet analytics providers retention delete; do
     grep -q "id=\"$id\"" "$PRIVACY" || fail "privacy/index.html has no #$id section"
   done
+  grep -q 'Google Cloud Vision' "$PRIVACY" || fail "privacy/index.html does not name Google Cloud Vision (photo check)"
   grep -q 'Expo' "$PRIVACY" || fail "privacy/index.html does not name Expo (push notifications)"
 fi
 

@@ -82,7 +82,7 @@ Court catalog facts (opening hours with their source URL and date checked, price
 | Screening result: five likelihoods (adult, spoof, medical, violence, racy) and a number of faces. Never where a face is or who it is | `checkin_photos.screen` | Moderators | As the record | Not declared separately |
 | Times of paid checks, with no link to a photo or player | `photo_screens` | Service | 2 days | Not personal |
 | Photos a moderator removed, and photos of a deleted account that were held or reported (former account id, no username) | Bucket `court-evidence`, `photo_evidence` | Moderators | 90 days, or a year or more under a legal hold | Photos or Videos |
-| Photo sent for screening (the picture, no account, court or place) | Google Cloud Vision | Google | Request only; privacy-counsel to confirm the terms say images are not kept or used for training | Processor |
+| Photo sent for screening (the picture, no account, court or place) | Google Cloud Vision | Google | Request only; Google's [data usage page](https://docs.cloud.google.com/vision/docs/data-usage) says online requests are processed in memory, not written to disk, and not used for training (read 2026-12-28) | Processor |
 
 ## Friends, safety, and moderation
 
