@@ -25,7 +25,7 @@ Paume is a check-in and ranking app for tennis courts. A player checks in at a c
 | Busyness | Live and typical, from check-ins and "how many courts free?" reports | Basic; first cut if behind |
 | Stadium | Your courts, boroughs, and surfaces played | Yes |
 | Streaks and points | Weekly streaks; points for playing and new courts | Yes |
-| Photos | Optional court photos for the gallery | After launch |
+| Photos | Optional, of the court or the player at it; screened, friends two days later, reviewed court gallery | Yes |
 
 ## Non-negotiables
 

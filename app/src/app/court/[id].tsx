@@ -20,6 +20,7 @@ import { VenueRows } from '@/components/venue/venue-rows';
 import { GooglePlaceSection } from '@/components/google/google-place-section';
 import { PlanHitEntry } from '@/components/hits/plan-hit-entry';
 import { Sketch } from '@/components/illustrations/sketch';
+import { CourtGallery } from '@/components/photos/court-gallery';
 import { MeterBar } from '@/components/ratings/meter-bar';
 import { RatingsTrust } from '@/components/ratings/ratings-trust';
 import { ThemedText } from '@/components/themed-text';
@@ -39,6 +40,7 @@ import { useCourtFriends } from '@/hooks/use-court-friends';
 import { useLoggedSessions } from '@/hooks/use-logged-sessions';
 import { useSavedCourts } from '@/hooks/use-saved-courts';
 import { useMyCourtRating } from '@/hooks/use-my-court-rating';
+import { useCourtGallery } from '@/hooks/use-photos';
 import { useRatingTrust } from '@/hooks/use-rating-trust';
 import { useTheme } from '@/hooks/use-theme';
 import { useVenues } from '@/hooks/use-venues';
@@ -99,6 +101,8 @@ export default function CourtScreen() {
   const reports = useCourtReports(court?.id ?? null, loadCourtReports);
   // Played here before Paume: logged to the player's own record, earning nothing (docs/specs/logged-sessions.md).
   const logged = useLoggedSessions();
+  // Players' photos of the court, no names, each looked at by a person first (docs/specs/photos.md).
+  const gallery = useCourtGallery(court?.id ?? null);
 
   useEffect(() => {
     // The kind of court only, never which one (decision log, check-in analytics).
@@ -232,6 +236,8 @@ export default function CourtScreen() {
               )
             ) : null}
           </View>
+
+          <CourtGallery photos={gallery} courtName={venue?.name ?? court.name} />
 
           <Section title="What players say" gap={Spacing.two} testID="court-ratings">
             {meters.length || summary.wait || summary.leadTime ? (

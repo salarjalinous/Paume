@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { NetDrawing } from '@/components/illustrations/drawings';
+import { FriendPhotos } from '@/components/photos/friend-photos';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -14,6 +15,8 @@ import { useSession } from '@/lib/auth/session';
 import { courtHref, friendInviteHref } from '@/lib/navigation';
 import { groupConnections, openSafetySheet, useSocialData, useSocialGate, type SocialGate } from '@/lib/social/api';
 import { useFriendsFeed } from '@/hooks/use-friends-feed';
+import { useFriendPhotos } from '@/hooks/use-photos';
+import type { FriendPhoto } from '@/lib/photos/types';
 import { feedLine, type FeedDay } from '@/lib/social/friends';
 
 /**
@@ -31,6 +34,7 @@ export default function SocialScreen() {
   const ready = gate === 'ready';
   const { connections, reload } = useSocialData(ready);
   const feed = useFriendsFeed(ready);
+  const photos = useFriendPhotos((feed.days ?? []).flatMap((d) => d.checkinIds));
   const groups = groupConnections(connections);
   const reloadAll = async () => {
     await Promise.all([reload(), feed.reload()]);
@@ -133,6 +137,8 @@ export default function SocialScreen() {
               <FeedItem
                 key={`${day.username}|${day.playedOn}`}
                 day={day}
+                photos={day.checkinIds.flatMap((id) => photos.get(id) ?? [])}
+                onBlocked={reloadAll}
                 onMore={() =>
                   openSafetySheet(
                     // One check-in that day: report it. Several: report the person.
@@ -221,7 +227,17 @@ function ActionRow({
   );
 }
 
-function FeedItem({ day, onMore }: { day: FeedDay; onMore: () => void }) {
+function FeedItem({
+  day,
+  photos,
+  onMore,
+  onBlocked,
+}: {
+  day: FeedDay;
+  photos: FriendPhoto[];
+  onMore: () => void;
+  onBlocked: () => void;
+}) {
   const id = `feed-${day.username}-${day.playedOn}`;
   return (
     <View testID={id} style={{ gap: Spacing.two }}>
@@ -237,6 +253,7 @@ function FeedItem({ day, onMore }: { day: FeedDay; onMore: () => void }) {
           <Icon name="ellipsis" size={16} />
         </Pressable>
       </View>
+      <FriendPhotos day={day} photos={photos} onBlocked={onBlocked} />
       {day.places.map((p) => (
         <LinkRow key={p.courtId} href={courtHref(p.courtId)} title={p.name} testID={`${id}-court-${p.courtId}`} />
       ))}

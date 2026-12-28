@@ -337,7 +337,7 @@ it('the map lists courts with the data credit', async () => {
 
 it('Explore filters and searches the list', async () => {
   const capture = jest.fn();
-  setAnalyticsClientForTests({ capture, screen: jest.fn() } as never);
+  setAnalyticsClientForTests({ capture, screen: jest.fn(), getFeatureFlag: () => undefined, onFeatureFlags: () => () => {} } as never);
   await open('/');
   const all = (await screen.findAllByTestId(/^explore-court-/)).length;
   await fireEvent.press(screen.getByTestId('explore-filter-grass'));
@@ -617,7 +617,7 @@ it('a court page without a brief shows no word on the court', async () => {
 
 it('a court page tells analytics the kind of court, never which one', async () => {
   const capture = jest.fn();
-  setAnalyticsClientForTests({ capture, screen: jest.fn() } as never);
+  setAnalyticsClientForTests({ capture, screen: jest.fn(), getFeatureFlag: () => undefined, onFeatureFlags: () => () => {} } as never);
   try {
     await open('/court/sample-mccarren');
     expect(capture).toHaveBeenCalledWith('court_opened', { surface: 'hard', access: 'permit', indoor: false });

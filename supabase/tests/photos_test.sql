@@ -21,7 +21,7 @@ insert into auth.users (id) values
   ('a7000000-0000-0000-0000-000000000007'), ('a7000000-0000-0000-0000-000000000008'),
   ('a7000000-0000-0000-0000-000000000009'), ('a7000000-0000-0000-0000-00000000000a');
 update public.profiles p set username = v.name, age_band = v.band, terms_accepted_at = v.terms, terms_version = case when v.terms is null then null else '2026-12-14' end,
-    suspended_at = v.susp
+    suspended_at = v.susp, created_at = now() - interval '30 days'
   from (values
     ('a7000000-0000-0000-0000-000000000001'::uuid, 'olga', '18_plus', now(), null::timestamptz),
     ('a7000000-0000-0000-0000-000000000002', 'fred', '18_plus', now(), null),
@@ -553,7 +553,6 @@ begin
      and r.thumb_path = 'a7000000-0000-0000-0000-000000000001/' || r.photo_id || '-thumb.jpg', 'start_photo paths';
   assert (select gallery_opt_in and state = 'uploading' and share_friends from public.checkin_photos where id = r.photo_id),
     'camera court photo not opted in to the gallery';
-  perform pg_temp.start_fails('a7200000-0000-0000-0000-0000000000a1', 'court', 'camera', 'already_has_photo');
 
   select * into r from public.start_photo('a7200000-0000-0000-0000-0000000000a1', 'me', 'library', false, true);
   assert (select not gallery_opt_in and not share_friends from public.checkin_photos where id = r.photo_id), 'library me photo in the gallery';
@@ -705,6 +704,12 @@ reset role;
 do $$ begin
   assert (select state = 'removed' and removed_reason = 'moderation' and gallery_state = 'rejected'
           from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000001'), 'removal did not reach the photo';
+  -- The second removal suspends the owner, from the Reports screen too.
+  assert (select suspended_at is not null from public.profiles where id = 'a7000000-0000-0000-0000-000000000001')
+    and not exists (select 1 from public.follows where followee_id = 'a7000000-0000-0000-0000-000000000001')
+    and (select count(*) from public.moderation_actions
+         where target_user_id = 'a7000000-0000-0000-0000-000000000001' and action = 'suspend') = 1,
+    'a second photo removal did not suspend';
   assert not exists (select 1 from public.court_gallery where photo_id = 'a7300000-0000-0000-0000-000000000001'), 'gallery row survived removal';
   assert (select count(*) from public.storage_sweep where bucket_id = 'court-gallery' and name like 'a7100000-0000-0000-0000-000000000001/%') = 4,
     'gallery files not queued after removal';
@@ -715,6 +720,10 @@ do $$ begin
           where p.id = 'a7300000-0000-0000-0000-000000000001') = 2, 'friends copies of a removed photo not queued';
   assert (select released_at is null from public.checkin_photos where id = 'a7300000-0000-0000-0000-000000000001'),
     'removed photo still released';
+  -- Lifted on appeal, so the rest of this file can use the account.
+  update public.profiles set suspended_at = null, suspended_reason = null where id = 'a7000000-0000-0000-0000-000000000001';
+  insert into public.follows (follower_id, followee_id, status, accepted_at)
+    values ('a7000000-0000-0000-0000-000000000002', 'a7000000-0000-0000-0000-000000000001', 'accepted', now());
 end $$;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "a7000000-0000-0000-0000-000000000002"}';

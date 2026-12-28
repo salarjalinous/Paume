@@ -3,7 +3,7 @@
 // header, which is checked against the Vault secret push_cron_secret, never an API key.
 import { createClient } from '@supabase/supabase-js';
 
-import { type CopyJob, handleSweep } from './handler.ts';
+import { type CopyJob, EVIDENCE, handleSweep } from './handler.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -23,6 +23,7 @@ type ReleaseRow = {
   copy_full: string;
   copy_thumb: string;
 };
+type VaultRow = { photo_id: string; full_path: string | null; thumb_path: string | null };
 type GalleryRow = {
   gallery_id: string;
   source_full: string;
@@ -55,6 +56,19 @@ Deno.serve((req) =>
       });
       if (error) throw new Error(`upload: ${error.message}`);
     },
+    vaultDue: async (limit) =>
+      ((await rpc<VaultRow[] | null>('photo_vault_due', { p_limit: limit })) ?? []).map((r) => ({
+        id: r.photo_id,
+        names: [r.full_path, r.thumb_path].filter((n) => n !== null),
+      })),
+    async keep(name, bytes) {
+      const { error } = await admin.storage.from(EVIDENCE).upload(name, bytes, {
+        contentType: 'image/jpeg',
+        upsert: true,
+      });
+      if (error) throw new Error(`keep: ${error.message}`);
+    },
+    markVaulted: async (id) => (await rpc<boolean>('mark_photo_vaulted', { p_photo_id: id })) === true,
     releasesDue: async (limit) =>
       ((await rpc<ReleaseRow[] | null>('photo_releases_due', { p_limit: limit })) ?? []).map((r): CopyJob => ({
         id: r.photo_id,

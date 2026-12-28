@@ -205,7 +205,7 @@ beforeEach(() => {
 describe('court page Save control', () => {
   it('saves to Want to play and Favorite on their own, and takes them off again', async () => {
     const capture = jest.fn();
-    setAnalyticsClientForTests({ capture, screen: jest.fn() } as never);
+    setAnalyticsClientForTests({ capture, screen: jest.fn(), getFeatureFlag: () => undefined, onFeatureFlags: () => () => {} } as never);
     try {
       await open(`/court/${LONE}`);
       expect(checked('save-want_to_play')).toBe(false);

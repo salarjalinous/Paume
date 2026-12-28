@@ -351,7 +351,7 @@ beforeEach(() => {
 describe("court page: I've played here before", () => {
   it('logs the court as "a while ago" by default and goes back, never sending the court to analytics', async () => {
     const capture = jest.fn();
-    setAnalyticsClientForTests({ capture, screen: jest.fn() } as never);
+    setAnalyticsClientForTests({ capture, screen: jest.fn(), getFeatureFlag: () => undefined, onFeatureFlags: () => () => {} } as never);
     try {
       await open(`/court/${LONE}`);
       await fireEvent.press(screen.getByTestId("court-log-session"));

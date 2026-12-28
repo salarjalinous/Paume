@@ -2,6 +2,7 @@ import type { CourtAccess, SurfaceFamily } from '@/lib/courts/types';
 import type { CourtFilter } from '@/lib/courts/filters';
 import type { GuideId } from '@/lib/guides/guides';
 import type { EditorialGuideId } from '@/lib/guides/permits';
+import type { PhotoKind, PhotoNote, PhotoSource } from '@/lib/photos/types';
 import type { Verdict } from '@/lib/ranking/insertion';
 import type { CourtKind } from '@/lib/ratings/meters';
 import type { SavedKind } from '@/lib/saved/saved';
@@ -69,6 +70,8 @@ export type AnalyticsEvents = {
   guide_opened: { guide: GuideId | EditorialGuideId };
   /** A tip, a nets or clay report, or a price went through (docs/specs/court-reports.md). The kind only, never the court, words or price. */
   court_report_sent: { kind: 'tip' | 'nets' | 'clay' | 'price' };
+  /** A photo went through (docs/specs/photos.md). What it is of, where it came from and what screening said; never the court, check-in or photo. */
+  photo_added: { kind: PhotoKind; source: PhotoSource; result: PhotoNote };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;

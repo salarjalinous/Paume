@@ -130,7 +130,7 @@ export default function RootLayout() {
           <Stack.Screen name="points" options={{ title: 'How points work', presentation: 'modal' }} />
           <Stack.Screen name="scores" options={{ title: 'How scores work', presentation: 'modal' }} />
           <Stack.Screen name="moderation" options={{ title: 'Moderation', headerBackTitle: 'Back' }} />
-          <Stack.Screen name="camera-primer" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="photo/[checkinId]" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="hit/plan" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="log" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="hit-log/[checkinId]" options={{ title: '', presentation: 'modal' }} />
