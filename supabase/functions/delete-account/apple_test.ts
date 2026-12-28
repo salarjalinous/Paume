@@ -5,6 +5,7 @@ import {
   APPLE_TOKEN_URL,
   type AppleConfig,
   appleConfig,
+  appleSelfCheck,
   clientSecret,
   parseAuthorizationCode,
   revokeAppleTokens,
@@ -207,4 +208,38 @@ Deno.test('only a plausible code is passed on', () => {
   for (const bad of [null, 42, '', 'a b', 'x'.repeat(1025), 'code;drop']) {
     assertEquals(parseAuthorizationCode(bad), null);
   }
+});
+
+Deno.test('the self check: only invalid_grant means Apple accepted the key', async () => {
+  const { cfg } = await testKey();
+  const answer = (error: string) => fakeApple([Response.json({ error }, { status: 400 })]);
+
+  const good = answer('invalid_grant');
+  assertEquals(await appleSelfCheck(cfg, NOW, good.fetch), {
+    ok: true,
+    result: 'accepted',
+    apple_error: 'invalid_grant',
+  });
+  // One call, to the token endpoint, with the made-up code. Nothing is revoked.
+  assertEquals(good.calls.map((c) => [c.url, c.form.code]), [[APPLE_TOKEN_URL, 'paume-self-check']]);
+
+  assertEquals(await appleSelfCheck(cfg, NOW, answer('invalid_client').fetch), {
+    ok: false,
+    result: 'refused',
+    apple_error: 'invalid_client',
+  });
+});
+
+Deno.test('the self check names a missing or unreadable key without calling Apple, and an unreachable Apple', async () => {
+  const { cfg } = await testKey();
+  const none = fakeApple([]);
+  assertEquals(await appleSelfCheck(null, NOW, none.fetch), { ok: false, result: 'not_configured' });
+  // Another service's API key pasted in its place.
+  const swapped = { ...cfg, privateKeyPem: 'not-a-p8_key-0123456789' };
+  assertEquals(await appleSelfCheck(swapped, NOW, none.fetch), { ok: false, result: 'unreadable_key' });
+  assertEquals(none.calls, []);
+  assertEquals(await appleSelfCheck(cfg, NOW, fakeApple([new TypeError('network')]).fetch), {
+    ok: false,
+    result: 'unreachable',
+  });
 });

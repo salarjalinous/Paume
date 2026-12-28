@@ -107,6 +107,51 @@ async function appleError(res: Response): Promise<string> {
   }
 }
 
+/** `ok` is true only when Apple accepted the key. */
+export type AppleSelfCheck = {
+  ok: boolean;
+  result: 'accepted' | 'not_configured' | 'unreadable_key' | 'refused' | 'unreachable';
+  /** Apple's error code, such as invalid_client. */
+  apple_error?: string;
+};
+
+/** Never a real authorization code, so there is never a token to revoke. */
+const FAKE_CODE = 'paume-self-check';
+
+/**
+ * Checks the four secrets with nobody's account: signs a client secret and offers Apple a made-up
+ * code. Apple checks the client first, so invalid_grant (only the code is wrong) means the key,
+ * its id, the team and the client id are right, and invalid_client means one of them is not.
+ */
+export async function appleSelfCheck(cfg: AppleConfig | null, now: Date, f: typeof fetch): Promise<AppleSelfCheck> {
+  if (!cfg) return { ok: false, result: 'not_configured' };
+  let secret: string;
+  try {
+    secret = await clientSecret(cfg, now);
+  } catch {
+    return { ok: false, result: 'unreadable_key' };
+  }
+  try {
+    const res = await f(APPLE_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: cfg.clientId,
+        client_secret: secret,
+        code: FAKE_CODE,
+        grant_type: 'authorization_code',
+      }),
+      signal: AbortSignal.timeout(APPLE_TIMEOUT_MS),
+    });
+    const error = await appleError(res);
+    return error === 'invalid_grant'
+      ? { ok: true, result: 'accepted', apple_error: error }
+      : { ok: false, result: 'refused', apple_error: error };
+  } catch {
+    return { ok: false, result: 'unreachable' };
+  }
+}
+
 export interface RevokeInput {
   cfg: AppleConfig | null;
   code: string | null;

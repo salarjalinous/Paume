@@ -24,6 +24,10 @@ function deps(
         if (opts.revoke === 'throw') return Promise.reject(new Error('boom'));
         return Promise.resolve(opts.revoke ?? 'revoked');
       },
+      appleSelfCheck: () => {
+        log.push('self check');
+        return Promise.resolve({ ok: true, result: 'accepted' as const });
+      },
       count: (name: string) => {
         log.push(`count ${name}`);
         return Promise.resolve();
@@ -116,7 +120,28 @@ Deno.test('a held account is not deleted and the caller hears why', async () => 
   assertEquals(t.log, []);
 });
 
-const cron = (secret: string) => new Request('http://x', { method: 'POST', headers: { 'x-cron-secret': secret } });
+const cron = (secret: string, body?: string) =>
+  new Request('http://x', { method: 'POST', headers: { 'x-cron-secret': secret }, body });
+
+Deno.test('the Apple key check needs the cron secret and deletes nothing', async () => {
+  const body = '{"check":"apple"}';
+  const t = deps(['u1/a.jpg'], [], { queue: ['u1'] });
+  assertEquals((await handleDelete(cron('wrong-secret-0123456789abcdefghijklmnop', body), t.d)).status, 401);
+  assertEquals(t.log, []);
+  const res = await handleDelete(cron('right-secret-0123456789abcdefghijklmnop', body), t.d);
+  assertEquals(await res.json(), { ok: true, result: 'accepted' });
+  assertEquals(t.log, ['self check']);
+  assertEquals(t.store, ['u1/a.jpg']);
+  // The scheduled call sends {} and works through the queue as before.
+  const queued = await handleDelete(cron('right-secret-0123456789abcdefghijklmnop', '{}'), t.d);
+  assertEquals(await queued.json(), { deleted: 1, failed: 0 });
+});
+
+Deno.test('a signed-in caller cannot run the Apple key check', async () => {
+  const t = deps([]);
+  assertEquals(await (await handleDelete(post(true, '{"check":"apple"}'), t.d)).json(), { deleted: true });
+  assertEquals(t.log.includes('self check'), false);
+});
 
 Deno.test('pg_cron deletes the queued accounts with the secret, never without it', async () => {
   const t = deps([], [], { queue: ['u7', 'u8'] });
