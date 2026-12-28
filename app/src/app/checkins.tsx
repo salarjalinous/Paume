@@ -3,19 +3,23 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useEffect, useState } from 'react';
 
 import { Sketch } from '@/components/illustrations/sketch';
+import { CheckinPhotos } from '@/components/photos/checkin-photos';
 import { ThemedText } from '@/components/themed-text';
 import { LinkRow } from '@/components/ui/link-row';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useHitLogs } from '@/hooks/use-hit-logs';
+import { useMyPhotos } from '@/hooks/use-photos';
 import { checkinSubtitle } from '@/lib/checkin/describe';
 import { deleteCheckin } from '@/lib/checkin/manage';
-import { checkinSurfaces, useMyRecord } from '@/lib/checkin/mine';
+import { checkinSurfaces, useMyRecord, type MyCheckin } from '@/lib/checkin/mine';
 import { loadMutedCourts, muteCourt, setCheckinHidden, unmuteCourt } from '@/lib/social/api';
 import { markerSurface } from '@/lib/courts/geojson';
 import { hitLogLine } from '@/lib/hitlog/hitlog';
 import { courtHref, hitLogHref } from '@/lib/navigation';
 import { useRefreshOnFocus } from '@/lib/data/use-refresh';
+
+const NO_CHECKINS: MyCheckin[] = [];
 
 /**
  * Every check-in, newest first. Only you see this list. Each check-in can be hidden from
@@ -24,12 +28,13 @@ import { useRefreshOnFocus } from '@/lib/data/use-refresh';
  * can be deleted: it leaves the record, Stadium and friends' activity, and its points come off
  * (`delete_checkin`, docs/specs/checkin.md section 6).
  * Each check-in can carry a private hit log (partners, singles or doubles, score, notes;
- * docs/specs/hit-log.md).
+ * docs/specs/hit-log.md), and up to two photos, added within two days (docs/specs/photos.md).
  */
 export default function CheckinsScreen() {
-  useRefreshOnFocus(['checkins', 'hitlog']);
+  useRefreshOnFocus(['checkins', 'hitlog', 'photos']);
   const record = useMyRecord();
   const hitLogs = useHitLogs();
+  const photosFor = useMyPhotos(record.mode === 'mine' ? record.checkins : NO_CHECKINS);
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [muted, setMuted] = useState<Record<string, boolean>>({});
   // Deleted here: gone from the list at once, before the record reloads.
@@ -135,6 +140,7 @@ export default function CheckinsScreen() {
                     {logLine}
                   </ThemedText>
                 ) : null}
+                <CheckinPhotos checkinId={c.id} courtName={c.courtName} data={photosFor(c.id)} />
                 <View style={styles.actions}>
                   {canLog ? (
                     <Pressable

@@ -111,7 +111,7 @@ export function targetLabel(r: ModReport): string {
   return `Account ${who}`;
 }
 
-async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function modRpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const supabase = getSupabase();
   if (!supabase) throw new Error('Moderation needs an account.');
   const { data, error } = await supabase.rpc(fn, args);
@@ -121,13 +121,13 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 
 export async function isModerator(): Promise<boolean> {
   try {
-    return Boolean(await rpc<boolean>('is_moderator'));
+    return Boolean(await modRpc<boolean>('is_moderator'));
   } catch {
     return false;
   }
 }
 export async function loadReports(status: ReportStatus): Promise<ModReport[]> {
-  return (await rpc<ModReport[]>('mod_reports', { p_status: status })) ?? [];
+  return (await modRpc<ModReport[]>('mod_reports', { p_status: status })) ?? [];
 }
 export const actOnReport = (id: string, action: ModAction, note?: string) =>
-  rpc<void>('mod_act', { p_report: id, p_action: action, p_note: note ?? null });
+  modRpc<void>('mod_act', { p_report: id, p_action: action, p_note: note ?? null });

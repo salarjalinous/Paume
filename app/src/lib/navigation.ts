@@ -97,3 +97,7 @@ export const passportHref: Href = '/passport' as Href;
 export const seasonsHref = '/seasons' as Href;
 export const permitHref = '/permit' as Href;
 export const permitGuideHref = { pathname: '/guides/[id]', params: { id: 'permits' } } as unknown as Href;
+
+/** Adds a photo to one of the player's own check-ins (app/photo/[checkinId].tsx). */
+export const addPhotoHref = (checkinId: string): Href =>
+  ({ pathname: '/photo/[checkinId]', params: { checkinId } }) as unknown as Href;

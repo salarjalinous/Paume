@@ -5,10 +5,12 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { LusiHicStamp } from '@/components/checkin/stamp';
 import { SurfaceQuestion } from '@/components/checkin/surface-question';
 import { PlayedWithNote } from '@/components/hits/played-with-note';
+import { CheckinPhotos } from '@/components/photos/checkin-photos';
 import { ThemedText } from '@/components/themed-text';
 import { TextButton } from '@/components/ui/button';
 import { ChoiceRow } from '@/components/ui/choice-row';
 import { BrandFonts, Radius, Spacing } from '@/constants/theme';
+import { useMyPhotos } from '@/hooks/use-photos';
 import { useTheme } from '@/hooks/use-theme';
 import { pointsLine, rejectCopy, statusLine } from '@/lib/checkin/copy';
 import type { VerifyResponse } from '@/lib/checkin/types';
@@ -143,6 +145,8 @@ export function ResultView({
           />
         </View>
       ) : null}
+      {/* Always optional, and after the stamp: the check-in is already done (docs/specs/photos.md). */}
+      {r.checkin_id ? <ResultPhotos checkinId={r.checkin_id} courtName={court.name} /> : null}
       {/* After a planned hit: who else was in. No points (docs/specs/hits.md). */}
       <PlayedWithNote checkinId={r.checkin_id} />
       {/* A private hit log: partners, singles or doubles, score, notes (docs/specs/hit-log.md). */}
@@ -205,6 +209,12 @@ export function ResultView({
       </View>
     </ScrollView>
   );
+}
+
+/** Its own component, so photos are asked about only once there is a check-in to put one on. */
+function ResultPhotos({ checkinId, courtName }: { checkinId: string; courtName: string }) {
+  const photosFor = useMyPhotos([{ id: checkinId }]);
+  return <CheckinPhotos checkinId={checkinId} courtName={courtName} data={photosFor(checkinId)} centered />;
 }
 
 function Button({

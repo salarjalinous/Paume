@@ -3,28 +3,31 @@ import { StyleSheet, View } from 'react-native';
 import { CourtWithPlayer } from '@/components/illustrations/drawings';
 import { ThemedText } from '@/components/themed-text';
 import { PrimaryButton, TextButton } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { CAMERA_BLOCKED, CAMERA_PRIMER } from '@/lib/photos/copy';
 
 /**
- * Explains the camera before the system asks (Privacy item 4). One drawing, one
- * heading, two short lines, one main action. When the camera is already off for
- * good, it says so and points to Settings and the library instead.
+ * Explains the camera before the system asks (Privacy item 4), inside the add-photo screen. One
+ * drawing, one heading, two short lines and Continue: nothing here lets a player put off the
+ * system's own question (App Store 5.1.1). When the camera is already off for good, it says so
+ * and points to Settings and the library instead.
  */
 export function CameraPrimer({
   blocked = false,
   onContinue,
   onOpenSettings,
-  onNotNow,
+  onBack,
 }: {
   blocked?: boolean;
   onContinue: () => void;
   onOpenSettings: () => void;
-  onNotNow: () => void;
+  onBack: () => void;
 }) {
   return (
-    <Screen title={blocked ? CAMERA_BLOCKED.title : CAMERA_PRIMER.title} testID="camera-primer">
+    <View testID="camera-primer">
+      <ThemedText type="title" accessibilityRole="header">
+        {blocked ? CAMERA_BLOCKED.title : CAMERA_PRIMER.title}
+      </ThemedText>
       <View style={styles.art}>
         <CourtWithPlayer />
       </View>
@@ -42,13 +45,15 @@ export function CameraPrimer({
       )}
       <View style={styles.actions}>
         {blocked ? (
-          <PrimaryButton label={CAMERA_BLOCKED.openSettings} onPress={onOpenSettings} testID="camera-primer-settings" />
+          <>
+            <PrimaryButton label={CAMERA_BLOCKED.openSettings} onPress={onOpenSettings} testID="camera-primer-settings" />
+            <TextButton label={CAMERA_BLOCKED.back} onPress={onBack} testID="camera-primer-back" />
+          </>
         ) : (
           <PrimaryButton label={CAMERA_PRIMER.continue} onPress={onContinue} testID="camera-primer-continue" />
         )}
-        <TextButton label={CAMERA_PRIMER.notNow} onPress={onNotNow} testID="camera-primer-not-now" />
       </View>
-    </Screen>
+    </View>
   );
 }
 
