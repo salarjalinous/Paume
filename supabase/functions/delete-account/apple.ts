@@ -107,6 +107,63 @@ async function appleError(res: Response): Promise<string> {
   }
 }
 
+/** `ok` is true only when Apple accepted the key and refused a throwaway one. */
+export type AppleSelfCheck = {
+  ok: boolean;
+  result: 'accepted' | 'not_configured' | 'unreadable_key' | 'refused' | 'inconclusive' | 'unreachable';
+  /** Apple's error code for the saved key, such as invalid_client. */
+  apple_error?: string;
+};
+
+/** Never a real authorization code, so there is never a token to revoke. */
+const FAKE_CODE = 'paume-self-check';
+
+/** A throwaway key in .p8 form, which Apple has never seen. */
+async function strangerKey(): Promise<string> {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey))));
+}
+
+/**
+ * Checks the four secrets with nobody's account: signs a client secret and offers Apple a made-up
+ * code. invalid_client means the key, its id, the team or the client id is wrong; invalid_grant
+ * means only the code is (Apple TN3107). TN3107 does not say which Apple looks at first, so the
+ * same request signed with a throwaway key must get invalid_client, or the check proves nothing.
+ */
+export async function appleSelfCheck(cfg: AppleConfig | null, now: Date, f: typeof fetch): Promise<AppleSelfCheck> {
+  if (!cfg) return { ok: false, result: 'not_configured' };
+  let secret: string;
+  try {
+    secret = await clientSecret(cfg, now);
+  } catch {
+    return { ok: false, result: 'unreadable_key' };
+  }
+  const ask = async (clientSecretJwt: string) =>
+    await appleError(
+      await f(APPLE_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: cfg.clientId,
+          client_secret: clientSecretJwt,
+          code: FAKE_CODE,
+          grant_type: 'authorization_code',
+        }),
+        signal: AbortSignal.timeout(APPLE_TIMEOUT_MS),
+      }),
+    );
+  try {
+    const error = await ask(secret);
+    if (error !== 'invalid_grant') return { ok: false, result: 'refused', apple_error: error };
+    const control = await ask(await clientSecret({ ...cfg, privateKeyPem: await strangerKey() }, now));
+    return control === 'invalid_client'
+      ? { ok: true, result: 'accepted', apple_error: error }
+      : { ok: false, result: 'inconclusive', apple_error: error };
+  } catch {
+    return { ok: false, result: 'unreachable' };
+  }
+}
+
 export interface RevokeInput {
   cfg: AppleConfig | null;
   code: string | null;

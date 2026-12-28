@@ -28,9 +28,10 @@
 // a deletion: a missing secret, a missing code or an Apple error is counted in ops_counts
 // (apple_revoke_<outcome>) and the deletion goes on. The answer says apple_revoked: false, so the
 // app can tell the person how to remove Paume in their Apple ID settings. Queued deletions run
-// by pg_cron have no code and skip revocation.
+// by pg_cron have no code and skip revocation. An operator with the cron secret can check the
+// Apple key with the body {"check":"apple"}; that deletes nothing (docs/setup.md).
 
-import type { RevokeOutcome } from './apple.ts';
+import type { AppleSelfCheck, RevokeOutcome } from './apple.ts';
 import { parseAuthorizationCode } from './apple.ts';
 
 /** The Vault secret is 32+ characters; anything shorter is refused before a database call. */
@@ -46,6 +47,8 @@ export interface DeleteDeps {
   userFromRequest(req: Request): Promise<Caller | null>;
   /** Exchanges the code and revokes Apple's token; never throws on Apple's errors (apple.ts). */
   revokeApple(code: string | null, appleSub: string | null): Promise<RevokeOutcome>;
+  /** Asks Apple whether the key works (body {"check":"apple"}); touches no account. */
+  appleSelfCheck(): Promise<AppleSelfCheck>;
   /** Adds one to a daily ops counter (bump_ops_count). */
   count(name: string): Promise<void>;
   /** Records the request; 'held' while a legal hold runs (account_deletion_begin). */
@@ -81,6 +84,8 @@ export async function handleDelete(req: Request, deps: DeleteDeps): Promise<Resp
     // Too short to be the Vault secret (32+ characters): refuse before any database call.
     if (secret.length < MIN_SECRET_LENGTH) return Response.json({ error: 'unauthorized' }, { status: 401 });
     if (!(await deps.cronSecretOk(secret))) return Response.json({ error: 'unauthorized' }, { status: 401 });
+    const body = await req.json().catch(() => null) as { check?: unknown } | null;
+    if (body?.check === 'apple') return Response.json(await deps.appleSelfCheck());
     let deleted = 0;
     let failed = 0;
     for (const id of await deps.due(QUEUE_BATCH)) {

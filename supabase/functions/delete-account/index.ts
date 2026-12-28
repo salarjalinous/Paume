@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-import { appleConfig, revokeAppleTokens } from './apple.ts';
+import { appleConfig, appleSelfCheck, revokeAppleTokens } from './apple.ts';
 import { handleDelete } from './handler.ts';
 
 // Private bucket for check-in photos (docs/specs/photos.md section 4.4 and section 9
@@ -28,6 +28,7 @@ Deno.serve((req) =>
       return { id: data.user.id, apple: identity ? { sub } : null };
     },
     revokeApple: (code, appleSub) => revokeAppleTokens({ cfg: apple, code, appleSub, now: new Date(), fetch }),
+    appleSelfCheck: () => appleSelfCheck(apple, new Date(), fetch),
     async count(name) {
       const { error } = await admin.rpc('bump_ops_count', { p_name: name });
       if (error) throw new Error(error.message);
