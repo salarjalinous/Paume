@@ -6,8 +6,10 @@
 #   3. No em dashes anywhere in site/.
 #   4. The universal links file (.well-known/apple-app-site-association) is valid JSON,
 #      names the app (ZKUZMVC2NY.app.paume.mobile), and covers /u/*, /c/* and /h/*.
-#   5. The privacy policy keeps its draft banner until counsel approves it, and keeps a
-#      section for everything the app stores or sends (docs/privacy/data-map.md).
+#   5. The privacy policy keeps a section for everything the app stores or sends
+#      (docs/privacy/data-map.md).
+#   6. No page has a draft banner or an unfilled [Placeholder], and the terms and privacy
+#      policy name who runs Paume.
 # Usage: scripts/check-site.sh [site-dir]
 set -euo pipefail
 
@@ -99,18 +101,29 @@ PY
   fi
 fi
 
-# 5. The privacy policy: the draft banner stays until counsel approves the page (delete this
-# line and the banner together), and every feature that stores or sends personal data has
-# its section. Add an id here when the data map gains a feature.
+# 5. The privacy policy: every feature that stores or sends personal data has its section.
+# Add an id here when the data map gains a feature.
 PRIVACY="$SITE/privacy/index.html"
 if [ -f "$PRIVACY" ]; then
-  grep -q '<p class="draft">Draft pending review</p>' "$PRIVACY" || fail "privacy/index.html lost its draft banner"
   for id in checkins map ratings tips rankings saved hits sharing friends invites reports notifications \
     planning-notifications permit-wallet analytics providers retention delete; do
     grep -q "id=\"$id\"" "$PRIVACY" || fail "privacy/index.html has no #$id section"
   done
   grep -q 'Expo' "$PRIVACY" || fail "privacy/index.html does not name Expo (push notifications)"
 fi
+
+# 6. Published pages are final: no draft banner, no [Agent name] style placeholder, and the
+# operator (docs/decisions.md, 2026-12-28) is named on both legal pages.
+while IFS= read -r -d '' page; do
+  rel="${page#"$SITE"/}"
+  if grep -qiE 'class="draft"|draft pending|DRAFT-NOTICE' "$page"; then fail "$rel has a draft banner"; fi
+  if grep -qE '\[[A-Z][A-Za-z ]+\]' "$page"; then fail "$rel has an unfilled placeholder"; fi
+done < <(find "$SITE" -name '*.html' -print0)
+for f in terms/index.html privacy/index.html; do
+  if [ -f "$SITE/$f" ] && ! grep -qF '<strong>Salar Jalinous</strong>, doing business as Paume' "$SITE/$f"; then
+    fail "$f does not name the operator"
+  fi
+done
 
 if grep -rl $'\xe2\x80\x94' "$SITE" >/dev/null 2>&1; then
   while IFS= read -r f; do fail "${f#"$SITE"/} contains an em dash"; done < <(grep -rl $'\xe2\x80\x94' "$SITE")

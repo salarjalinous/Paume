@@ -159,4 +159,4 @@ The privacy, terms, support, and guidelines pages live in `site/` and publish th
    Values checked against GitHub's "Managing a custom domain for your GitHub Pages site" on 2026-12-15.
 6. **HTTPS:** back in the Pages settings, wait for the DNS check to pass, then tick **Enforce HTTPS** once the certificate is ready.
 7. **Check** https://playpaume.com/privacy, /terms, /support, and /guidelines, then add the privacy and support URLs in App Store Connect and on the Google OAuth consent screen.
-8. **Before launch:** an attorney reviews the pages; then delete the `DRAFT-NOTICE` blocks (marked with HTML comments on every page) and replace the `APP-STORE-LINK` placeholder on the home page.
+8. **Before launch:** replace the `APP-STORE-LINK` placeholder on the home page and the share link pages, and add the registered copyright agent's address and phone to section 9 of the terms. The draft banners came off on 2026-12-28 (`docs/decisions.md`).
