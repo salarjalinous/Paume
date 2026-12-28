@@ -3,6 +3,8 @@
 // header, which is checked against the Vault secret push_cron_secret, never an API key.
 import { createClient } from '@supabase/supabase-js';
 
+import { selfCheck } from '../photo-process/self-check.ts';
+import { screenWithVision } from '../photo-process/vision.ts';
 import { type CopyJob, EVIDENCE, handleSweep } from './handler.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -87,5 +89,13 @@ Deno.serve((req) =>
         destThumb: r.dest_thumb,
       })),
     markCopied: async (id) => (await rpc<boolean>('mark_gallery_copied', { p_gallery_id: id })) === true,
+    selfCheck: () =>
+      selfCheck((bytes) =>
+        screenWithVision(
+          bytes,
+          Deno.env.get('GOOGLE_VISION_API_KEY') || undefined,
+          (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) }),
+        )
+      ),
   })
 );

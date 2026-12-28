@@ -121,6 +121,19 @@ Spec: `docs/specs/notifications.md`. Needs the binary cut on December 20.
 
 Without the key nothing breaks: every photo is held for a person.
 
+To check the key, run this in the SQL editor. `photo-sweeper` draws a picture, sends it through the same check, and stores nothing (about a third of a cent):
+
+```sql
+select net.http_post(
+  url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/photo-sweeper',
+  body := '{"check":"photos"}'::jsonb,
+  headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret',
+    (select decrypted_secret from vault.decrypted_secrets where name = 'push_cron_secret')),
+  timeout_milliseconds := 60000);
+```
+
+A few seconds later, `select status_code, content from net._http_response order by id desc limit 1;` shows `"ok":true` and the result. `"ok":false` means Google did not answer: see the `photo-sweeper` log for its status.
+
 ## Word on the court (weekly court briefs)
 
 A Monday job researches courts and writes the "Word on the court" brief on each court page (`docs/specs/court-briefs.md`). It needs an Anthropic API key.
