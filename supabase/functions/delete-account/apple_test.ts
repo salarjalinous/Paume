@@ -212,34 +212,41 @@ Deno.test('only a plausible code is passed on', () => {
 
 Deno.test('the self check passes only when Apple accepts the key and refuses a throwaway one', async () => {
   const { cfg, publicKey } = await testKey();
-  const answers = (...errors: string[]) => fakeApple(errors.map((error) => Response.json({ error }, { status: 400 })));
+  const err = (error: string) => Response.json({ error }, { status: 400 });
+  const ok = () => new Response(null, { status: 200 });
   const signedByCfg = async (jwt: string) => {
     const [h, p, sig] = jwt.split('.');
     const input = new TextEncoder().encode(`${h}.${p}`);
     return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, unb64url(sig), input);
   };
 
-  const good = answers('invalid_grant', 'invalid_client');
-  assertEquals(await appleSelfCheck(cfg, NOW, good.fetch), {
-    ok: true,
-    result: 'accepted',
-    apple_error: 'invalid_grant',
-  });
-  // Both calls go to the token endpoint with the made-up code; only the first uses the saved key.
-  assertEquals(good.calls.map((c) => [c.url, c.form.code]), [
-    [APPLE_TOKEN_URL, 'paume-self-check'],
-    [APPLE_TOKEN_URL, 'paume-self-check'],
+  // The throwaway key goes first, then the saved one, both on a token that never existed.
+  const good = fakeApple([err('invalid_client'), ok()]);
+  assertEquals(await appleSelfCheck(cfg, NOW, good.fetch), { ok: true, result: 'accepted', apple: 'ok' });
+  assertEquals(good.calls.map((c) => [c.url, c.form.token]), [
+    [APPLE_REVOKE_URL, 'paume-self-check'],
+    [APPLE_REVOKE_URL, 'paume-self-check'],
   ]);
-  assertEquals(await Promise.all(good.calls.map((c) => signedByCfg(c.form.client_secret))), [true, false]);
+  assertEquals(await Promise.all(good.calls.map((c) => signedByCfg(c.form.client_secret))), [false, true]);
 
-  assertEquals(await appleSelfCheck(cfg, NOW, answers('invalid_client').fetch), {
+  assertEquals(await appleSelfCheck(cfg, NOW, fakeApple([err('invalid_client'), err('invalid_client')]).fetch), {
     ok: false,
     result: 'refused',
-    apple_error: 'invalid_client',
+    apple: 'invalid_client',
   });
-  // Apple answers a key it has never seen the same way: the first answer proved nothing.
+
+  // Revoking says ok to anyone, so it proves nothing: the client credentials grant decides.
+  const second = fakeApple([ok(), err('invalid_client'), Response.json({ access_token: 'secret-token' })]);
+  const answer = await appleSelfCheck(cfg, NOW, second.fetch);
+  assertEquals(answer, { ok: true, result: 'accepted', apple: 'ok' });
+  assertEquals(second.calls.map((c) => c.url), [APPLE_REVOKE_URL, APPLE_TOKEN_URL, APPLE_TOKEN_URL]);
+  assertEquals(second.calls[2].form.grant_type, 'client_credentials');
+
+  // Neither request tells the keys apart, or Apple says something else: never a pass.
+  assertEquals((await appleSelfCheck(cfg, NOW, fakeApple([ok(), ok()]).fetch)).result, 'inconclusive');
   assertEquals(
-    (await appleSelfCheck(cfg, NOW, answers('invalid_grant', 'invalid_grant').fetch)).result,
+    (await appleSelfCheck(cfg, NOW, fakeApple([err('invalid_client'), new Response('', { status: 503 })]).fetch))
+      .result,
     'inconclusive',
   );
 });
