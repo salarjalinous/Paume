@@ -15,7 +15,7 @@ export const REPORT_THANKS = `Thanks for the report. ${REPORT_PROMISE}`;
 export const COMMUNITY_RULES = [
   'Be kind. No harassment, hate, threats or sexual content.',
   'Never use Paume to follow, track or find someone who has not asked you to.',
-  'Share only your own photos, and only of the court. Leave other visitors out of frame.',
+  'Add only photos you took, of the court or of you there, with people who are happy to be in them.',
   'Respect courts: no checking in at private or closed courts, follow posted rules and permits.',
   `Report anything that breaks these rules. ${REPORT_PROMISE} Accounts that break them are removed.`,
   ZERO_TOLERANCE,
