@@ -111,12 +111,20 @@ async function appleError(res: Response): Promise<string> {
 export type AppleSelfCheck = {
   ok: boolean;
   result: 'accepted' | 'not_configured' | 'unreadable_key' | 'refused' | 'inconclusive' | 'unreachable';
-  /** Apple's error code for the saved key, such as invalid_client. */
-  apple_error?: string;
+  /** What Apple said to the saved key: 'ok', or its error code, such as invalid_client. */
+  apple?: string;
 };
 
-/** Never a real authorization code, so there is never a token to revoke. */
-const FAKE_CODE = 'paume-self-check';
+/**
+ * Requests that need a valid client secret and no account. The first revokes a token that never
+ * existed. The second is the client credentials grant Apple documents for moving an app between
+ * teams; the token it answers with is dropped unread. An authorization code exchange is no use
+ * here: Apple refuses a made-up code before it looks at the key (seen live on 2026-12-28).
+ */
+const SELF_CHECKS: Array<{ url: string; form: Record<string, string> }> = [
+  { url: APPLE_REVOKE_URL, form: { token: 'paume-self-check', token_type_hint: 'refresh_token' } },
+  { url: APPLE_TOKEN_URL, form: { grant_type: 'client_credentials', scope: 'user.migration' } },
+];
 
 /** A throwaway key in .p8 form, which Apple has never seen. */
 async function strangerKey(): Promise<string> {
@@ -125,40 +133,38 @@ async function strangerKey(): Promise<string> {
 }
 
 /**
- * Checks the four secrets with nobody's account: signs a client secret and offers Apple a made-up
- * code. invalid_client means the key, its id, the team or the client id is wrong; invalid_grant
- * means only the code is (Apple TN3107). TN3107 does not say which Apple looks at first, so the
- * same request signed with a throwaway key must get invalid_client, or the check proves nothing.
+ * Checks the four secrets with nobody's account. invalid_client means the key, its id, the team or
+ * the client id is wrong (Apple TN3107). Each request is first made with a throwaway key: only one
+ * that Apple refuses that way can say anything about the saved key.
  */
 export async function appleSelfCheck(cfg: AppleConfig | null, now: Date, f: typeof fetch): Promise<AppleSelfCheck> {
   if (!cfg) return { ok: false, result: 'not_configured' };
-  let secret: string;
+  let saved: string;
   try {
-    secret = await clientSecret(cfg, now);
+    saved = await clientSecret(cfg, now);
   } catch {
     return { ok: false, result: 'unreadable_key' };
   }
-  const ask = async (clientSecretJwt: string) =>
-    await appleError(
-      await f(APPLE_TOKEN_URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: cfg.clientId,
-          client_secret: clientSecretJwt,
-          code: FAKE_CODE,
-          grant_type: 'authorization_code',
-        }),
-        signal: AbortSignal.timeout(APPLE_TIMEOUT_MS),
-      }),
-    );
   try {
-    const error = await ask(secret);
-    if (error !== 'invalid_grant') return { ok: false, result: 'refused', apple_error: error };
-    const control = await ask(await clientSecret({ ...cfg, privateKeyPem: await strangerKey() }, now));
-    return control === 'invalid_client'
-      ? { ok: true, result: 'accepted', apple_error: error }
-      : { ok: false, result: 'inconclusive', apple_error: error };
+    const stranger = await clientSecret({ ...cfg, privateKeyPem: await strangerKey() }, now);
+    for (const { url, form } of SELF_CHECKS) {
+      const ask = async (secret: string) => {
+        const res = await f(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ client_id: cfg.clientId, client_secret: secret, ...form }),
+          signal: AbortSignal.timeout(APPLE_TIMEOUT_MS),
+        });
+        if (!res.ok) return await appleError(res);
+        await res.body?.cancel();
+        return 'ok';
+      };
+      if (await ask(stranger) !== 'invalid_client') continue;
+      const apple = await ask(saved);
+      if (apple === 'ok') return { ok: true, result: 'accepted', apple };
+      return { ok: false, result: apple === 'invalid_client' ? 'refused' : 'inconclusive', apple };
+    }
+    return { ok: false, result: 'inconclusive' };
   } catch {
     return { ok: false, result: 'unreachable' };
   }
