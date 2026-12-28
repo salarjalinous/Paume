@@ -87,7 +87,7 @@ Production builds use the `production` update channel. Until launch, the OTA wor
 5. **Redirect URL:** `paume://auth/callback` is already added in Supabase > Authentication > URL Configuration.
 6. **Sign in with Apple revocation on account deletion** (`docs/specs/auth.md`, Deletion). In Apple Developer, Certificates, Identifiers & Profiles, Keys, add a key, tick Sign in with Apple, Configure, choose the primary App ID `app.paume.mobile`, save, register, and download the .p8 (Apple lets you download it once). Then add Edge Function secrets: `APPLE_SIGNIN_KEY_ID` = the key's 10-character Key ID, `APPLE_SIGNIN_PRIVATE_KEY` = the whole .p8 file (`supabase secrets set APPLE_SIGNIN_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"`), `APPLE_SIGNIN_CLIENT_ID` = `app.paume.mobile`. `APPLE_TEAM_ID` is already set. Without them deletion still works and `ops_counts` counts `apple_revoke_not_configured`.
 
-   To check the key, run this in the SQL editor. `delete-account` offers Apple a made-up code, and touches no account:
+   To check the key, run this in the SQL editor. `delete-account` offers Apple a made-up code, once with the saved key and once with a throwaway key, and touches no account:
 
    ```sql
    select net.http_post(
@@ -98,7 +98,7 @@ Production builds use the `production` update channel. Until launch, the OTA wor
      timeout_milliseconds := 20000);
    ```
 
-   A few seconds later, `select status_code, content from net._http_response order by id desc limit 1;` shows `"ok":true` when Apple accepts the key. `unreadable_key` means the saved text is not a .p8 file; `refused` with `invalid_client` means the key, its Key ID, the Team ID or the client ID is wrong.
+   A few seconds later, `select status_code, content from net._http_response order by id desc limit 1;` shows `"ok":true` when Apple accepts the key. `unreadable_key` means the saved text is not a .p8 file; `refused` with `invalid_client` means the key, its Key ID, the Team ID or the client ID is wrong; `inconclusive` means Apple also accepted a throwaway key, so only deleting a test account in the app can tell.
 7. **App Review account:** before submitting, put the demo account's auth user id in the function secret `REVIEW_ACCOUNT_IDS` (comma-separated, at most 5). It can check in at any open court from anywhere, earns nothing, and stays out of everything public (`docs/specs/checkin.md` section 4.3). Never add a player.
 
 ## Playing weather (Home page)

@@ -210,24 +210,38 @@ Deno.test('only a plausible code is passed on', () => {
   }
 });
 
-Deno.test('the self check: only invalid_grant means Apple accepted the key', async () => {
-  const { cfg } = await testKey();
-  const answer = (error: string) => fakeApple([Response.json({ error }, { status: 400 })]);
+Deno.test('the self check passes only when Apple accepts the key and refuses a throwaway one', async () => {
+  const { cfg, publicKey } = await testKey();
+  const answers = (...errors: string[]) => fakeApple(errors.map((error) => Response.json({ error }, { status: 400 })));
+  const signedByCfg = async (jwt: string) => {
+    const [h, p, sig] = jwt.split('.');
+    const input = new TextEncoder().encode(`${h}.${p}`);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, unb64url(sig), input);
+  };
 
-  const good = answer('invalid_grant');
+  const good = answers('invalid_grant', 'invalid_client');
   assertEquals(await appleSelfCheck(cfg, NOW, good.fetch), {
     ok: true,
     result: 'accepted',
     apple_error: 'invalid_grant',
   });
-  // One call, to the token endpoint, with the made-up code. Nothing is revoked.
-  assertEquals(good.calls.map((c) => [c.url, c.form.code]), [[APPLE_TOKEN_URL, 'paume-self-check']]);
+  // Both calls go to the token endpoint with the made-up code; only the first uses the saved key.
+  assertEquals(good.calls.map((c) => [c.url, c.form.code]), [
+    [APPLE_TOKEN_URL, 'paume-self-check'],
+    [APPLE_TOKEN_URL, 'paume-self-check'],
+  ]);
+  assertEquals(await Promise.all(good.calls.map((c) => signedByCfg(c.form.client_secret))), [true, false]);
 
-  assertEquals(await appleSelfCheck(cfg, NOW, answer('invalid_client').fetch), {
+  assertEquals(await appleSelfCheck(cfg, NOW, answers('invalid_client').fetch), {
     ok: false,
     result: 'refused',
     apple_error: 'invalid_client',
   });
+  // Apple answers a key it has never seen the same way: the first answer proved nothing.
+  assertEquals(
+    (await appleSelfCheck(cfg, NOW, answers('invalid_grant', 'invalid_grant').fetch)).result,
+    'inconclusive',
+  );
 });
 
 Deno.test('the self check names a missing or unreadable key without calling Apple, and an unreachable Apple', async () => {
