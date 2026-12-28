@@ -81,11 +81,25 @@ Rating: **13+** (founder decision 2026-12-17 00:03Z: keep 13+, adults-only socia
 | User-generated content | Yes | Tips, usernames, bios, hit notes, photos |
 | Messaging and chat | Yes | Hit notes and friend requests reach other people (declared conservatively) |
 | Social features | Yes | Friends, invite links, hits, friends' photos |
-| Social media | No (founder confirms) | Apple asks since September 2026 whether the app spreads user content to many people through a feed ([news](https://developer.apple.com/news/?id=tlur8uvi)). Friends shows only people the player approved, two days late, with no likes, comments, shares or suggestions, and court galleries are pages about a court without names. Answering Yes would keep the 13+ rating but add a Social Media label to the store page and put Paume in the Social Media group in Screen Time |
+| Social media | No (founder confirms) | Checked 2026-12-28; see "The social media answer" below |
 | Shared location | Yes | Friends see the court and day of a check-in, two days later; hit links name a court and time |
 | Age assurance | Yes | The age is asked once at sign-up: Declared Age Range on iOS 26 or later, birth year elsewhere. Under 13 deletes the account; Friends, hits, tips and photos need 18 and over (`require_social`) |
 | Advertising | No | No ads, no ad SDK |
 | Gambling (simulated or real) | None | |
+
+### The social media answer
+
+Apple has asked since September 2026 ([news](https://developer.apple.com/news/?id=tlur8uvi)). Its [definition](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/): redistributing, amplifying or interacting with user content through a social feed or similar discovery method that visibly spreads it to many users, for example feeds with views, likes, comments and shares. Being public is not the test; public content is the User-generated content question, which is Yes. What players see:
+
+| Content | From people they don't know? | In a feed? | Can they react or pass it on in the app? |
+| --- | --- | --- | --- |
+| Tips (words, month; username for Friends users) | Yes, public | No, on that court's page only | No, report or block only |
+| Court gallery photos (month, no name) | Yes, public | No, on that court's page only | No, report only |
+| Ratings, court scores, nets, clay and prices | Yes, but only as totals | No | No |
+| Hit and invite links | Only if someone sends the link | No | A hit can be joined |
+| Friends' check-ins and photos | No, approved people only | Yes | No, report or block only |
+
+The only feed reaches approved friends, and the public content has no feed and no reactions, so No fits the wording. It is a judgment, not a certainty: Apple gives no ruling on public court pages or friends-only feeds. If App Review disagrees, change the answer to Yes, disabled for under 13 (under-13 accounts are deleted, and the Declared Age Range API is called on iOS 26 or later). Either way the rating is 13+. Yes adds a Social Media label to the store page and counts Paume as Social Media in Screen Time for people 13 and over. Likes, comments, reshares, or a feed of strangers' tips or photos would make the answer Yes.
 
 Safeguards behind the answers: a word filter on usernames, bios, tips and hit notes; an automatic check on every photo before anyone else sees it, and a person's approval before a court's gallery; report and block on people, tips, photos, check-ins and hits; a moderator queue with email alerts. Saved-court notes and hit logs are private to the player.
 
