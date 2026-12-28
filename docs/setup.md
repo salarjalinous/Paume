@@ -106,6 +106,10 @@ Spec: `docs/specs/notifications.md`. Needs the binary cut on December 20.
 3. **Optional:** turn on enhanced push security in the Expo dashboard (project settings) and add the access token as the Supabase function secret `EXPO_ACCESS_TOKEN`.
 4. **Debug:** `select kind, status, attempts, error, send_after from public.notification_outbox order by id desc limit 20;` shows what was queued and what happened; `select status_code, content from net._http_response order by created desc limit 1;` shows the last answer from `push-send`.
 
+## Photo cleanup
+
+**Deploy database**, then **Deploy Edge Functions** (adds `photo-sweeper`, without JWT verification; it accepts only the `push_cron_secret` Vault secret). Check: `select jobname, schedule, active from cron.job where jobname = 'photo-sweeper';` lists the job, and after its next run `select status, return_message from cron.job_run_details d join cron.job j using (jobid) where j.jobname = 'photo-sweeper' order by d.start_time desc limit 1;` says `succeeded`. Nothing calls the function while photos are off, because nothing is queued.
+
 ## Word on the court (weekly court briefs)
 
 A Monday job researches courts and writes the "Word on the court" brief on each court page (`docs/specs/court-briefs.md`). It needs an Anthropic API key.

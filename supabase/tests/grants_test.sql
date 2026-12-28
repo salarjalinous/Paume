@@ -132,6 +132,15 @@ begin
                            'mark_gallery_copied(uuid)', 'account_evidence_paths(uuid)', 'purge_photo_evidence()'] loop
     assert has_function_privilege('service_role', format('public.%s', t), 'execute'), format('service role cannot call %s', t);
   end loop;
+  foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])'] loop
+    assert has_function_privilege('service_role', format('public.%s', t), 'execute'), format('service role cannot call %s', t);
+  end loop;
+  foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])', 'photo_file_kept(text, text)',
+                           'photo_path_owner(text)', 'photo_housekeeping()', 'request_photo_sweep()'] loop
+    assert not has_function_privilege('anon', format('public.%s', t), 'execute')
+      and not has_function_privilege('authenticated', format('public.%s', t), 'execute'),
+      format('a client role can call %s', t);
+  end loop;
   assert not has_function_privilege('service_role', 'public.photo_releases_due_at(timestamptz, integer)', 'execute')
     and not has_function_privilege('service_role', 'public.gallery_copies_due_at(timestamptz, integer)', 'execute'),
     'service role can ask for copies due at a chosen time';
