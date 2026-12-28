@@ -1,6 +1,6 @@
 import { assert, assertEquals } from '@std/assert';
 
-import { parseVision, screenWithVision, VISION_URL } from './vision.ts';
+import { parseVision, refusal, screenWithVision, VISION_URL } from './vision.ts';
 
 const SAFE = { adult: 'UNLIKELY', spoof: 'UNLIKELY', medical: 'UNLIKELY', violence: 'UNLIKELY', racy: 'POSSIBLE' };
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -52,6 +52,20 @@ Deno.test('sends the image and both checks, with the key in a header', async () 
   const sent = JSON.parse(s.calls[0].init.body as string).requests[0];
   assertEquals(atob(sent.image.content).length, bytes.length);
   assertEquals(sent.features.map((f: { type: string }) => f.type), ['SAFE_SEARCH_DETECTION', 'FACE_DETECTION']);
+});
+
+Deno.test('a refusal is logged by its codes, never by the message', () => {
+  const invalid = {
+    error: {
+      code: 400,
+      message: 'API key not valid: AIza-secret',
+      status: 'INVALID_ARGUMENT',
+      details: [{ reason: 'API_KEY_INVALID' }, { fieldViolations: [{ field: 'fields', description: 'AIza-secret' }] }],
+    },
+  };
+  assertEquals(refusal(invalid), 'INVALID_ARGUMENT API_KEY_INVALID fields');
+  assertEquals(refusal({ error: { status: 'a b', details: 'x' } }), 'no reason given');
+  assertEquals(refusal(null), 'no reason given');
 });
 
 Deno.test('no key, a refusal or a failure gives no result', async () => {

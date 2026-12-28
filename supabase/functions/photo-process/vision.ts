@@ -41,6 +41,24 @@ export function parseVision(body: unknown): Screen | null {
   };
 }
 
+/**
+ * Why Google refused, for the log: its fixed codes, such as API_KEY_INVALID or BILLING_DISABLED,
+ * and the request fields it names. Never its message, which may quote what was sent.
+ */
+export function refusal(body: unknown): string {
+  const e = (body as { error?: { status?: unknown; details?: unknown } } | null)?.error;
+  const details = (Array.isArray(e?.details) ? e.details : []) as {
+    reason?: unknown;
+    fieldViolations?: { field?: unknown }[];
+  }[];
+  const codes = [
+    e?.status,
+    ...details.map((d) => d?.reason),
+    ...details.flatMap((d) => Array.isArray(d?.fieldViolations) ? d.fieldViolations.map((v) => v?.field) : []),
+  ];
+  return codes.filter((c) => typeof c === 'string' && /^[\w.$[\]]{1,80}$/.test(c)).join(' ') || 'no reason given';
+}
+
 /** Screens one image. A server error is tried once more (Google does not bill failed calls). */
 export async function screenWithVision(
   bytes: Uint8Array,
@@ -63,8 +81,7 @@ export async function screenWithVision(
         body,
       });
       if (res.ok) return parseVision(await res.json());
-      await res.body?.cancel();
-      console.error(`photo-process: Vision answered ${res.status}`);
+      console.error(`photo-process: Vision answered ${res.status} ${refusal(await res.json().catch(() => null))}`);
       if (res.status < 500) return null;
     } catch (e) {
       console.error('photo-process: Vision call failed', e instanceof Error ? e.name : '');
