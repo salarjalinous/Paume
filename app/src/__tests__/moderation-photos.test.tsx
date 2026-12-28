@@ -54,6 +54,7 @@ const photo = (over: Partial<ModPhoto> = {}): ModPhoto => ({
     violence: 'VERY_UNLIKELY',
     face_count: 2,
   },
+  bucket: 'court-photos',
   full_path: 'u/p1-full.jpg',
   username: 'bob',
   suspended: false,
@@ -196,6 +197,7 @@ it('says what a decision does before it happens', () => {
 it('turns a refusal into something a moderator can act on', async () => {
   for (const [server, shown] of [
     ['not_processed', /Discard it instead/],
+    ['file_changed', /Take it down instead/],
     ['already removed', /already decided/],
     ['cannot act on yourself', /another moderator/],
     ['boom', /Check your connection/],

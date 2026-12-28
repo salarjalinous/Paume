@@ -1,4 +1,4 @@
-import { PHOTO_BUCKET, signedUrls } from '@/lib/photos/api';
+import { signedUrls } from '@/lib/photos/api';
 import type { PhotoKind, PhotoSource, PhotoState } from '@/lib/photos/types';
 
 import { modRpc } from './api';
@@ -25,6 +25,7 @@ export type ModPhoto = {
   processed: boolean;
   deleted_by_owner: boolean;
   screen: Record<string, unknown> | null;
+  bucket: string;
   full_path: string;
   username: string | null;
   suspended: boolean;
@@ -156,8 +157,8 @@ export function photoAbout(p: ModPhoto): string {
 export const loadModPhotos = async (): Promise<ModPhoto[]> => (await modRpc<ModPhoto[] | null>('mod_photos')) ?? [];
 
 /** A link to the photo for this moderator, made only when they ask to see it. */
-export async function modPhotoUrl(p: { bucket?: string; full_path: string }): Promise<string | null> {
-  return (await signedUrls(p.bucket ?? PHOTO_BUCKET, [p.full_path])).get(p.full_path) ?? null;
+export async function modPhotoUrl(p: { bucket: string; full_path: string }): Promise<string | null> {
+  return (await signedUrls(p.bucket, [p.full_path])).get(p.full_path) ?? null;
 }
 
 export async function decidePhoto(id: string, action: PhotoAction): Promise<void> {
@@ -170,6 +171,7 @@ export async function decidePhoto(id: string, action: PhotoAction): Promise<void
   } catch (e) {
     const m = e instanceof Error ? e.message : '';
     if (/not_processed/.test(m)) throw new Error('This photo never finished processing. Discard it instead.');
+    if (/file_changed/.test(m)) throw new Error('The file was changed after it was checked. Take it down instead.');
     if (/already removed|not waiting|no such photo/.test(m)) throw new Error('Someone already decided this one.');
     if (/cannot act on yourself/.test(m)) throw new Error('That is your own photo. Ask another moderator.');
     if (/Moderators only/.test(m)) throw e;

@@ -225,6 +225,36 @@ language sql volatile security definer set search_path = '' as $$
   delete from public.checkin_photos where id = p_photo_id and state = 'screening'
 $$;
 
+-- When its originals moved to court-evidence (20270102010000_photo_takedown.sql).
+alter table public.checkin_photos add column vaulted_at timestamptz;
+-- What the two processed files were when photo-process finished with them.
+alter table public.checkin_photos add column file_tag text;
+
+create function public.photo_file_tag(p public.checkin_photos) returns text
+language sql stable security definer set search_path = '' as $$
+  select string_agg(coalesce(o.metadata ->> 'eTag', o.updated_at::text), ' ' order by o.name)
+  from storage.objects o
+  where o.bucket_id = 'court-photos' and o.name in (p.full_path, p.thumb_path)
+$$;
+
+-- photo_process_finish is the only way to set width, so the tag is taken there.
+create function public.photos_tag_files() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- old: the paths are generated columns, still empty in new.
+  new.file_tag := public.photo_file_tag(old);
+  return new;
+end;
+$$;
+create trigger checkin_photos_tag before update of width on public.checkin_photos
+  for each row when (new.width is not null) execute function public.photos_tag_files();
+
+-- A photo that was never processed has no tag, and is never ready.
+create function public.photo_files_unchanged(p public.checkin_photos) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p.width is null or coalesce(p.file_tag = public.photo_file_tag(p), false)
+$$;
+
 -- Records the processed files and the screening result, and decides. p_screen null means the
 -- photo was not screened. Only a photo still in screening moves on: photo-sweeper may have held
 -- it, or its owner deleted it, meanwhile.
@@ -322,6 +352,7 @@ returns table (
   processed boolean,
   deleted_by_owner boolean,
   screen jsonb,
+  bucket text,
   full_path text,
   username text,
   suspended boolean,
@@ -349,7 +380,8 @@ begin
     )
     select p.id, least(i.since, r.since), coalesce(i.is_held, false), i.src, i.why, coalesce(i.is_gallery, false),
       coalesce(r.reasons, '{}'), c.name, p.played_on, p.kind, p.source, p.state, p.width is not null,
-      p.state = 'removed' and coalesce(p.removed_reason, '') = 'owner', p.screen, p.full_path, pr.username,
+      p.state = 'removed' and coalesce(p.removed_reason, '') = 'owner', p.screen,
+      case when p.vaulted_at is null then 'court-photos' else 'court-evidence' end, p.full_path, pr.username,
       pr.suspended_at is not null,
       (select l.keep_until from public.legal_holds l where l.user_id = p.user_id and l.keep_until > now()),
       (select count(*) from public.moderation_removals m join public.checkin_photos o on o.id = m.target_id
@@ -382,7 +414,8 @@ $$;
 -- Decides one photo. Actions:
 --   approve_gallery, reject_gallery: the anonymous gallery only; friends are not affected.
 --   release: a held or reported photo is fine. It is ready again and its reports are dismissed.
---     Refused for a photo whose files were never processed (they may still carry a location).
+--     Refused for a photo whose files were never processed (they may still carry a location), or
+--     changed after they were.
 --   discard: only for a photo that was never processed. It goes, and nothing counts against the
 --     player.
 --   remove: the photo breaks the rules. A second removal suspends the account (section 7).
@@ -435,6 +468,10 @@ begin
     end if;
     if p.state = 'held' and p.width is null then
       raise exception 'not_processed' using errcode = 'invalid_parameter_value';
+    end if;
+    -- Not the picture that was screened, and it would only be held again.
+    if p.state = 'held' and not public.photo_files_unchanged(p) then
+      raise exception 'file_changed' using errcode = 'invalid_parameter_value';
     end if;
     update public.content_reports set status = 'dismissed'
       where target_kind = 'photo' and target_id = p.id and status = 'open';
@@ -766,6 +803,9 @@ begin
     'photo_window(public.photo_kind, public.photo_source)',
     'photo_slot_free(public.checkin_photos)',
     'photo_note(public.checkin_photos)',
+    'photo_file_tag(public.checkin_photos)',
+    'photos_tag_files()',
+    'photo_files_unchanged(public.checkin_photos)',
     'queue_photo_review(public.checkin_photos, public.review_kind, jsonb)',
     'photo_process_begin(uuid, uuid, integer)',
     'photo_process_undo(uuid)',

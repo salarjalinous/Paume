@@ -74,6 +74,8 @@ begin
   assert (select state from public.checkin_photos where id = pg_temp.photo(8)) = 'held'
     and (select count(*) from public.review_queue where photo_id = pg_temp.photo(8) and payload ->> 'reason' = 'file_changed') = 1, 'a changed file was not held';
   assert (select count(*) from public.checkin_photos where state = 'held') = 1, 'an unchanged photo was held';
+  perform pg_temp.act('da000000-0000-0000-0000-00000000000d');
+  perform pg_temp.fails(format('select public.mod_photo_decide(%L, ''release'')', pg_temp.photo(8)), 'file_changed');
 end $$;
 
 -- Friends copies go as soon as the photo is held or unshared, and are never kept -----------------
@@ -121,6 +123,36 @@ begin
   insert into public.storage_sweep (bucket_id, name) values ('court-evidence', p.full_path);
   assert not exists (select 1 from public.photo_sweep_due('court-evidence')), 'evidence due for deletion';
   assert not public.mark_photo_vaulted(pg_temp.photo(4)), 'moved a photo nobody removed';
+end $$;
+
+-- A file put back at an old path goes again; the files of photos that are there stay ---------------
+do $$
+declare p3 public.checkin_photos := pg_temp.row_of(3); p4 public.checkin_photos := pg_temp.row_of(4);
+begin
+  delete from public.storage_sweep;
+  delete from storage.objects where bucket_id = 'court-photos' and name in (p3.full_path, p3.thumb_path);
+  perform public.sweep_stray_files();
+  assert not exists (select 1 from public.storage_sweep), 'a photo in use was queued';
+  -- 3 was taken down and moved; 4 is deleted by its owner. Both had an upload link.
+  insert into storage.objects (bucket_id, name) values ('court-photos', p3.full_path);
+  perform pg_temp.act(p4.user_id::text);
+  perform public.delete_photo(p4.id);
+  delete from public.storage_sweep;
+  insert into storage.objects (bucket_id, name) values ('court-photos', p3.user_id || '/' || gen_random_uuid() || '-full.jpg');
+  perform public.sweep_stray_files();
+  assert (select count(*) from public.photo_sweep_due('court-photos')) = 4, 'files put back stay';
+  -- Evidence that has not moved yet is queued but kept.
+  update public.checkin_photos set state = 'removed', removed_at = now(), removed_reason = 'owner' where id = pg_temp.photo(8);
+  perform public.sweep_stray_files();
+  assert not exists (select 1 from public.photo_sweep_due('court-photos') x where x = (pg_temp.row_of(8)).full_path), 'evidence deleted as a stray file';
+  update public.checkin_photos set state = 'held', removed_at = null, removed_reason = null where id = pg_temp.photo(8);
+  -- A late report on the removed photo opens it where it is now.
+  insert into public.content_reports (reporter_id, target_kind, target_id, reason) values (p3.user_id, 'photo', p3.id, 'other');
+  perform pg_temp.act('da000000-0000-0000-0000-00000000000d');
+  assert (select bucket = 'court-evidence' from public.mod_photos() where photo_id = p3.id)
+    and (select bucket = 'court-photos' from public.mod_photos() where photo_id = pg_temp.photo(8)), 'wrong bucket';
+  delete from public.content_reports where target_id = p3.id;
+  delete from public.storage_sweep;
 end $$;
 
 -- Only a moderator reads court-evidence; nobody writes there.

@@ -146,7 +146,7 @@ begin
                            'claim_photo_alerts()', 'release_photo_alerts(text[])', 'photo_slot_free(public.checkin_photos)',
                            'photo_vault_due(integer)', 'mark_photo_vaulted(uuid)', 'photo_file_needed(text)',
                            'photo_file_tag(public.checkin_photos)', 'photo_files_unchanged(public.checkin_photos)',
-                           'hold_changed_photos()', 'suspend_for_photos(uuid, text)',
+                           'hold_changed_photos()', 'sweep_stray_files()', 'suspend_for_photos(uuid, text)',
                            'photo_evidence_waiting(public.photo_evidence)',
                            'queue_photo_review(public.checkin_photos, public.review_kind, jsonb)'] loop
     assert not has_function_privilege('anon', format('public.%s', t), 'execute')

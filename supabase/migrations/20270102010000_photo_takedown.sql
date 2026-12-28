@@ -10,8 +10,9 @@
 --     mark_photo_vaulted, which checks both files arrived before the old ones are queued.
 --   - Friends copies go as soon as a photo is held, removed or no longer shared, and are never
 --     kept for a legal hold: the originals are the evidence.
---   - file_tag: the files friends and the gallery get are the ones that were screened. A file
---     that changed afterwards is never copied, and its photo goes to a person.
+--   - file_tag: a file that changed after it was screened is never copied, and its photo goes to
+--     a person.
+--   - A file at a path no photo uses is deleted, whoever put it there.
 --   - mod_photo_evidence says where the file is, its decisions close the photo's reports, and new
 --     evidence is in the moderators' email.
 
@@ -30,38 +31,10 @@ alter table public.storage_sweep drop constraint storage_sweep_bucket_id_check;
 alter table public.storage_sweep add constraint storage_sweep_bucket_id_check
   check (bucket_id in ('court-photos', 'court-gallery', 'court-evidence'));
 
--- When mark_photo_vaulted checked the originals are in court-evidence, under the same names.
-alter table public.checkin_photos add column vaulted_at timestamptz;
+-- When mark_photo_vaulted checked the originals are in court-evidence, under the same names, as
+-- on checkin_photos.
 alter table public.photo_evidence add column vaulted_at timestamptz;
 alter table public.photo_evidence add column alerted_at timestamptz;
-
--- What the two processed files were when photo-process finished with them.
-alter table public.checkin_photos add column file_tag text;
-
-create function public.photo_file_tag(p public.checkin_photos) returns text
-language sql stable security definer set search_path = '' as $$
-  select string_agg(coalesce(o.metadata ->> 'eTag', o.updated_at::text), ' ' order by o.name)
-  from storage.objects o
-  where o.bucket_id = 'court-photos' and o.name in (p.full_path, p.thumb_path)
-$$;
-
--- photo_process_finish is the only way to set width, so the tag is taken there.
-create function public.photos_tag_files() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  -- old: the paths are generated columns, still empty in new.
-  new.file_tag := public.photo_file_tag(old);
-  return new;
-end;
-$$;
-create trigger checkin_photos_tag before update of width on public.checkin_photos
-  for each row when (new.width is not null) execute function public.photos_tag_files();
-
--- A photo that was never processed has no tag, and is never ready.
-create function public.photo_files_unchanged(p public.checkin_photos) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select p.width is null or coalesce(p.file_tag = public.photo_file_tag(p), false)
-$$;
 
 -- Friends copies -------------------------------------------------------------------------
 
@@ -353,12 +326,31 @@ language sql volatile security definer set search_path = '' as $$
     from changed c
 $$;
 
+-- Files in court-photos that belong to no photo, or to one that is gone. An upload link the app
+-- asked for keeps working for two hours and Storage does not ask the database again, so a file
+-- can come back after its photo was removed, where an old link to it would work. The sweeper
+-- still keeps what is evidence (photo_file_kept).
+create function public.sweep_stray_files() returns void
+language sql volatile security definer set search_path = '' as $$
+  insert into public.storage_sweep (bucket_id, name)
+    select 'court-photos', o.name
+    from storage.objects o
+    where o.bucket_id = 'court-photos'
+      and not exists (
+        select 1 from public.checkin_photos p
+        where p.id::text = substring(o.name from '/([0-9a-f-]{36})-') and p.state <> 'removed'
+          and o.name in (p.full_path, p.thumb_path, p.friends_full_path, p.friends_thumb_path)
+      )
+    on conflict do nothing
+$$;
+
 create or replace function public.request_photo_sweep() returns bigint
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_url text; v_secret text; v_id bigint;
 begin
   perform public.photo_housekeeping();
   perform public.hold_changed_photos();
+  perform public.sweep_stray_files();
   if to_regclass('vault.decrypted_secrets') is null or to_regnamespace('net') is null then return null; end if;
   if not exists (select 1 from public.photo_sweep_due('court-photos', 1))
      and not exists (select 1 from public.photo_sweep_due('court-gallery', 1))
@@ -515,7 +507,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'photo_file_tag(public.checkin_photos)', 'photo_files_unchanged(public.checkin_photos)', 'photos_tag_files()',
+    'sweep_stray_files()',
     'photo_vault_due(integer)', 'mark_photo_vaulted(uuid)', 'photo_file_needed(text)', 'hold_changed_photos()',
     'photo_evidence_waiting(public.photo_evidence)', 'claim_photo_alerts()', 'release_photo_alerts(text[])'
   ] loop
