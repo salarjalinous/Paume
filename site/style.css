@@ -113,11 +113,6 @@ strong {
   text-decoration: none;
 }
 
-.draft {
-  margin: 1.5rem 0 0;
-  color: var(--clay);
-}
-
 .effective,
 .lede {
   color: var(--ink-soft);

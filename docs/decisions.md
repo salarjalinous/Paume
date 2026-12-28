@@ -408,6 +408,16 @@ Why: founder decision of 2026-12-17 00:03Z ("Keep 13+, adults-only social"), wit
 
 Reversibility: medium. Moving to 18+ app-wide later means treating 13_17 like under_13 in `set_age_band` and the age screen, changing the store rating and re-answering the questionnaire; teen accounts would then need notice before deletion. Dropping the sign-up question is app code only. The notification and hit link rules are one migration each to undo.
 
+## 2026-12-28 Legal pages go final without attorney review, with the founder as operator (founder decision)
+
+Decision: the terms and privacy policy name Salar Jalinous, doing business as Paume, as the operator, and the "Draft pending review" banner comes off every page. No attorney has reviewed the pages, and nothing on the site says one has. `scripts/check-site.sh` now fails on a draft banner, an unfilled placeholder, or a missing operator name (it used to require the banner). Section 9 of the terms lists a name and email for copyright notices until the DMCA agent is registered with the Copyright Office; the registered address and phone go in then.
+
+Alternatives: attorney review before launch (no budget now; revisit if the app gets a lot of attention); an LLC as operator (replace the name on both pages and in the check once it exists).
+
+Why: founder decision of 2026-12-28. Placeholders and a draft banner on live terms leave users without a clear agreement or a named contact.
+
+Reversibility: high. The pages are static. A change of operator is a material change, so it also needs a new terms version.
+
 ## Inherited from Fuit
 
 | Date | Decision | Notes for Paume |
