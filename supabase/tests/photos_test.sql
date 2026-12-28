@@ -21,7 +21,7 @@ insert into auth.users (id) values
   ('a7000000-0000-0000-0000-000000000007'), ('a7000000-0000-0000-0000-000000000008'),
   ('a7000000-0000-0000-0000-000000000009'), ('a7000000-0000-0000-0000-00000000000a');
 update public.profiles p set username = v.name, age_band = v.band, terms_accepted_at = v.terms, terms_version = case when v.terms is null then null else '2026-12-14' end,
-    suspended_at = v.susp
+    suspended_at = v.susp, created_at = now() - interval '30 days'
   from (values
     ('a7000000-0000-0000-0000-000000000001'::uuid, 'olga', '18_plus', now(), null::timestamptz),
     ('a7000000-0000-0000-0000-000000000002', 'fred', '18_plus', now(), null),
@@ -553,7 +553,6 @@ begin
      and r.thumb_path = 'a7000000-0000-0000-0000-000000000001/' || r.photo_id || '-thumb.jpg', 'start_photo paths';
   assert (select gallery_opt_in and state = 'uploading' and share_friends from public.checkin_photos where id = r.photo_id),
     'camera court photo not opted in to the gallery';
-  perform pg_temp.start_fails('a7200000-0000-0000-0000-0000000000a1', 'court', 'camera', 'already_has_photo');
 
   select * into r from public.start_photo('a7200000-0000-0000-0000-0000000000a1', 'me', 'library', false, true);
   assert (select not gallery_opt_in and not share_friends from public.checkin_photos where id = r.photo_id), 'library me photo in the gallery';

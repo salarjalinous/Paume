@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-import { type AlertReport, handleAlert } from './handler.ts';
+import { type AlertPhoto, type AlertReport, handleAlert } from './handler.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -27,6 +27,15 @@ Deno.serve((req) =>
     async release(ids) {
       const { error } = await admin.rpc('release_report_alerts', { p_ids: ids });
       if (error) throw new Error(error.message);
+    },
+    async claimPhotos() {
+      const { data, error } = await admin.rpc('claim_photo_alerts');
+      if (error) throw new Error(`claim_photo_alerts: ${error.message}`);
+      return (data ?? []) as AlertPhoto[];
+    },
+    async releasePhotos(ids) {
+      const { error } = await admin.rpc('release_photo_alerts', { p_ids: ids });
+      if (error) throw new Error(`release_photo_alerts: ${error.message}`);
     },
     async send({ subject, text }) {
       const key = Deno.env.get('RESEND_API_KEY');

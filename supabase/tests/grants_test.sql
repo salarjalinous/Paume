@@ -26,7 +26,7 @@ begin
     where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('authenticated', p.oid, 'execute');
   -- can_view_photo_object and photo_upload_allowed are the court-photos storage policy checks.
-  -- mod_photo_evidence and mod_evidence_decide check for a moderator inside.
+  -- mod_photo_evidence, mod_evidence_decide, mod_photos and mod_photo_decide check for a moderator inside.
   -- my_court_rating and rating_form return only the caller's own rating and check-ins.
   -- court_friends and friends_feed read friends' released activity through checkin_visible_to_friend.
   -- register_push_token saves the caller's own device token (docs/specs/notifications.md).
@@ -42,8 +42,8 @@ begin
     'court_gallery,court_rating_trust,court_reports,court_summary,courts_live,create_hit,delete_checkin,'
     'delete_court_tip,delete_photo,end_follow,find_user,follow_requests_context,friends_activity,friends_feed,'
     'friends_photos,gallery_object_visible,hit_preview,hit_view,invite_preview,is_moderator,join_hit,leave_hit,'
-    'mod_act,mod_evidence_decide,mod_photo_evidence,mod_reports,move_ranked_court,my_connections,my_court_rating,'
-    'my_hit_logs,my_hits,my_invite_code,my_photos,photo_upload_allowed,played_with,post_court_tip,rate_court,'
+    'mod_act,mod_evidence_decide,mod_photo_decide,mod_photo_evidence,mod_photos,mod_reports,move_ranked_court,my_connections,my_court_rating,'
+    'my_hit_logs,my_hits,my_invite_code,my_photos,photo_options,photo_upload_allowed,played_with,post_court_tip,rate_court,'
     'rating_form,redeem_invite,register_push_token,remove_hit_player,remove_ranked_court,report_busyness,'
     'report_content,report_court_condition,report_court_price,report_hit,report_user,request_follow,respond_follow,rotate_invite_code,'
     'save_hit_log,save_ranking,set_age_band,set_checkin_surface,set_photo_sharing,start_photo,unblock_user,'
@@ -132,11 +132,18 @@ begin
                            'mark_gallery_copied(uuid)', 'account_evidence_paths(uuid)', 'purge_photo_evidence()'] loop
     assert has_function_privilege('service_role', format('public.%s', t), 'execute'), format('service role cannot call %s', t);
   end loop;
-  foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])'] loop
+  foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])',
+                           'photo_process_begin(uuid, uuid, integer)', 'photo_process_undo(uuid)', 'photo_process_reject(uuid)',
+                           'photo_process_finish(uuid, uuid, integer, integer, integer, jsonb)',
+                           'claim_photo_alerts()', 'release_photo_alerts(bigint[])'] loop
     assert has_function_privilege('service_role', format('public.%s', t), 'execute'), format('service role cannot call %s', t);
   end loop;
   foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])', 'photo_file_kept(text, text)',
-                           'photo_path_owner(text)', 'photo_housekeeping()', 'request_photo_sweep()'] loop
+                           'photo_path_owner(text)', 'photo_housekeeping()', 'request_photo_sweep()',
+                           'photo_process_begin(uuid, uuid, integer)', 'photo_process_undo(uuid)', 'photo_process_reject(uuid)',
+                           'photo_process_finish(uuid, uuid, integer, integer, integer, jsonb)', 'photo_alert_due()',
+                           'claim_photo_alerts()', 'release_photo_alerts(bigint[])', 'photo_slot_free(public.checkin_photos)',
+                           'queue_photo_review(public.checkin_photos, public.review_kind, jsonb)'] loop
     assert not has_function_privilege('anon', format('public.%s', t), 'execute')
       and not has_function_privilege('authenticated', format('public.%s', t), 'execute'),
       format('a client role can call %s', t);
