@@ -28,7 +28,7 @@ $$;
 create function public.photo_slot_free(p public.checkin_photos) returns boolean
 language sql stable security definer set search_path = '' as $$
   select (p.state = 'uploading' or (p.state = 'removed' and p.removed_reason = 'owner'))
-    and cardinality(public.photo_hold_reasons(p)) = 0
+    and cardinality(public.photo_hold_reasons(p)) = 0 and not public.user_on_hold(p.user_id)
 $$;
 
 -- What the caller may add to each of these check-ins now. No row: photos are off, the caller
@@ -134,7 +134,7 @@ begin
   end;
 
   -- The old row's files are queued for photo-sweeper by its delete trigger.
-  delete from public.checkin_photos x where x.checkin_id = k.id and x.kind = p_kind;
+  delete from public.checkin_photos x where x.checkin_id = k.id and x.kind = p_kind and public.photo_slot_free(x);
 
   gallery := coalesce(p_gallery, false) and p_kind = 'court' and p_source = 'camera'
     and public.checkin_counts(k.status, k.reasons) and public.court_allows_gallery(c);
@@ -170,9 +170,19 @@ language sql volatile security definer set search_path = '' as $$
     )
 $$;
 
+-- One row per photo sent to the paid check, so the daily limit holds whatever happens to the
+-- photo afterwards. A time and nothing else. photo_housekeeping clears it after two days.
+create table public.photo_screens (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now()
+);
+create index photo_screens_at_idx on public.photo_screens (at);
+alter table public.photo_screens enable row level security;
+revoke all on public.photo_screens from anon, authenticated;
+
 -- Takes an uploaded photo for screening. go is true exactly once per upload, so a photo is
 -- sent to Vision at most once however often the app asks. may_screen is false once
--- p_max_daily photos were screened in 24 hours (the cost cap): those wait for a person.
+-- p_max_daily photos were sent in 24 hours (the cost cap): those wait for a person.
 create function public.photo_process_begin(p_photo_id uuid, p_user_id uuid, p_max_daily integer)
 returns table (go boolean, may_screen boolean, full_path text, thumb_path text, state text, gallery_state text, note text)
 language plpgsql volatile security definer set search_path = '' as $$
@@ -189,10 +199,12 @@ begin
     if not exists (select 1 from storage.objects o where o.bucket_id = 'court-photos' and o.name = p.full_path) then
       raise exception 'file_missing' using errcode = 'no_data_found';
     end if;
-    select count(*) into n from public.checkin_photos x
-      where x.state = 'screening' or x.screened_at > now() - interval '1 day';
+    -- One at a time, so two uploads together cannot both take the last place.
+    perform pg_advisory_xact_lock(hashtextextended('photo_screens', 0));
+    select count(*) into n from public.photo_screens where at > now() - interval '1 day';
+    if n < coalesce(p_max_daily, 0) then insert into public.photo_screens default values; end if;
     update public.checkin_photos x set state = 'screening' where x.id = p.id;
-    return query select true, n < greatest(coalesce(p_max_daily, 0), 0), p.full_path, p.thumb_path,
+    return query select true, n < coalesce(p_max_daily, 0), p.full_path, p.thumb_path,
       'screening'::text, p.gallery_state, 'ok'::text;
     return;
   end if;
@@ -353,6 +365,20 @@ begin
 end;
 $$;
 
+-- Suspends an account over its photos, once, and logs it.
+create function public.suspend_for_photos(p_user_id uuid, p_note text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.profiles set suspended_at = now(), suspended_reason = left(coalesce(p_note, 'photos'), 200)
+    where id = p_user_id and suspended_at is null;
+  if not found then return; end if;
+  delete from public.follows where follower_id = p_user_id or followee_id = p_user_id;
+  insert into public.moderation_actions (target_user_id, action, note, moderator)
+    values (p_user_id, 'suspend', p_note,
+      coalesce((select username from public.profiles where id = auth.uid()), auth.uid()::text, 'automatic'));
+end;
+$$;
+
 -- Decides one photo. Actions:
 --   approve_gallery, reject_gallery: the anonymous gallery only; friends are not affected.
 --   release: a held or reported photo is fine. It is ready again and its reports are dismissed.
@@ -371,7 +397,6 @@ declare
   mod_name text;
   v_note text := nullif(btrim(p_note), '');
   logged text;
-  suspend boolean := false;
 begin
   if p_action not in ('approve_gallery', 'reject_gallery', 'release', 'discard', 'remove', 'remove_and_suspend',
                       'remove_and_hold') then
@@ -442,19 +467,11 @@ begin
     update public.content_reports set status = 'actioned'
       where target_kind = 'photo' and target_id = p.id and status = 'open';
     logged := 'remove_content';
-    suspend := p_action <> 'remove' or (p.user_id <> me and (
-      select count(*) from public.moderation_removals m join public.checkin_photos o on o.id = m.target_id
-      where m.target_kind = 'photo' and o.user_id = p.user_id) >= 2);
   end if;
 
   select coalesce(username, me::text) into mod_name from public.profiles where id = me;
   insert into public.moderation_actions (target_user_id, action, note, moderator) values (p.user_id, logged, v_note, mod_name);
-  if suspend then
-    update public.profiles set suspended_at = now(), suspended_reason = left(coalesce(v_note, 'photos'), 200)
-      where id = p.user_id and suspended_at is null;
-    delete from public.follows where follower_id = p.user_id or followee_id = p.user_id;
-    insert into public.moderation_actions (target_user_id, action, note, moderator) values (p.user_id, 'suspend', v_note, mod_name);
-  end if;
+  if p_action in ('remove_and_suspend', 'remove_and_hold') then perform public.suspend_for_photos(p.user_id, v_note); end if;
   if p_action = 'remove_and_hold' then
     insert into public.legal_holds (user_id, reason, created_by, keep_until)
       values (p.user_id, coalesce(v_note, 'Photo ' || p.id::text), me, now() + interval '1 year')
@@ -468,10 +485,11 @@ begin
 end;
 $$;
 
--- As before, and a removal also closes the photo's items in the review queue, whichever screen
--- the moderator used.
+-- As before, and a removal also closes the photo's items in the review queue and a second one
+-- suspends the account (section 7), whichever screen the moderator used.
 create or replace function public.photos_on_removal() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare owner uuid;
 begin
   if new.target_kind = 'photo' then
     update public.checkin_photos
@@ -481,6 +499,12 @@ begin
       where id = new.target_id;
     delete from public.court_gallery where photo_id = new.target_id;
     update public.review_queue set status = 'resolved' where photo_id = new.target_id and status = 'open';
+    select user_id into owner from public.checkin_photos where id = new.target_id;
+    if owner is not null and owner is distinct from auth.uid() and (
+      select count(*) from public.moderation_removals m join public.checkin_photos o on o.id = m.target_id
+      where m.target_kind = 'photo' and o.user_id = owner) >= 2 then
+      perform public.suspend_for_photos(owner, 'A second photo was taken down');
+    end if;
   elsif new.target_kind = 'checkin' then
     delete from public.court_gallery g using public.checkin_photos p
       where p.id = g.photo_id and p.checkin_id = new.target_id;
@@ -489,7 +513,8 @@ begin
 end;
 $$;
 
--- S9: a suspended account's gallery photos are hidden with everything else it posted.
+-- S9: the gallery photos of an account that is suspended, or found to be under 18, are hidden with
+-- everything else it posted. Not social_eligible: new terms would empty every gallery.
 create or replace function public.gallery_entry_eligible(g public.court_gallery) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -503,7 +528,10 @@ language sql stable security definer set search_path = '' as $$
         select 1 from public.moderation_removals r
         where (r.target_kind = 'photo' and r.target_id = p.id) or (r.target_kind = 'checkin' and r.target_id = k.id)
       )
-      and not exists (select 1 from public.profiles pr where pr.id = p.user_id and pr.suspended_at is not null)
+      and exists (
+        select 1 from public.profiles pr
+        where pr.id = p.user_id and pr.age_band = '18_plus' and pr.suspended_at is null
+      )
       and public.court_allows_gallery(c)
   )
 $$;
@@ -530,6 +558,8 @@ $$;
 create or replace function public.photo_housekeeping() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
+  delete from public.photo_screens where at < now() - interval '2 days';
+
   delete from public.checkin_photos p
     where p.state = 'uploading' and p.created_at < now() - interval '1 hour' and not public.user_on_hold(p.user_id);
 
@@ -741,6 +771,7 @@ begin
     'photo_process_undo(uuid)',
     'photo_process_reject(uuid)',
     'photo_process_finish(uuid, uuid, integer, integer, integer, jsonb)',
+    'suspend_for_photos(uuid, text)',
     'photo_alert_due()',
     'claim_photo_alerts()',
     'release_photo_alerts(bigint[])'

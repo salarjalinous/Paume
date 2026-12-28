@@ -6,11 +6,13 @@ import ModerationScreen from '@/app/moderation';
 import { loadReports, modRpc } from '@/lib/moderation/api';
 import {
   decidePhoto,
+  loadModEvidence,
   photoAbout,
   photoActions,
   photoConfirm,
   photoScreenLine,
   photoWhy,
+  type ModEvidence,
   type ModPhoto,
 } from '@/lib/moderation/photos';
 
@@ -26,7 +28,10 @@ jest.mock('@/lib/moderation/api', () => ({
   modRpc: jest.fn(),
 }));
 const mockSign = jest.fn();
-jest.mock('@/lib/photos/api', () => ({ PHOTO_BUCKET: 'court-photos', signedUrls: (...a: unknown[]) => mockSign(...a) }));
+jest.mock('@/lib/photos/api', () => ({
+  PHOTO_BUCKET: 'court-photos',
+  signedUrls: (...a: unknown[]) => mockSign(...a),
+}));
 
 const photo = (over: Partial<ModPhoto> = {}): ModPhoto => ({
   photo_id: 'p1',
@@ -43,7 +48,12 @@ const photo = (over: Partial<ModPhoto> = {}): ModPhoto => ({
   state: 'held',
   processed: true,
   deleted_by_owner: false,
-  screen: { adult: 'POSSIBLE', racy: 'UNLIKELY', violence: 'VERY_UNLIKELY', face_count: 2 },
+  screen: {
+    adult: 'POSSIBLE',
+    racy: 'UNLIKELY',
+    violence: 'VERY_UNLIKELY',
+    face_count: 2,
+  },
   full_path: 'u/p1-full.jpg',
   username: 'bob',
   suspended: false,
@@ -51,8 +61,26 @@ const photo = (over: Partial<ModPhoto> = {}): ModPhoto => ({
   removed_before: 0,
   ...over,
 });
+const evidence = (over: Partial<ModEvidence> = {}): ModEvidence => ({
+  photo_id: 'e1',
+  court_name: 'McCarren Park',
+  played_on: '2026-12-10',
+  kind: 'court',
+  source: 'camera',
+  hold_reasons: ['held'],
+  report_reasons: [],
+  screen: null,
+  keep_until: '2027-03-14T10:00:00Z',
+  legal_hold_at: null,
+  bucket: 'court-evidence',
+  full_path: 'u/e1-full.jpg',
+  ...over,
+});
 const rpc = modRpc as jest.Mock;
-const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
 const open = () =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
@@ -61,7 +89,10 @@ const open = () =>
   );
 let alerts: jest.SpyInstance;
 const press = async (label: string) => {
-  const buttons = alerts.mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
+  const buttons = alerts.mock.calls.at(-1)![2] as {
+    text: string;
+    onPress?: () => void;
+  }[];
   await act(async () => buttons.find((b) => b.text === label)!.onPress?.());
 };
 
@@ -92,7 +123,11 @@ it('asks before every decision, then reloads', async () => {
   expect(rpc).not.toHaveBeenCalledWith('mod_photo_decide', expect.anything());
   rpc.mockImplementation(async () => []);
   await press('Confirm');
-  expect(rpc).toHaveBeenCalledWith('mod_photo_decide', { p_photo_id: 'p1', p_action: 'remove', p_note: null });
+  expect(rpc).toHaveBeenCalledWith('mod_photo_decide', {
+    p_photo_id: 'p1',
+    p_action: 'remove',
+    p_note: null,
+  });
   expect(await screen.findByText('Nothing waiting. Thank you.')).toBeOnTheScreen();
 });
 
@@ -133,7 +168,16 @@ it('offers only decisions the server accepts', () => {
     'reject_gallery',
   ]);
   // A reported photo waits for the report before the gallery.
-  expect(photoActions(photo({ held: false, gallery_waiting: true, report_reasons: ['spam'], state: 'ready' }))[0]).toBe('release');
+  expect(
+    photoActions(
+      photo({
+        held: false,
+        gallery_waiting: true,
+        report_reasons: ['spam'],
+        state: 'ready',
+      }),
+    )[0],
+  ).toBe('release');
   expect(photoActions(photo({ suspended: true }))).not.toContain('remove_and_suspend');
   expect(photoActions(photo({ username: null }))).toEqual(['release', 'remove']);
 });
@@ -159,4 +203,34 @@ it('turns a refusal into something a moderator can act on', async () => {
     rpc.mockRejectedValueOnce(new Error(server));
     await expect(decidePhoto('p1', 'release')).rejects.toThrow(shown);
   }
+});
+
+it('shows photos kept from deleted accounts, undecided ones first, and lets a moderator decide', async () => {
+  const rows = [
+    evidence({ photo_id: 'e0', hold_reasons: ['removed'] }),
+    evidence({ photo_id: 'e2', legal_hold_at: '2026-12-15T10:00:00Z' }),
+    evidence(),
+  ];
+  rpc.mockImplementation(async (fn: string) => (fn === 'mod_photo_evidence' ? rows : fn === 'mod_photos' ? [] : null));
+  expect((await loadModEvidence()).map((e) => e.photo_id)).toEqual(['e1', 'e0', 'e2']);
+  mockSign.mockResolvedValue(new Map([['u/e1-full.jpg', 'https://files.test/e1']]));
+  await open();
+  await fireEvent.press(screen.getByTestId('moderation-view-photos'));
+  expect(await screen.findByText('Held when the account was deleted')).toBeOnTheScreen();
+  expect(screen.getAllByText('McCarren Park, played 2026-12-10, kept until 2027-03-14')).toHaveLength(3);
+  await fireEvent.press(screen.getByTestId('mod-photo-show-e1'));
+  expect(await screen.findByTestId('mod-photo-image-e1')).toBeOnTheScreen();
+  expect(mockSign).toHaveBeenCalledWith('court-evidence', ['u/e1-full.jpg']);
+  // A legal hold cannot be undone here.
+  expect(screen.queryByTestId('mod-photo-decide-e2')).toBeNull();
+
+  await fireEvent.press(screen.getByTestId('mod-photo-decide-e1'));
+  await press('Child safety: keep it for a year');
+  expect(alerts.mock.calls.at(-1)![1]).toMatch(/Do not save, copy or send/);
+  await press('Confirm');
+  expect(rpc).toHaveBeenCalledWith('mod_evidence_decide', {
+    p_photo_id: 'e1',
+    p_action: 'legal_hold',
+    p_note: null,
+  });
 });

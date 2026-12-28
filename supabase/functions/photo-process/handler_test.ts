@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertRejects } from '@std/assert';
 
 import { cleanJpeg } from '../_shared/jpeg.ts';
-import { picture, SECRETS, tagged } from '../_shared/testdata/photos.ts';
+import { picture, SECRETS, tagged, twoFaced } from '../_shared/testdata/photos.ts';
 import { handleProcess, type Outcome, type ProcessDeps } from './handler.ts';
 import type { Screen } from './vision.ts';
 
@@ -119,7 +119,9 @@ Deno.test('asking again returns the answer and sends nothing out', async () => {
 });
 
 Deno.test('a file that is not a usable JPEG is rejected before screening', async () => {
-  for (const file of [new Uint8Array([1, 2, 3]), picture(1700, 120), tagged(400, 300).subarray(0, 900)]) {
+  for (
+    const file of [new Uint8Array([1, 2, 3]), picture(1700, 120), tagged(400, 300).subarray(0, 900), twoFaced(400, 300)]
+  ) {
     const f = fake({ file });
     const res = await handleProcess(post(), f.deps);
     assertEquals([res.status, await res.json()], [422, { error: 'bad_photo' }]);

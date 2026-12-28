@@ -1,6 +1,16 @@
 import { assert, assertEquals } from '@std/assert';
 
-import { type Bucket, BUDGET_MS, type CopyJob, GALLERY, handleSweep, PHOTOS, type SweepDeps } from './handler.ts';
+import {
+  type Bucket,
+  BUDGET_MS,
+  type CopyJob,
+  EVIDENCE,
+  GALLERY,
+  handleSweep,
+  PHOTOS,
+  type SweepDeps,
+  type VaultJob,
+} from './handler.ts';
 
 const SECRET = 'test-cron-secret-0123456789abcdef0123';
 const post = (secret = SECRET, method = 'POST') =>
@@ -26,6 +36,7 @@ type Mark = (id: string, call: number) => boolean | Error;
 /** Storage and the database as one in-memory fake; `log` keeps the order of what happened. */
 function fake(opts: {
   queue?: [Bucket, string][];
+  vaults?: VaultJob[];
   releases?: CopyJob[];
   galleries?: CopyJob[];
   /** Files that exist besides the originals of every job. */
@@ -87,6 +98,19 @@ function fake(opts: {
       if (files.has(`${bucket}:${name}`)) throw new Error('Duplicate');
       files.set(`${bucket}:${name}`, bytes);
     },
+    vaultDue: () => Promise.resolve(opts.vaults ?? []),
+    keep: async (name, bytes) => {
+      await Promise.resolve();
+      step('keep', name);
+      files.set(`${EVIDENCE}:${name}`, bytes);
+    },
+    // As mark_photo_vaulted: the old files are queued only when it says yes.
+    markVaulted: async (id) => {
+      await Promise.resolve();
+      const yes = mark(id);
+      if (yes) { for (const n of opts.vaults!.find((v) => v.id === id)!.names) queue.push([PHOTOS, n]); }
+      return yes;
+    },
     releasesDue: () => Promise.resolve(opts.releases ?? []),
     markReleased: async (id) => await Promise.resolve().then(() => mark(id)),
     galleryDue: () => Promise.resolve(opts.galleries ?? []),
@@ -116,7 +140,7 @@ Deno.test('deletes queued files in both buckets, then takes them off the queue',
       `${GALLERY}:court/g-full.jpg`,
     ],
   });
-  assertEquals(await run(f), { deleted: 3, released: 0, gallery: 0, failed: 0 });
+  assertEquals(await run(f), { vaulted: 0, deleted: 3, released: 0, gallery: 0, failed: 0 });
   assertEquals([...f.files.keys()], [`${PHOTOS}:u/b-full.jpg`]);
   assertEquals(f.queue(), []);
   assert(
@@ -131,14 +155,14 @@ Deno.test('a failed delete keeps the queue and does not stop the other bucket or
     releases: [friend(1)],
     fail: (op, key) => op === 'remove' && key === `${PHOTOS}:u/a-full.jpg`,
   });
-  assertEquals(await run(f), { deleted: 1, released: 1, gallery: 0, failed: 1 });
+  assertEquals(await run(f), { vaulted: 0, deleted: 1, released: 1, gallery: 0, failed: 1 });
   assertEquals(f.queue(), [[PHOTOS, 'u/a-full.jpg']]);
 });
 
 Deno.test('friends copies: fresh uploads of both files, an old copy removed first, marked last', async () => {
   const j = friend(1);
   const f = fake({ releases: [j], files: [`${PHOTOS}:${j.destFull}`] });
-  assertEquals(await run(f), { deleted: 0, released: 1, gallery: 0, failed: 0 });
+  assertEquals(await run(f), { vaulted: 0, deleted: 0, released: 1, gallery: 0, failed: 0 });
   assertEquals(f.text(`${PHOTOS}:${j.destFull}`), `full ${j.sourceFull}`);
   assertEquals(f.text(`${PHOTOS}:${j.destThumb}`), `thumb ${j.sourceThumb}`);
   assert(f.files.has(`${PHOTOS}:${j.sourceFull}`) && f.files.has(`${PHOTOS}:${j.sourceThumb}`), 'originals stay');
@@ -153,7 +177,7 @@ Deno.test('friends copies: fresh uploads of both files, an old copy removed firs
 Deno.test('gallery copies go from court-photos to court-gallery', async () => {
   const j = gallery(1);
   const f = fake({ galleries: [j] });
-  assertEquals(await run(f), { deleted: 0, released: 0, gallery: 1, failed: 0 });
+  assertEquals(await run(f), { vaulted: 0, deleted: 0, released: 0, gallery: 1, failed: 0 });
   assertEquals(f.text(`${GALLERY}:${j.destFull}`), `full ${j.sourceFull}`);
   assertEquals(f.text(`${GALLERY}:${j.destThumb}`), `thumb ${j.sourceThumb}`);
 });
@@ -162,7 +186,7 @@ for (const code of ['copy_outside_window', 'copy_before_release', 'copy_outside_
   Deno.test(`${code} removes both copies and tries only once`, async () => {
     const j = gallery(1);
     const f = fake({ galleries: [j], mark: () => new Error(`mark_gallery_copied: ${code}`) });
-    assertEquals(await run(f), { deleted: 0, released: 0, gallery: 0, failed: 1 });
+    assertEquals(await run(f), { vaulted: 0, deleted: 0, released: 0, gallery: 0, failed: 1 });
     assert(!f.files.has(`${GALLERY}:${j.destFull}`) && !f.files.has(`${GALLERY}:${j.destThumb}`));
     assertEquals(f.log.filter((l) => l.startsWith('mark')).length, 1);
   });
@@ -171,7 +195,7 @@ for (const code of ['copy_outside_window', 'copy_before_release', 'copy_outside_
 Deno.test('a photo that changed meanwhile (false) loses both copies and is not a failure', async () => {
   const j = friend(1);
   const f = fake({ releases: [j], mark: () => false });
-  assertEquals(await run(f), { deleted: 0, released: 0, gallery: 0, failed: 0 });
+  assertEquals(await run(f), { vaulted: 0, deleted: 0, released: 0, gallery: 0, failed: 0 });
   assert(!f.files.has(`${PHOTOS}:${j.destFull}`) && !f.files.has(`${PHOTOS}:${j.destThumb}`));
 });
 
@@ -199,7 +223,7 @@ Deno.test('a failed upload leaves no half copy, and the other photos still go', 
     releases: [friend(1), friend(2)],
     fail: (op, key) => op === 'upload' && key.includes('p1-friends-thumb'),
   });
-  assertEquals(await run(f), { deleted: 0, released: 1, gallery: 0, failed: 1 });
+  assertEquals(await run(f), { vaulted: 0, deleted: 0, released: 1, gallery: 0, failed: 1 });
   assert(!f.files.has(`${PHOTOS}:u/p1-friends-full.jpg`));
   assert(f.files.has(`${PHOTOS}:u/p2-friends-full.jpg`));
 });
@@ -223,4 +247,39 @@ Deno.test('no copy starts once the time budget is spent', async () => {
   });
   const { released } = await run(f);
   assert(released >= 1 && released <= 4, `released ${released}`);
+});
+
+const removed: VaultJob = { id: 'v1', names: ['u/v1-full.jpg', 'u/v1-thumb.jpg'] };
+const originals = removed.names.map((n) => `${PHOTOS}:${n}`);
+const evidence = removed.names.map((n) => `${EVIDENCE}:${n}`);
+
+Deno.test('a removed photo moves to court-evidence and leaves court-photos in the same run', async () => {
+  const f = fake({ vaults: [removed], files: originals });
+  assertEquals(await run(f), { vaulted: 1, deleted: 2, released: 0, gallery: 0, failed: 0 });
+  assertEquals([...f.files.keys()], evidence);
+});
+
+Deno.test('an original is never deleted before its copy is kept and checked', async () => {
+  for (
+    const opts of [
+      { fail: (op: string, key: string) => op === 'keep' && key.endsWith('thumb.jpg') },
+      { mark: () => new Error('mark_photo_vaulted: evidence_missing') },
+    ]
+  ) {
+    const f = fake({ vaults: [removed, { id: 'v2', names: [] }], files: originals, ...opts });
+    assert((await run(f)).failed >= 1);
+    for (const o of originals) assert(f.files.has(o), `${o} is gone`);
+  }
+});
+
+Deno.test('a photo released meanwhile leaves nothing in court-evidence', async () => {
+  const f = fake({ vaults: [removed], files: originals, mark: () => false });
+  assertEquals((await run(f)).vaulted, 0);
+  assertEquals([...f.files.keys()], originals);
+});
+
+Deno.test('evidence whose time is over is deleted', async () => {
+  const f = fake({ queue: [[EVIDENCE, 'u/v1-full.jpg']], files: evidence });
+  assertEquals((await run(f)).deleted, 1);
+  assertEquals([...f.files.keys()], [evidence[1]]);
 });

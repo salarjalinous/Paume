@@ -1,8 +1,8 @@
 import { assert, assertEquals, assertThrows } from '@std/assert';
 import jpeg from 'jpeg-js';
 
-import { BadJpeg, cleanJpeg, MAX_EDGE, THUMB_EDGE, thumbnail } from './jpeg.ts';
-import { inject, picture, SECRETS, segment, tagged } from './testdata/photos.ts';
+import { BadJpeg, cleanJpeg, MAX_BYTES, MAX_EDGE, MAX_SCANS, redraw, THUMB_EDGE } from './jpeg.ts';
+import { inject, manyScans, picture, SECRETS, segment, tagged, twoFaced } from './testdata/photos.ts';
 
 const text = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
 
@@ -71,7 +71,7 @@ Deno.test('garbage never throws anything but BadJpeg', () => {
     const b = ok.slice();
     for (let k = 0; k < 8; k++) b[Math.floor(rnd() * b.length)] = Math.floor(rnd() * 256);
     try {
-      thumbnail(cleanJpeg(b));
+      redraw(cleanJpeg(b));
     } catch (e) {
       assert(e instanceof BadJpeg, String(e));
     }
@@ -79,7 +79,7 @@ Deno.test('garbage never throws anything but BadJpeg', () => {
 });
 
 Deno.test('the thumbnail is the same picture, 400 px on the long edge', () => {
-  const t = cleanJpeg(thumbnail(cleanJpeg(tagged(1600, 1200))));
+  const t = cleanJpeg(redraw(cleanJpeg(tagged(1600, 1200))).thumb);
   assertEquals([t.width, t.height], [THUMB_EDGE, 300]);
   // The fixture is red on the left and blue on the right.
   const d = jpeg.decode(t.bytes, { useTArray: true });
@@ -87,5 +87,35 @@ Deno.test('the thumbnail is the same picture, 400 px on the long edge', () => {
   assert(at(50)[0] > 180 && at(50)[2] < 80, `left ${at(50)}`);
   assert(at(350)[2] > 180 && at(350)[0] < 80, `right ${at(350)}`);
   // A small photo is not blown up.
-  assertEquals(cleanJpeg(thumbnail(cleanJpeg(picture(200, 150)))).width, 200);
+  assertEquals(cleanJpeg(redraw(cleanJpeg(picture(200, 150))).thumb).width, 200);
+});
+
+Deno.test('a file with two pictures in it, or many scans, is refused', () => {
+  assert(jpeg.decode(twoFaced(320, 240), { useTArray: true }).data.length > 0, 'fixture does not open');
+  assertThrows(() => cleanJpeg(twoFaced(320, 240)), BadJpeg, 'too_many_scans');
+  cleanJpeg(manyScans(160, 120, MAX_SCANS));
+  assertThrows(() => cleanJpeg(manyScans(160, 120, MAX_SCANS + 1)), BadJpeg, 'too_many_scans');
+});
+
+Deno.test('refuses a second frame, even after one with no width, and repeated color channels', () => {
+  const ok = picture(200, 150);
+  const frame = (w: number, ids = [1, 2, 3]) =>
+    segment(0xc0, [8, 0, 150, w >> 8, w & 0xff, 3, ...ids.flatMap((c) => [c, 0x11, 0])]);
+  assertThrows(() => cleanJpeg(inject(ok, frame(0))), BadJpeg, 'bad_frame');
+  assertThrows(() => cleanJpeg(inject(ok, frame(200, [1, 1, 3]))), BadJpeg, 'bad_colors');
+});
+
+Deno.test('the full photo is drawn again, not the uploaded bytes, and fits the bucket', () => {
+  const upload = cleanJpeg(picture(320, 240));
+  // A table nothing uses is kept by cleaning, and must not be in the new file.
+  const marked = cleanJpeg(inject(upload.bytes, segment(0xdb, [15, ...new Array(64).fill(77)])));
+  const { full } = redraw(marked);
+  assertEquals([full.width, full.height], [320, 240]);
+  assert(!text(full.bytes).includes('M'.repeat(64)), 'bytes of the upload survived');
+  // Noise is the largest a photo can get.
+  const data = new Uint8Array(MAX_EDGE * MAX_EDGE * 4);
+  let seed = 1;
+  for (let i = 0; i < data.length; i++) data[i] = (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 16;
+  const noise = new Uint8Array(jpeg.encode({ data, width: MAX_EDGE, height: MAX_EDGE }, 30).data);
+  assert(redraw(cleanJpeg(noise)).full.bytes.length <= MAX_BYTES);
 });

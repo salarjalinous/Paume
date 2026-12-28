@@ -1,9 +1,9 @@
 // photo-process: turns an uploaded file into a photo (docs/specs/photos.md section 6, steps 4 to
 // 8). The app calls it once the upload is done. In order: take the photo (once per upload), strip
-// everything but the picture, make the thumbnail from that picture, screen it, and let the
-// database decide (photo_process_finish): ready, or held for a person. Friends and the gallery can
-// only ever see files that went through all of it.
-import { BadJpeg, cleanJpeg, thumbnail } from '../_shared/jpeg.ts';
+// everything but the picture, draw it again as a new file and its thumbnail, screen that new
+// file, and let the database decide (photo_process_finish): ready, or held for a person. Friends
+// and the gallery can only ever see files that went through all of it.
+import { BadJpeg, type CleanJpeg, cleanJpeg, redraw } from '../_shared/jpeg.ts';
 import type { Screen } from './vision.ts';
 
 /** Photos screened in 24 hours before the rest wait for a person: about $15 a month at most. */
@@ -59,12 +59,12 @@ export async function handleProcess(req: Request, deps: ProcessDeps): Promise<Re
   // Asked again: the answer it already has, and nothing is sent to Vision twice.
   if (!photo.go) return outcome(photo);
 
-  let file: { bytes: Uint8Array; width: number; height: number };
+  let file: CleanJpeg;
   try {
-    file = cleanJpeg(await deps.download(photo.full_path));
-    const thumb = thumbnail(file);
-    // Both are written over the uploads before the photo can be seen: the original with its
-    // metadata, and any thumbnail the client sent, are gone.
+    const { full, thumb } = redraw(cleanJpeg(await deps.download(photo.full_path)));
+    file = full;
+    // Both are written over the uploads before the photo can be seen: the original, and any
+    // thumbnail the client sent, are gone.
     await deps.overwrite(photo.full_path, file.bytes);
     await deps.overwrite(photo.thumb_path, thumb);
   } catch (e) {

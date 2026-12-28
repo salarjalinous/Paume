@@ -254,7 +254,7 @@ begin
   select count(*) into n from public.claim_photo_alerts();
   assert n = 1, 'claimed ' || n;  -- photo 16; 14 is covered by its report
   assert not public.photo_alert_due() and not exists (select 1 from public.claim_photo_alerts()), 'emailed twice';
-  perform public.release_photo_alerts(array(select id from public.review_queue where photo_id = pg_temp.photo(16)));
+  perform public.release_photo_alerts(array(select id::text from public.review_queue where photo_id = pg_temp.photo(16)));
   assert public.photo_alert_due(), 'a failed send is not retried';
   update public.review_queue set alerted_at = now();
   update public.checkin_photos set gallery_state = 'queued' where id = pg_temp.photo(12);
@@ -283,7 +283,7 @@ begin
   assert public.user_on_hold(ana), 'no legal hold';
   assert (select array_agg(action order by id) from public.moderation_actions where target_user_id = ana)
     = array['photo_approve', 'photo_release', 'photo_reject', 'photo_release', 'photo_discard', 'photo_release', 'remove_content',
-            'remove_content', 'suspend', 'remove_content', 'suspend', 'hold_account'], 'decisions not logged';
+            'suspend', 'remove_content', 'remove_content', 'hold_account'], 'decisions not logged';
 
   -- 90 days on, a removed photo goes for good, unless its owner is on a legal hold.
   update public.moderation_removals set removed_at = now() - interval '91 days' where target_kind = 'photo';

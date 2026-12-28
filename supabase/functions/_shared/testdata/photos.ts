@@ -11,11 +11,12 @@ export const SECRETS = [
   'motion-photo-tail',
 ];
 
-export function picture(width: number, height: number): Uint8Array {
+/** Red on the left and blue on the right, or the other way round. */
+export function picture(width: number, height: number, swapped = false): Uint8Array {
   const data = new Uint8Array(width * height * 4);
   for (let p = 0; p < data.length; p += 4) {
     const left = (p / 4) % width < width / 2;
-    data.set(left ? [220, 30, 30, 255] : [30, 30, 220, 255], p);
+    data.set(left !== swapped ? [220, 30, 30, 255] : [30, 30, 220, 255], p);
   }
   return new Uint8Array(jpeg.encode({ data, width, height }, 80).data);
 }
@@ -29,6 +30,33 @@ export function segment(marker: number, body: string | number[]): Uint8Array {
 /** Puts segments right after the start of the image. */
 export function inject(photo: Uint8Array, ...segments: Uint8Array[]): Uint8Array {
   return new Uint8Array([...photo.subarray(0, 2), ...segments.flatMap((s) => [...s]), ...photo.subarray(2)]);
+}
+
+/** Where the only scan of a picture() starts. */
+function scanStart(photo: Uint8Array): number {
+  let i = 2;
+  while (photo[i + 1] !== 0xda) i += 2 + ((photo[i + 2] << 8) | photo[i + 3]);
+  return i;
+}
+
+/**
+ * Two pictures in one file: a second scan drawn over the first. Some programs stop at the first
+ * and some show the last.
+ */
+export function twoFaced(width: number, height: number): Uint8Array {
+  const first = picture(width, height);
+  const second = picture(width, height, true);
+  return new Uint8Array([...first.subarray(0, -2), ...second.subarray(scanStart(second))]);
+}
+
+/** A file marked progressive with its scan repeated. */
+export function manyScans(width: number, height: number, scans: number): Uint8Array {
+  const photo = picture(width, height);
+  const at = scanStart(photo);
+  const head = photo.slice(0, at);
+  for (let i = 2; i < at; i += 2 + ((head[i + 2] << 8) | head[i + 3])) if (head[i + 1] === 0xc0) head[i + 1] = 0xc2;
+  const scan = photo.subarray(at, -2);
+  return new Uint8Array([...head, ...Array.from({ length: scans }, () => [...scan]).flat(), 0xff, 0xd9]);
 }
 
 /** A little-endian TIFF block whose GPS directory points at a latitude, as Exif stores it. */

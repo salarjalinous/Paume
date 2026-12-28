@@ -19,10 +19,10 @@ export interface AlertReport {
   source?: 'user' | 'word_filter';
 }
 
-/** A photo in the review queue (claim_photo_alerts). */
+/** A photo waiting for a person (claim_photo_alerts). photo_evidence: its account was deleted. */
 export interface AlertPhoto {
-  id: number;
-  kind: 'photo_held' | 'photo_gallery';
+  id: string;
+  kind: 'photo_held' | 'photo_gallery' | 'photo_evidence';
 }
 
 export interface AlertDeps {
@@ -32,7 +32,7 @@ export interface AlertDeps {
   claim(): Promise<AlertReport[]>;
   release(ids: string[]): Promise<void>;
   claimPhotos(): Promise<AlertPhoto[]>;
-  releasePhotos(ids: number[]): Promise<void>;
+  releasePhotos(ids: string[]): Promise<void>;
   send(email: { subject: string; text: string }): Promise<void>;
 }
 
@@ -40,8 +40,10 @@ const photos = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
 
 export function alertEmail(reports: AlertReport[], waiting: AlertPhoto[] = []): { subject: string; text: string } {
   const n = reports.length;
-  const held = waiting.filter((w) => w.kind === 'photo_held').length;
-  const gallery = waiting.length - held;
+  const count = (kind: AlertPhoto['kind']) => waiting.filter((w) => w.kind === kind).length;
+  const held = count('photo_held');
+  const gallery = count('photo_gallery');
+  const evidence = count('photo_evidence');
   const subject = n === 0
     ? `Paume: ${photos(waiting.length)} to review`
     : n === 1
@@ -57,6 +59,7 @@ export function alertEmail(reports: AlertReport[], waiting: AlertPhoto[] = []): 
     ...(held
       ? [`- ${photos(held)} held by the automatic check. Only the owner can see ${held === 1 ? 'it' : 'them'}.`]
       : []),
+    ...(evidence ? [`- ${photos(evidence)} kept from a deleted account, held or reported before it went.`] : []),
     ...(gallery ? [`- ${photos(gallery)} waiting for a court gallery.`] : []),
   ];
   return {
@@ -78,7 +81,11 @@ export async function handleAlert(req: Request, deps: AlertDeps): Promise<Respon
   const allowed = secret ? await deps.cronSecretOk(secret) : await deps.isSignedIn(req);
   if (!allowed) return Response.json({ error: 'unauthorized' }, { status: 401 });
   const reports = await deps.claim();
-  const waiting = await deps.claimPhotos();
+  // A problem with photos never holds back the reports.
+  const waiting = await deps.claimPhotos().catch((e) => {
+    console.error('report-alert: photos failed', e instanceof Error ? e.message : e);
+    return [];
+  });
   if (reports.length + waiting.length === 0) return Response.json({ sent: 0 });
   try {
     await deps.send(alertEmail(reports, waiting));

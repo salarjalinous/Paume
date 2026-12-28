@@ -61,7 +61,7 @@ begin
   foreach t in array array['checkin_location', 'checkin_sessions', 'device_attest_keys', 'review_queue',
                            'moderators', 'moderation_removals', 'content_reports', 'moderation_actions',
                            'follows', 'blocks', 'blocked_terms', 'rate_events', 'reserved_usernames',
-                           'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence',
+                           'ranking_comparisons', 'app_flags', 'court_gallery', 'storage_sweep', 'photo_evidence', 'photo_screens',
                            'busyness_reports', 'court_busyness_typical', 'busyness_settings',
                            'google_places_usage', 'area_weather_grid', 'brief_runs',
                            'notification_outbox', 'push_tickets',
@@ -135,14 +135,19 @@ begin
   foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])',
                            'photo_process_begin(uuid, uuid, integer)', 'photo_process_undo(uuid)', 'photo_process_reject(uuid)',
                            'photo_process_finish(uuid, uuid, integer, integer, integer, jsonb)',
-                           'claim_photo_alerts()', 'release_photo_alerts(bigint[])'] loop
+                           'claim_photo_alerts()', 'release_photo_alerts(text[])',
+                           'photo_vault_due(integer)', 'mark_photo_vaulted(uuid)'] loop
     assert has_function_privilege('service_role', format('public.%s', t), 'execute'), format('service role cannot call %s', t);
   end loop;
   foreach t in array array['photo_sweep_due(text, integer)', 'photo_sweep_done(text, text[])', 'photo_file_kept(text, text)',
                            'photo_path_owner(text)', 'photo_housekeeping()', 'request_photo_sweep()',
                            'photo_process_begin(uuid, uuid, integer)', 'photo_process_undo(uuid)', 'photo_process_reject(uuid)',
                            'photo_process_finish(uuid, uuid, integer, integer, integer, jsonb)', 'photo_alert_due()',
-                           'claim_photo_alerts()', 'release_photo_alerts(bigint[])', 'photo_slot_free(public.checkin_photos)',
+                           'claim_photo_alerts()', 'release_photo_alerts(text[])', 'photo_slot_free(public.checkin_photos)',
+                           'photo_vault_due(integer)', 'mark_photo_vaulted(uuid)', 'photo_file_needed(text)',
+                           'photo_file_tag(public.checkin_photos)', 'photo_files_unchanged(public.checkin_photos)',
+                           'hold_changed_photos()', 'suspend_for_photos(uuid, text)',
+                           'photo_evidence_waiting(public.photo_evidence)',
                            'queue_photo_review(public.checkin_photos, public.review_kind, jsonb)'] loop
     assert not has_function_privilege('anon', format('public.%s', t), 'execute')
       and not has_function_privilege('authenticated', format('public.%s', t), 'execute'),

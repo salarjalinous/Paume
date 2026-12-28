@@ -26,7 +26,7 @@ function deps(queue: AlertReport[], failSend = false, signedIn = true, waiting: 
         return Promise.resolve();
       },
       claimPhotos: () => Promise.resolve(waiting.splice(0)),
-      releasePhotos: (ids: number[]) => {
+      releasePhotos: (ids: string[]) => {
         log.push(`release photos ${ids.join(',')}`);
         return Promise.resolve();
       },
@@ -92,15 +92,23 @@ Deno.test('names the word filter and a deleted reporter apart', () => {
 });
 
 Deno.test('photos waiting for a person go out with the reports, or on their own', async () => {
-  const held: AlertPhoto = { id: 1, kind: 'photo_held' };
-  const gallery: AlertPhoto = { id: 2, kind: 'photo_gallery' };
+  const held: AlertPhoto = { id: '1', kind: 'photo_held' };
+  const gallery: AlertPhoto = { id: '2', kind: 'photo_gallery' };
   const alone = deps([], false, true, [held, gallery]);
   assertEquals(await (await handleAlert(post(), alone.d)).json(), { sent: 2 });
   assertEquals(alone.log, ['send Paume: 2 photos to review']);
   const failed = deps([report('1')], true, true, [held]);
   assertEquals((await handleAlert(post(), failed.d)).status, 502);
   assertEquals(failed.log, ['send Paume report: spam (checkin)', 'release 1', 'release photos 1']);
-  const { text } = alertEmail([], [held, held, gallery]);
+  const { text } = alertEmail([], [held, held, gallery, { id: 'e', kind: 'photo_evidence' }]);
   assertStringIncludes(text, '2 photos held by the automatic check. Only the owner can see them.');
   assertStringIncludes(text, '1 photo waiting for a court gallery.');
+  assertStringIncludes(text, '1 photo kept from a deleted account');
+});
+
+Deno.test('a problem with photos never holds back the reports', async () => {
+  const t = deps([report('1', { reason: 'child_safety' })]);
+  t.d.claimPhotos = () => Promise.reject(new Error('claim_photo_alerts: not found'));
+  assertEquals(await (await handleAlert(post(), t.d)).json(), { sent: 1 });
+  assertEquals(t.log, ['send Paume report: child_safety (checkin)']);
 });

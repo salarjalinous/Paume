@@ -16,6 +16,11 @@ export class BadJpeg extends Error {}
 /** What the app sends: 1600 px on the long edge. */
 export const MAX_EDGE = 1600;
 export const MIN_EDGE = 100;
+/**
+ * A photo that builds up in steps (progressive) has about 10. Each one costs a pass over the whole
+ * picture, so a file with many is made to waste time.
+ */
+export const MAX_SCANS = 20;
 
 /** SOI and a JFIF header with no density information and no embedded thumbnail. */
 const HEADER = [0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0];
@@ -25,6 +30,7 @@ const DHT = 0xc4;
 const DRI = 0xdd;
 const SOS = 0xda;
 const EOI = 0xd9;
+const PROGRESSIVE = 0xc2;
 const isFrame = (m: number) => m >= 0xc0 && m <= 0xc2;
 /** Metadata or nothing a decoder needs: APP0 to APP15 and comments. Dropped. */
 const isExtra = (m: number) => (m >= 0xe0 && m <= 0xef) || m === 0xfe;
@@ -35,6 +41,7 @@ export function cleanJpeg(input: Uint8Array): CleanJpeg {
   const keep: [number, number][] = [];
   let width = 0;
   let height = 0;
+  let frame = 0;
   let scans = 0;
   let i = 2;
   while (true) {
@@ -52,12 +59,16 @@ export function cleanJpeg(input: Uint8Array): CleanJpeg {
       continue;
     }
     if (isFrame(marker)) {
-      if (width || length < 8) throw new BadJpeg('bad_frame');
+      if (frame || length < 8) throw new BadJpeg('bad_frame');
+      frame = marker;
       height = (input[i + 5] << 8) | input[i + 6];
       width = (input[i + 7] << 8) | input[i + 8];
       const components = input[i + 9];
       // Gray or color. Four components (CMYK) needs an Adobe segment to draw correctly.
       if (components !== 1 && components !== 3) throw new BadJpeg('bad_colors');
+      if (length !== 8 + 3 * components) throw new BadJpeg('bad_frame');
+      const ids = Array.from({ length: components }, (_, c) => input[i + 10 + 3 * c]);
+      if (new Set(ids).size !== components) throw new BadJpeg('bad_colors');
     } else if (marker !== DQT && marker !== DHT && marker !== DRI && marker !== SOS) {
       throw new BadJpeg('bad_marker');
     }
@@ -66,8 +77,11 @@ export function cleanJpeg(input: Uint8Array): CleanJpeg {
       i = end;
       continue;
     }
-    if (!width) throw new BadJpeg('bad_frame');
+    if (!frame) throw new BadJpeg('bad_frame');
     scans++;
+    // A plain JPEG draws everything in one scan. With a second one, some programs show the first
+    // picture and others the last, so what was screened might not be what people see.
+    if (scans > (frame === PROGRESSIVE ? MAX_SCANS : 1)) throw new BadJpeg('too_many_scans');
     // Scan data runs to the next marker that is not a stuffed 0xff00 or a restart.
     let j = end;
     while (j < input.length && !(input[j] === 0xff && !isScanByte(input[j + 1]))) j++;
