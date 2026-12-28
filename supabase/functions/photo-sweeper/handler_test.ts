@@ -13,8 +13,12 @@ import {
 } from './handler.ts';
 
 const SECRET = 'test-cron-secret-0123456789abcdef0123';
-const post = (secret = SECRET, method = 'POST') =>
-  new Request('https://x.supabase.co/functions/v1/photo-sweeper', { method, headers: { 'x-cron-secret': secret } });
+const post = (secret = SECRET, method = 'POST', body?: string) =>
+  new Request('https://x.supabase.co/functions/v1/photo-sweeper', {
+    method,
+    headers: { 'x-cron-secret': secret },
+    body,
+  });
 
 const friend = (n: number): CopyJob => ({
   id: `p${n}`,
@@ -115,10 +119,27 @@ function fake(opts: {
     markReleased: async (id) => await Promise.resolve().then(() => mark(id)),
     galleryDue: () => Promise.resolve(opts.galleries ?? []),
     markCopied: async (id) => await Promise.resolve().then(() => mark(id)),
+    selfCheck: async () => {
+      await Promise.resolve();
+      step('selfCheck', '');
+      return { ok: true, screen: null, bytes: 1, draw_ms: 1, check_ms: 1 };
+    },
     now: opts.now,
   };
   return { d, files, log, queue: () => queue, text: (k: string) => new TextDecoder().decode(files.get(k)) };
 }
+
+Deno.test('the photo self check needs the secret and does nothing else', async () => {
+  const f = fake({ queue: [[PHOTOS, 'u/a-full.jpg']] });
+  const body = '{"check":"photos"}';
+  assertEquals((await handleSweep(post(SECRET + 'x', 'POST', body), f.d)).status, 401);
+  assertEquals(f.log, []);
+  assertEquals((await (await handleSweep(post(SECRET, 'POST', body), f.d)).json()).ok, true);
+  assertEquals(f.log, ['selfCheck ']);
+  // The scheduled call sends {} and sweeps as before.
+  await handleSweep(post(SECRET, 'POST', '{}'), f.d);
+  assertEquals(f.queue(), []);
+});
 
 const run = async (f: ReturnType<typeof fake>) => await (await handleSweep(post(), f.d)).json();
 

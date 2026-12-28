@@ -13,6 +13,8 @@
 // mark_gallery_copied). A copy it refuses is deleted and written again in the next window.
 // Every step is safe to repeat: whatever fails stays due.
 
+import type { SelfCheck } from '../photo-process/self-check.ts';
+
 export const PHOTOS = 'court-photos';
 export const GALLERY = 'court-gallery';
 export const EVIDENCE = 'court-evidence';
@@ -65,6 +67,8 @@ export interface SweepDeps {
   markReleased(id: string): Promise<boolean>;
   galleryDue(limit: number): Promise<CopyJob[]>;
   markCopied(id: string): Promise<boolean>;
+  /** Sends a drawn picture through the photo check (body {"check":"photos"}); touches no photo. */
+  selfCheck(): Promise<SelfCheck>;
   /** Milliseconds, for tests. */
   now?: () => number;
 }
@@ -164,6 +168,9 @@ export async function handleSweep(req: Request, deps: SweepDeps): Promise<Respon
   if (secret.length < MIN_SECRET_LENGTH || !(await deps.cronSecretOk(secret))) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
+
+  const body = await req.json().catch(() => null) as { check?: unknown } | null;
+  if (body?.check === 'photos') return Response.json(await deps.selfCheck());
 
   const now = deps.now ?? Date.now;
   const started = now();
