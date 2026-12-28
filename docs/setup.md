@@ -110,6 +110,17 @@ Spec: `docs/specs/notifications.md`. Needs the binary cut on December 20.
 
 **Deploy database**, then **Deploy Edge Functions** (adds `photo-sweeper`, without JWT verification; it accepts only the `push_cron_secret` Vault secret). Check: `select jobname, schedule, active from cron.job where jobname = 'photo-sweeper';` lists the job, and after its next run `select status, return_message from cron.job_run_details d join cron.job j using (jobid) where j.jobname = 'photo-sweeper' order by d.start_time desc limit 1;` says `succeeded`. Nothing calls the function while photos are off, because nothing is queued.
 
+## Photo check (Google Cloud Vision)
+
+`photo-process` sends each photo to Google Cloud Vision before anyone but its owner can see it. The first 1,000 photos a month are free, then about $3 per 1,000. The function stops at 200 photos in 24 hours (`VISION_DAILY_SCREENS` changes it), about $15 a month at most; photos past that wait for a person.
+
+1. In the Google Cloud project that holds the Places key, enable the API: https://console.cloud.google.com/apis/library/vision.googleapis.com
+2. Create an API key named `Paume photo check` and restrict it to **Cloud Vision API** only: https://console.cloud.google.com/apis/credentials
+3. Paste it as the Edge Function secret `GOOGLE_VISION_API_KEY`: https://supabase.com/dashboard/project/zlysnuawurjepyfkcpwc/functions/secrets
+4. Optional second limit: https://console.cloud.google.com/apis/api/vision.googleapis.com/quotas
+
+Without the key nothing breaks: every photo is held for a person.
+
 ## Word on the court (weekly court briefs)
 
 A Monday job researches courts and writes the "Word on the court" brief on each court page (`docs/specs/court-briefs.md`). It needs an Anthropic API key.
